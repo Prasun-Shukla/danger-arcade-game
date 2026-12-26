@@ -26,6 +26,12 @@ A fast-paced, zero-dependency 2D cyberpunk neon kart-battle arcade game built wi
 
 ## Run Locally
 
+### Windows One-Click Launcher
+Double-click `launch-danger.bat` (or run it from Command Prompt / PowerShell). It starts the local static HTTP server on `127.0.0.1:8080` (skipping startup if already running) and opens the game in your default browser.
+
+> **Note:** DANGER runs entirely in the browser (HTML5 Canvas, CSS, vanilla JS, and `localStorage` persistence) — there is no separate backend server required.
+
+### Manual Command
 ```bash
 python -m http.server 8080 --bind 127.0.0.1
 ```
@@ -37,3 +43,4 @@ Then open [http://127.0.0.1:8080](http://127.0.0.1:8080) in your browser.
 - `index.html` — Layout, Lobby, HUD, modals, and inline splash failsafe
 - `style.css` — Neon arcade styling, splash choreography, Garage/Lobby UI, and compact overlays
 - `game.js` — Game loop, physics, AI, map renderer, 5-kart renderers, stadium crowd bank, broadcast cinematics, and procedural Web Audio engine
+- `launch-danger.bat` — Windows one-click launcher for the local static HTTP server and browser preview
