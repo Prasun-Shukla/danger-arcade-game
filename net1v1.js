@@ -60,6 +60,10 @@
     return VALID_MATCH_MODES.has(m) ? m : '1v1';
   }
 
+  function getSlotTeam(slot) {
+    return (slot === 'blue' || slot === 'cyan') ? 'blue' : 'red';
+  }
+
   function round2(n) {
     return Math.round((Number(n) || 0) * 100) / 100;
   }
@@ -774,10 +778,23 @@
       this.lastStateSyncAt = 0;
     }
 
+    getSlotTeam(slot) {
+      return getSlotTeam(slot);
+    }
+
+    areTeammates(slotA, slotB) {
+      if (!slotA || !slotB) return false;
+      if (slotA === slotB) return true;
+      return this.matchMode === '2v2' && getSlotTeam(slotA) === getSlotTeam(slotB);
+    }
+
     sendMatchEvent(eventName, payload = {}) {
       if (!this.isConnected() || !this.roomCode) return false;
       const evName = String(eventName || '');
       const cleanPayload = payload && typeof payload === 'object' ? { ...payload } : {};
+      if (evName === 'hit_confirm' && cleanPayload.kind !== 'danger' && cleanPayload.owner && cleanPayload.target && this.areTeammates(cleanPayload.owner, cleanPayload.target)) {
+        return false; // full friendly-fire immunity in 2v2 TEAM
+      }
       if ((evName === 'projectile_fired' || evName === 'projectile_spawn' || evName === 'skill_used' || evName === 'skill_fired') && !cleanPayload.owner && VALID_SLOTS.has(this.slot)) {
         cleanPayload.owner = this.slot;
       }
@@ -1123,6 +1140,9 @@
         }
         if (this.onMatchEvent && data.event) {
           const evPayload = data.payload && typeof data.payload === 'object' ? { ...data.payload } : {};
+          if (data.event === 'hit_confirm' && evPayload.kind !== 'danger' && evPayload.owner && evPayload.target && this.areTeammates(evPayload.owner, evPayload.target)) {
+            return; // block friendly-fire hit_confirm in 2v2 TEAM
+          }
           if (data.event === 'projectile_fired' || data.event === 'projectile_spawn' || data.event === 'skill_used' || data.event === 'skill_fired') {
             const rawOwner = typeof evPayload.owner === 'string' ? evPayload.owner.toLowerCase() : '';
             if (rawOwner === 'host') evPayload.owner = this.hostSlot || 'blue';

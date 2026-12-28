@@ -163,33 +163,21 @@
 
   function resolveOwnerHazardColors(owner, isFfa) {
     const raw = String(owner || 'blue').toLowerCase();
-    if (raw === 'cyan') {
-      return isFfa
-        ? {
-          bombDome: 0x22c55e, bombRing: 0x4ade80, bombStud: 0x86efac, bombStudEm: 0x15803d, bombSpark: 0xbbf7d0,
-          oilBase: 0x062313, oilRim: 0x4ade80, oilSheen: 0x22c55e,
-          rocketAccent: 0x4ade80, rocketEm: 0x16a34a, rocketFlame: 0x86efac, rocketHalo: 0x22c55e,
-        }
-        : {
-          bombDome: 0x06b6d4, bombRing: 0x38f2ff, bombStud: 0x67e8f9, bombStudEm: 0x0e7490, bombSpark: 0xa5f3fc,
-          oilBase: 0x06202b, oilRim: 0x38f2ff, oilSheen: 0x06b6d4,
-          rocketAccent: 0x38f2ff, rocketEm: 0x06b6d4, rocketFlame: 0x67e8f9, rocketHalo: 0x22d3ee,
-        };
+    if (raw === 'cyan' && isFfa) {
+      return {
+        bombDome: 0x22c55e, bombRing: 0x4ade80, bombStud: 0x86efac, bombStudEm: 0x15803d, bombSpark: 0xbbf7d0,
+        oilBase: 0x062313, oilRim: 0x4ade80, oilSheen: 0x22c55e,
+        rocketAccent: 0x4ade80, rocketEm: 0x16a34a, rocketFlame: 0x86efac, rocketHalo: 0x22c55e,
+      };
     }
-    if (raw === 'orange') {
-      return isFfa
-        ? {
-          bombDome: 0xeab308, bombRing: 0xfde047, bombStud: 0xfef08a, bombStudEm: 0xa16207, bombSpark: 0xfef9c3,
-          oilBase: 0x261d06, oilRim: 0xfde047, oilSheen: 0xeab308,
-          rocketAccent: 0xfde047, rocketEm: 0xca8a04, rocketFlame: 0xfef08a, rocketHalo: 0xeab308,
-        }
-        : {
-          bombDome: 0xf97316, bombRing: 0xff9f1c, bombStud: 0xfdba74, bombStudEm: 0xc2410c, bombSpark: 0xfed7aa,
-          oilBase: 0x261306, oilRim: 0xff9f1c, oilSheen: 0xf97316,
-          rocketAccent: 0xff9f1c, rocketEm: 0xea580c, rocketFlame: 0xfdba74, rocketHalo: 0xf97316,
-        };
+    if (raw === 'orange' && isFfa) {
+      return {
+        bombDome: 0xeab308, bombRing: 0xfde047, bombStud: 0xfef08a, bombStudEm: 0xa16207, bombSpark: 0xfef9c3,
+        oilBase: 0x261d06, oilRim: 0xfde047, oilSheen: 0xeab308,
+        rocketAccent: 0xfde047, rocketEm: 0xca8a04, rocketFlame: 0xfef08a, rocketHalo: 0xeab308,
+      };
     }
-    if (raw === 'red' || raw === 'joiner') {
+    if (raw === 'red' || raw === 'joiner' || raw === 'orange') {
       return {
         bombDome: 0xff2e3b, bombRing: 0xff4522, bombStud: 0xff8c1a, bombStudEm: 0xff3b1f, bombSpark: 0xffa62b,
         oilBase: 0x260c09, oilRim: 0xff4d24, oilSheen: 0xff8c1a,
@@ -197,9 +185,9 @@
       };
     }
     return {
-      bombDome: 0x00d8ff, bombRing: 0x00e5ff, bombStud: 0x38bdf8, bombStudEm: 0x0077ff, bombSpark: 0x45f3ff,
-      oilBase: 0x071a30, oilRim: 0x00e5ff, oilSheen: 0x2f81f7,
-      rocketAccent: 0xffb703, rocketEm: 0xff9f1c, rocketFlame: 0xffd166, rocketHalo: 0xffb703,
+      bombDome: 0x00aaff, bombRing: 0x00e5ff, bombStud: 0x38bdf8, bombStudEm: 0x0066ff, bombSpark: 0x45f3ff,
+      oilBase: 0x071a30, oilRim: 0x00c8ff, oilSheen: 0x2f81f7,
+      rocketAccent: 0x00b4ff, rocketEm: 0x0066ff, rocketFlame: 0x72f3ff, rocketHalo: 0x00aaff,
     };
   }
 
@@ -3815,6 +3803,7 @@
       // Sync Karts + Spinning/Steering Wheels + Thrusters + Ghost Clones + Trails (supports 2P & 4P modes)
       const isOverdrive = Boolean(game.activeEvent && game.activeEvent.type === 'overdrive');
       const isFfaMode = Boolean(game.onlineMatchMode === 'ffa');
+      const isTwoVsTwo = Boolean(game.onlineMatchMode === '2v2' && (typeof game.isMultiOnlineMode !== 'function' || game.isMultiOnlineMode()));
       const getSpec = typeof this.opts.getKart3DSpec === 'function' ? this.opts.getKart3DSpec : (id) => ({ id });
       const carEntries = (typeof game.getRenderCars === 'function')
         ? game.getRenderCars()
@@ -3828,7 +3817,10 @@
         if (!slot) continue;
         activeRenderSlots.add(slot);
         const spec = getSpec(car && car.kartId);
-        const paintKey = (car && car.palette && car.palette.paintKey) || (KART_PAINT_TABLE[slot] ? slot : 'blue');
+        // Strict 2-color override in 2V2 TEAM: Blue Team (P1 & P2) = blue, Red Team (P3 & P4) = red
+        const paintKey = isTwoVsTwo
+          ? ((slot === 'blue' || slot === 'cyan') ? 'blue' : 'red')
+          : ((car && car.palette && car.palette.paintKey) || (KART_PAINT_TABLE[slot] ? slot : 'blue'));
         const km = this._ensureKart(slot, car && car.kartId, spec, paintKey);
         const paint = km.paint || KART_PAINT_TABLE[paintKey] || KART_PAINT_TABLE.blue;
         const alive = Boolean(car && car.alive);
@@ -3836,8 +3828,8 @@
         if (alive) {
           const tx = car.x - b.centerX, tz = car.y - b.centerY;
           const isBoosted = car.turboTimer > 0 || car.boostPadTimer > 0 || car.nearMissBoostTimer > 0 || isOverdrive || (isVictoryLap && car.alive);
-          const useCustomDriver = slot === localDriverSlot;
-          this._applyDriverToKart(km, useCustomDriver ? this._getDriverMeta(car && car.driverId) : null, !useCustomDriver && slot === 'red', paint);
+          const useCustomDriver = !isTwoVsTwo && slot === localDriverSlot;
+          this._applyDriverToKart(km, useCustomDriver ? this._getDriverMeta(car && car.driverId) : null, isTwoVsTwo ? (paintKey === 'red') : (!useCustomDriver && slot === 'red'), paint);
           const stunWobble = car.stunTimer > 0 ? Math.sin(time * 36) * 0.14 : 0;
           km.group.position.set(tx, 0, tz);
           km.group.rotation.y = -car.headingAngle + stunWobble;

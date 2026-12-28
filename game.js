@@ -129,41 +129,43 @@
                 }), yellow: Object.freeze({
                         id: 'orange', label: 'P4', paintKey: 'yellow', neon: '#fde047', neonRgb: '253, 224, 71', hullDark: '#3f2205', hullLight: '#a16207', trim: '#fef08a', headlight: '#fefce8', trailCore: '#fefce8', trailMidInner: 'rgba(253, 224, 71, 0.72)',
                         trailMidOuter: 'rgba(253, 224, 71, 0.30)', trailOuter: 'rgba(253, 224, 71, 0.12)', thrusterCore: '#ffffff', thrusterGlow: '#eab308',
+                }), teamBlueP1: Object.freeze({
+                        id: 'blue', label: 'P1', paintKey: 'blue', teamLocked: 'blue', neon: '#00aaff', neonRgb: '0, 170, 255', hullDark: '#041b42', hullLight: '#0066ff', trim: '#72f3ff', headlight: '#e8feff', trailCore: '#e2fdff', trailMidInner: 'rgba(0, 170, 255, 0.76)',
+                        trailMidOuter: 'rgba(0, 136, 255, 0.34)', trailOuter: 'rgba(0, 102, 255, 0.12)', thrusterCore: '#ffffff', thrusterGlow: '#00aaff',
+                }), teamBlueP2: Object.freeze({
+                        id: 'cyan', label: 'P2', paintKey: 'blue', teamLocked: 'blue', neon: '#00aaff', neonRgb: '0, 170, 255', hullDark: '#041b42', hullLight: '#0066ff', trim: '#72f3ff', headlight: '#e8feff', trailCore: '#e2fdff', trailMidInner: 'rgba(0, 170, 255, 0.76)',
+                        trailMidOuter: 'rgba(0, 136, 255, 0.34)', trailOuter: 'rgba(0, 102, 255, 0.12)', thrusterCore: '#ffffff', thrusterGlow: '#00aaff',
+                }), teamRedP3: Object.freeze({
+                        id: 'red', label: 'P3', paintKey: 'red', teamLocked: 'red', neon: '#ff2a55', neonRgb: '255, 42, 85', hullDark: '#590e20', hullLight: '#dc143c', trim: '#ff8ea3', headlight: '#fff0f3', trailCore: '#ffe2e8', trailMidInner: 'rgba(255, 42, 85, 0.76)',
+                        trailMidOuter: 'rgba(220, 20, 60, 0.34)', trailOuter: 'rgba(220, 20, 60, 0.12)', thrusterCore: '#fff6f0', thrusterGlow: '#ff2a55',
+                }), teamRedP4: Object.freeze({
+                        id: 'orange', label: 'P4', paintKey: 'red', teamLocked: 'red', neon: '#ff2a55', neonRgb: '255, 42, 85', hullDark: '#590e20', hullLight: '#dc143c', trim: '#ff8ea3', headlight: '#fff0f3', trailCore: '#ffe2e8', trailMidInner: 'rgba(255, 42, 85, 0.76)',
+                        trailMidOuter: 'rgba(220, 20, 60, 0.34)', trailOuter: 'rgba(220, 20, 60, 0.12)', thrusterCore: '#fff6f0', thrusterGlow: '#ff2a55',
                 }),
         });
         function getOwnerHazardStyle2D(owner, isFfa = false) {
                 const raw = String(owner || 'blue').toLowerCase();
-                if (raw === 'cyan') {
-                        return isFfa
-                                ? {
-                                        baseCol: '#4ade80', altCol: '#22c55e', baseRgb: '74, 222, 128', altRgb: '34, 197, 94', darkLed: '#14532d',
-                                        oilRim: '#4ade80', oilAlt: '#22c55e', oilG0: 'rgba(20, 96, 52, 0.96)', oilG1: 'rgba(9, 44, 24, 0.96)', oilG2: 'rgba(4, 20, 11, 0.97)', oilInner: 'rgba(187, 247, 208, 0.55)',
-                                }
-                                : {
-                                        baseCol: '#38f2ff', altCol: '#06b6d4', baseRgb: '56, 242, 255', altRgb: '6, 182, 212', darkLed: '#083344',
-                                        oilRim: '#38f2ff', oilAlt: '#06b6d4', oilG0: 'rgba(12, 84, 108, 0.96)', oilG1: 'rgba(6, 38, 52, 0.96)', oilG2: 'rgba(4, 18, 26, 0.97)', oilInner: 'rgba(165, 243, 252, 0.55)',
-                                };
+                if (raw === 'cyan' && isFfa) {
+                        return {
+                                baseCol: '#4ade80', altCol: '#22c55e', baseRgb: '74, 222, 128', altRgb: '34, 197, 94', darkLed: '#14532d',
+                                oilRim: '#4ade80', oilAlt: '#22c55e', oilG0: 'rgba(20, 96, 52, 0.96)', oilG1: 'rgba(9, 44, 24, 0.96)', oilG2: 'rgba(4, 20, 11, 0.97)', oilInner: 'rgba(187, 247, 208, 0.55)',
+                        };
                 }
-                if (raw === 'orange') {
-                        return isFfa
-                                ? {
-                                        baseCol: '#fde047', altCol: '#eab308', baseRgb: '253, 224, 71', altRgb: '234, 179, 8', darkLed: '#713f12',
-                                        oilRim: '#fde047', oilAlt: '#eab308', oilG0: 'rgba(116, 86, 14, 0.96)', oilG1: 'rgba(54, 38, 8, 0.96)', oilG2: 'rgba(24, 17, 4, 0.97)', oilInner: 'rgba(254, 249, 195, 0.55)',
-                                }
-                                : {
-                                        baseCol: '#ff9f1c', altCol: '#f97316', baseRgb: '255, 159, 28', altRgb: '249, 115, 22', darkLed: '#7c2d12',
-                                        oilRim: '#ff9f1c', oilAlt: '#f97316', oilG0: 'rgba(120, 54, 14, 0.96)', oilG1: 'rgba(56, 24, 8, 0.96)', oilG2: 'rgba(24, 10, 4, 0.97)', oilInner: 'rgba(254, 215, 170, 0.55)',
-                                };
+                if (raw === 'orange' && isFfa) {
+                        return {
+                                baseCol: '#fde047', altCol: '#eab308', baseRgb: '253, 224, 71', altRgb: '234, 179, 8', darkLed: '#713f12',
+                                oilRim: '#fde047', oilAlt: '#eab308', oilG0: 'rgba(116, 86, 14, 0.96)', oilG1: 'rgba(54, 38, 8, 0.96)', oilG2: 'rgba(24, 17, 4, 0.97)', oilInner: 'rgba(254, 249, 195, 0.55)',
+                        };
                 }
-                if (raw === 'red' || raw === 'joiner') {
+                if (raw === 'red' || raw === 'joiner' || raw === 'orange') {
                         return {
                                 baseCol: '#ff3b30', altCol: '#ff7b1c', baseRgb: '255, 59, 48', altRgb: '255, 123, 28', darkLed: '#5e0b1e',
                                 oilRim: '#ff4d24', oilAlt: '#ff8c1a', oilG0: 'rgba(116, 30, 18, 0.96)', oilG1: 'rgba(48, 12, 10, 0.96)', oilG2: 'rgba(20, 6, 6, 0.97)', oilInner: 'rgba(255, 224, 178, 0.55)',
                         };
                 }
                 return {
-                        baseCol: '#00e5ff', altCol: '#38bdf8', baseRgb: '0, 229, 255', altRgb: '47, 129, 247', darkLed: '#0a3d66',
-                        oilRim: '#00e5ff', oilAlt: '#2f81f7', oilG0: 'rgba(18, 64, 114, 0.96)', oilG1: 'rgba(9, 26, 52, 0.96)', oilG2: 'rgba(5, 12, 26, 0.97)', oilInner: 'rgba(180, 248, 255, 0.55)',
+                        baseCol: '#00aaff', altCol: '#38bdf8', baseRgb: '0, 170, 255', altRgb: '47, 129, 247', darkLed: '#0a3d66',
+                        oilRim: '#00c8ff', oilAlt: '#2f81f7', oilG0: 'rgba(18, 64, 114, 0.96)', oilG1: 'rgba(9, 26, 52, 0.96)', oilG2: 'rgba(5, 12, 26, 0.97)', oilInner: 'rgba(180, 248, 255, 0.55)',
                 };
         }
         const KART_ORDER = Object.freeze(['default', 'viper', 'apex', 'phantom', 'nova',]);
@@ -1527,9 +1529,9 @@
                                 ctx.fillStyle = '#ff5700';
                                 ctx.fill();
                                 if (hz.glassCover) {
-                                        ctx.fillStyle = 'rgba(203, 213, 225, 0.10)';
+                                        ctx.fillStyle = 'rgba(205, 238, 255, 0.28)';
                                         ctx.fill();
-                                        ctx.strokeStyle = 'rgba(148, 163, 184, 0.85)';
+                                        ctx.strokeStyle = 'rgba(203, 213, 225, 0.78)';
                                         ctx.lineWidth = 1.2;
                                         ctx.stroke();
                                 } else {
@@ -1810,11 +1812,15 @@
                 }
                 const id = KART_CATALOG[kartId] ? kartId : 'default', baseLiv = getKartLivery(id), isShow = Boolean(opts.showcase);
                 const basePal = resolveKartPalette(teamColor);
-                const isRedRaceKart = !isShow && basePal.id === 'red';
-                // Ensure solid crimson/scarlet team livery (never inherit navy/cyan from starter Pulse MK1 livery)
+                const lockedTeam = !isShow && basePal.teamLocked ? basePal.teamLocked : '';
+                const isRedRaceKart = !isShow && (lockedTeam === 'red' || (!lockedTeam && basePal.id === 'red'));
+                const isBlueTeamLocked = !isShow && lockedTeam === 'blue';
+                // Strict Blue/Red team livery in 2v2 TEAM (overrides garage livery without mutating saved garage prefs)
                 const liv = isRedRaceKart
                         ? { ...baseLiv, p: '#ff2a55', pRgb: '255,42,85', s: '#ff9f1c', sRgb: '255,159,28', hD: '#4a0b1b', hM: '#961632', hL: '#e32b4c', gl: '#2e0b1a' }
-                        : baseLiv;
+                        : isBlueTeamLocked
+                                ? { ...baseLiv, p: '#00aaff', pRgb: '0,170,255', s: '#72f3ff', sRgb: '114,243,255', hD: '#041b42', hM: '#0044c2', hL: '#0066ff', gl: '#082040' }
+                                : baseLiv;
                 const pal = isShow ? { ...basePal, neon: liv.p, neonRgb: liv.pRgb, trim: liv.s, hullDark: liv.hD, hullLight: liv.hL, thrusterGlow: liv.p } : basePal;
                 const sec = liv.s, secRgb = liv.sRgb, sc = opts.scale !== undefined ? opts.scale : 1;
                 const L = opts.length !== undefined ? opts.length : 74 * sc, W = opts.width !== undefined ? opts.width : 41 * sc;
@@ -7531,20 +7537,20 @@
                                         ctx.lineTo(hz.x + hz.w * 0.5, hz.y + hz.h - 8);
                                 }
                                 ctx.stroke();
-                                // Crystal-clear driveable glass overlay (faint <= 0.10 sheen + crisp frame & cross-seams over full-contrast lava)
+                                // Sleek driveable translucent reinforced glass deck overlay
                                 if (hz.glassCover) {
                                         ctx.save();
                                         traceRoundedRect(ctx, hz.x - 1, hz.y - 1, hz.w + 2, hz.h + 2, cr);
                                         ctx.clip();
                                         const glassG = ctx.createLinearGradient(hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
-                                        glassG.addColorStop(0, 'rgba(203, 213, 225, 0.10)');
-                                        glassG.addColorStop(0.45, 'rgba(30, 41, 59, 0.04)');
-                                        glassG.addColorStop(0.55, 'rgba(226, 232, 240, 0.11)');
-                                        glassG.addColorStop(1, 'rgba(30, 41, 59, 0.05)');
+                                        glassG.addColorStop(0, 'rgba(214, 242, 255, 0.28)');
+                                        glassG.addColorStop(0.42, 'rgba(186, 224, 245, 0.14)');
+                                        glassG.addColorStop(0.54, 'rgba(255, 255, 255, 0.30)');
+                                        glassG.addColorStop(1, 'rgba(186, 224, 245, 0.20)');
                                         ctx.fillStyle = glassG;
                                         ctx.fillRect(hz.x - 1, hz.y - 1, hz.w + 2, hz.h + 2);
-                                        // Crisp cross-pane seams along the glass bridge
-                                        ctx.strokeStyle = 'rgba(148, 163, 184, 0.56)';
+                                        // Subtle reinforced cross-pane seams along the glass strip
+                                        ctx.strokeStyle = 'rgba(203, 213, 225, 0.42)';
                                         ctx.lineWidth = 1.4;
                                         const horiz = hz.w >= hz.h;
                                         const span = horiz ? hz.w : hz.h;
@@ -7562,14 +7568,14 @@
                                                 ctx.stroke();
                                         }
                                         ctx.restore();
-                                        // Thin metallic-slate flush edge rails
+                                        // Crisp thin metallic-slate flush edge rails
                                         traceRoundedRect(ctx, hz.x - 1.5, hz.y - 1.5, hz.w + 3, hz.h + 3, cr);
-                                        ctx.strokeStyle = 'rgba(100, 116, 139, 0.90)';
+                                        ctx.strokeStyle = 'rgba(148, 163, 184, 0.82)';
                                         ctx.lineWidth = 2.6;
                                         ctx.stroke();
                                         traceRoundedRect(ctx, hz.x + 1, hz.y + 1, Math.max(2, hz.w - 2), Math.max(2, hz.h - 2), Math.max(2, cr - 1));
-                                        ctx.strokeStyle = 'rgba(203, 213, 225, 0.30)';
-                                        ctx.lineWidth = 0.9;
+                                        ctx.strokeStyle = 'rgba(226, 242, 255, 0.42)';
+                                        ctx.lineWidth = 1.0;
                                         ctx.stroke();
                                 }
                         }
@@ -9111,6 +9117,7 @@
                                 const rocketObj = {
                                         id: rid,
                                         owner: ownerId,
+                                        team: car.team || ownerId,
                                         palette: car.palette,
                                         variant,
                                         x: sx,
@@ -9230,6 +9237,7 @@
                         const mineObj = {
                                 id: mineId,
                                 owner: ownerId,
+                                team: car.team || ownerId,
                                 palette: ownerPalette,
                                 x: (override && override.exactPos && Number.isFinite(override.x)) ? clamp(override.x, arenaBounds.left + wallPad, arenaBounds.right - wallPad) : mx,
                                 y: (override && override.exactPos && Number.isFinite(override.y)) ? clamp(override.y, arenaBounds.top + wallPad, arenaBounds.bottom - wallPad) : my,
@@ -9849,7 +9857,7 @@
                         const oy = (override && Number.isFinite(override.y)) ? override.y : car.y;
                         const initAge = (override && Number.isFinite(override.initAge)) ? clamp(override.initAge, 0, 0.25) : 0;
                         this.emps.push({
-                                id: (override && override.id) || '', owner: car.palette.id, palette: car.palette, x: ox, y: oy, age: initAge, ttl: TACTICAL.empDuration, maxR, hits: new Set(), spin: Math.random() * Math.PI * 2,
+                                id: (override && override.id) || '', owner: car.palette.id, team: car.team || car.palette.id, palette: car.palette, x: ox, y: oy, age: initAge, ttl: TACTICAL.empDuration, maxR, hits: new Set(), spin: Math.random() * Math.PI * 2,
                         });
                         while (this.emps.length > TACTICAL.empMax) this.emps.shift();
                         this.flashes.push({ x: ox, y: oy, age: 0, ttl: 0.3, r: maxR * 0.2, color: '125, 249, 255' });
@@ -9865,7 +9873,7 @@
                         const ownerPalette = car.palette || CAR_PALETTES[ownerId] || CAR_PALETTES.blue;
                         const initAge = (override && Number.isFinite(override.initAge)) ? clamp(override.initAge, 0, 0.5) : 0;
                         this.oils.push({
-                                id: (override && override.id) || '', owner: ownerId, palette: ownerPalette, x, y, radius: W * 1.78, age: initAge, ttl: TACTICAL.oilTTL, seed: Math.random() * 100,
+                                id: (override && override.id) || '', owner: ownerId, team: car.team || ownerId, palette: ownerPalette, x, y, radius: W * 1.78, age: initAge, ttl: TACTICAL.oilTTL, seed: Math.random() * 100,
                         });
                         // Pool cap with FIFO eviction
                         while (this.oils.length > TACTICAL.oilMax) this.oils.shift();
@@ -9893,7 +9901,8 @@
                                 const t = clamp(e.age / e.ttl, 0, 1);
                                 const r = e.maxR * (1 - Math.pow(1 - t, 2.2));
                                 for (const car of cars) {
-                                        if (!car.alive || isFriendly(e.owner, car.palette.id) || e.hits.has(car)) continue;
+                                        const sameTeam = Boolean(e.team && car.team && e.team === car.team);
+                                        if (!car.alive || sameTeam || isFriendly(e.owner, car.palette.id) || e.hits.has(car)) continue;
                                         if (Math.hypot(car.x - e.x, car.y - e.y) > r + carRadius * 0.5) continue;
                                         e.hits.add(car);
                                         if (car.ghostTimer > 0) {
@@ -9914,6 +9923,7 @@
                                 }
                                 for (let j = game.weapons.mines.length - 1; j >= 0; j--) {
                                         const m = game.weapons.mines[j];
+                                        if (isFriendly(e.owner, m.owner) || (e.team && m.team && e.team === m.team)) continue;
                                         if (Math.hypot(m.x - e.x, m.y - e.y) > r + m.radius * 0.5) continue;
                                         game.weapons.mines.splice(j, 1);
                                         fx.spawnPickupBurst(m.x, m.y, '#7df9ff');
@@ -9932,7 +9942,8 @@
                                 if (o.age >= o.ttl) { this.oils.splice(i, 1); continue; }
                                 for (const car of cars) {
                                         if (!car.alive || car.ghostTimer > 0 || car.skidTimer > 0 || car.oilCooldown > 0) continue;
-                                        if (isFriendly(o.owner, car.palette.id)) continue; // owner & 2v2 teammates are immune to own oil slick
+                                        const sameTeam = Boolean(o.team && car.team && o.team === car.team);
+                                        if (sameTeam || isFriendly(o.owner, car.palette.id)) continue; // self & 2v2 teammate immunity on oil slick
                                         if (Math.hypot(car.x - o.x, car.y - o.y) > o.radius * 0.92 + carRadius * 0.45) continue;
                                         car.skidTimer = TACTICAL.skidDuration;
                                         car.oilCooldown = TACTICAL.skidCooldown;
@@ -14882,8 +14893,10 @@
                 if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
                 const { length: L, width: W } = Car.getDimensions(arenaMinDim);
                 const baseSpec = getKart3DSpec(car.kartId);
-                const isRedTeam = car.palette && car.palette.id === 'red';
-                // High-craft solid crimson/scarlet beveled armor panels, clear canopy & twin warm-core exhausts
+                const lockedTeam = car.palette && car.palette.teamLocked ? car.palette.teamLocked : '';
+                const isRedTeam = lockedTeam === 'red' || (!lockedTeam && car.palette && car.palette.id === 'red');
+                const isBlueTeamLocked = lockedTeam === 'blue';
+                // High-craft strict Blue/Red team armor panels in 2v2 TEAM (preserves garage colors in Solo/FFA/1v1)
                 const spec = isRedTeam
                         ? {
                                 ...baseSpec,
@@ -14897,7 +14910,18 @@
                                 exhaustCount: baseSpec.exhaustCount === 1 ? 2 : baseSpec.exhaustCount,
                                 exhaustStyle: baseSpec.exhaustCount === 1 ? 'dual_cone' : baseSpec.exhaustStyle,
                         }
-                        : baseSpec;
+                        : isBlueTeamLocked
+                                ? {
+                                        ...baseSpec,
+                                        primary: '#00aaff',
+                                        secondary: '#72f3ff',
+                                        hullDark: '#041b42',
+                                        hullMid: '#0044c2',
+                                        hullTop: '#0066ff',
+                                        canopy: '#051830',
+                                        canopyRim: '#72f3ff',
+                                }
+                                : baseSpec;
                 const teamNeon = car.palette.neon;
                 const cosH = Math.cos(car.headingAngle), sinH = Math.sin(car.headingAngle);
                 const bankRoll = clamp(-(car.bankAngle || 0) * 0.14, -0.18, 0.18);
@@ -15503,17 +15527,17 @@
                                 proj.drawPoly(ctx, [[hz.x - 4, hz.y - 4, 0.14], [hz.x + hz.w + 4, hz.y - 4, 0.14], [hz.x + hz.w + 4, hz.y + hz.h + 4, 0.14], [hz.x - 4, hz.y + hz.h + 4, 0.14]], '#1a1114');
                                 proj.drawPoly(ctx, [[hz.x, hz.y, 0.22], [hz.x + hz.w, hz.y, 0.22], [hz.x + hz.w, hz.y + hz.h, 0.22], [hz.x, hz.y + hz.h, 0.22]], '#ff5400', hz.glassCover ? null : '#ffd166', 2.0);
                                 if (hz.glassCover) {
-                                        proj.drawPoly(ctx, [[hz.x - 1, hz.y - 1, 0.42], [hz.x + hz.w + 1, hz.y - 1, 0.42], [hz.x + hz.w + 1, hz.y + hz.h + 1, 0.42], [hz.x - 1, hz.y + hz.h + 1, 0.42]], 'rgba(203, 213, 225, 0.09)', 'rgba(100, 116, 139, 0.88)', 2.2);
+                                        proj.drawPoly(ctx, [[hz.x - 1, hz.y - 1, 0.42], [hz.x + hz.w + 1, hz.y - 1, 0.42], [hz.x + hz.w + 1, hz.y + hz.h + 1, 0.42], [hz.x - 1, hz.y + hz.h + 1, 0.42]], 'rgba(205, 238, 255, 0.26)', 'rgba(148, 163, 184, 0.85)', 2.2);
                                         const horiz = hz.w >= hz.h;
                                         const segs = Math.max(2, Math.round((horiz ? hz.w : hz.h) / 52));
                                         for (let k = 1; k < segs; k++) {
                                                 const f = k / segs;
                                                 if (horiz) {
                                                         const sx = hz.x + hz.w * f;
-                                                        proj.drawLine(ctx, [sx, hz.y, 0.45], [sx, hz.y + hz.h, 0.45], 'rgba(148, 163, 184, 0.56)', 1.3);
+                                                        proj.drawLine(ctx, [sx, hz.y, 0.45], [sx, hz.y + hz.h, 0.45], 'rgba(226, 242, 255, 0.45)', 1.3);
                                                 } else {
                                                         const sy = hz.y + hz.h * f;
-                                                        proj.drawLine(ctx, [hz.x, sy, 0.45], [hz.x + hz.w, sy, 0.45], 'rgba(148, 163, 184, 0.56)', 1.3);
+                                                        proj.drawLine(ctx, [hz.x, sy, 0.45], [hz.x + hz.w, sy, 0.45], 'rgba(226, 242, 255, 0.45)', 1.3);
                                                 }
                                         }
                                 }
@@ -19542,15 +19566,21 @@
                 getSlotTeam(slot) {
                         return (slot === 'blue' || slot === 'cyan') ? 'blue' : 'red';
                 }
-                areFriendly(slotA, slotB) {
+                areFriendly(a, b) {
+                        if (!a || !b) return false;
+                        const slotA = typeof a === 'string' ? a : (a.palette && a.palette.id);
+                        const slotB = typeof b === 'string' ? b : (b.palette && b.palette.id);
                         if (!slotA || !slotB) return false;
                         if (slotA === slotB) return true;
-                        if (this.isMultiOnlineMode() && this.onlineMatchMode === '2v2') {
-                                return this.getSlotTeam(slotA) === this.getSlotTeam(slotB);
+                        if (this.onlineMatchMode === '2v2') {
+                                const teamA = (typeof a === 'object' && a.team) ? a.team : this.getSlotTeam(slotA);
+                                const teamB = (typeof b === 'object' && b.team) ? b.team : this.getSlotTeam(slotB);
+                                return teamA === teamB;
                         }
                         return false;
                 }
                 getSlotPaintKey(slot) {
+                        if (this.onlineMatchMode === '2v2') return this.getSlotTeam(slot);
                         if (slot === 'cyan') return this.onlineMatchMode === 'ffa' ? 'green' : 'cyan';
                         if (slot === 'orange') return this.onlineMatchMode === 'ffa' ? 'yellow' : 'orange';
                         return slot === 'red' ? 'red' : 'blue';
@@ -19573,9 +19603,22 @@
                         return 'P4';
                 }
                 syncOnlineCarPalettes() {
-                        const isFfa = this.onlineMatchMode === 'ffa';
-                        if (this.cyanCar) this.cyanCar.palette = isFfa ? CAR_PALETTES.green : CAR_PALETTES.cyan;
-                        if (this.orangeCar) this.orangeCar.palette = isFfa ? CAR_PALETTES.yellow : CAR_PALETTES.orange;
+                        const isOnline = this.redControlMode === RED_CONTROLLER.ONLINE_1V1;
+                        const isTwoVsTwo = isOnline && this.onlineMatchMode === '2v2';
+                        const isFfa = isOnline && this.onlineMatchMode === 'ffa';
+                        if (isTwoVsTwo) {
+                                // Strict 2-color team override for 2V2 TEAM only (P1 & P2 = Blue, P3 & P4 = Red);
+                                // never mutates saved garage kart/driver preferences for Solo/FFA/1v1.
+                                if (this.blueCar) { this.blueCar.palette = CAR_PALETTES.teamBlueP1; this.blueCar.team = 'blue'; }
+                                if (this.cyanCar) { this.cyanCar.palette = CAR_PALETTES.teamBlueP2; this.cyanCar.team = 'blue'; }
+                                if (this.redCar) { this.redCar.palette = CAR_PALETTES.teamRedP3; this.redCar.team = 'red'; }
+                                if (this.orangeCar) { this.orangeCar.palette = CAR_PALETTES.teamRedP4; this.orangeCar.team = 'red'; }
+                                return;
+                        }
+                        if (this.blueCar) { this.blueCar.palette = CAR_PALETTES.blue; this.blueCar.team = 'blue'; }
+                        if (this.redCar) { this.redCar.palette = CAR_PALETTES.red; this.redCar.team = 'red'; }
+                        if (this.cyanCar) { this.cyanCar.palette = isFfa ? CAR_PALETTES.green : CAR_PALETTES.cyan; this.cyanCar.team = 'cyan'; }
+                        if (this.orangeCar) { this.orangeCar.palette = isFfa ? CAR_PALETTES.yellow : CAR_PALETTES.orange; this.orangeCar.team = 'orange'; }
                 }
                 getMultiTargetKills() {
                         return this.onlineMatchMode === '2v2' ? 10 : 7;
@@ -19661,7 +19704,9 @@
                         const esc = (s) => String(s || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
                         containerEl.innerHTML = slots.map((slot, idx) => {
                                 const p = roster.find((x) => x && x.slot === slot);
-                                const paintKey = slot === 'cyan' ? (mode === 'ffa' ? 'green' : 'cyan') : slot === 'orange' ? (mode === 'ffa' ? 'yellow' : 'orange') : slot;
+                                const paintKey = mode === '2v2'
+                                        ? this.getSlotTeam(slot)
+                                        : (slot === 'cyan' ? (mode === 'ffa' ? 'green' : 'cyan') : slot === 'orange' ? (mode === 'ffa' ? 'yellow' : 'orange') : slot);
                                 const isYou = Boolean(p && localSlot === slot);
                                 const teamTag = mode === '2v2' ? (this.getSlotTeam(slot) === 'blue' ? 'BLU' : 'RED') : `P${idx + 1}`;
                                 const label = p ? esc(p.playerName || p.name || teamTag) : 'Open slot';
@@ -20494,6 +20539,8 @@
                                 const hy = isNorm ? (bTop + clamp(payload.v, 0, 1) * bH) : (Number.isFinite(payload.z) ? payload.z : bTop + bH * 0.5);
                                 const targetCar = targetSlot ? this.getCarBySlot(targetSlot) : null;
                                 const ownerCar = ownerSlot ? this.getCarBySlot(ownerSlot) : null;
+                                // Full friendly-fire immunity in 2v2 TEAM: ignore same-team hit_confirm for shield breaks & kills
+                                if (kind !== 'danger' && ownerSlot && targetSlot && this.areFriendly(ownerCar || ownerSlot, targetCar || targetSlot)) return;
 
                                 // Remove the confirmed projectile on every client at the exact confirmed spot
                                 let removedProj = null;
@@ -21039,6 +21086,7 @@
                                 this.net1v1.disconnect();
                         }
                         this.redControlMode = mode;
+                        this.syncOnlineCarPalettes();
                         this.redAI.reset();
                         this.syncControlModeHud();
                         this.syncArsenalHud(true);
@@ -23873,6 +23921,7 @@
                 }
                 sendOnlineHitConfirm({ id = '', kind = 'rocket', owner = '', target = '', variant = '', shielded = false, x = 0, y = 0, reason = 'hit' }) {
                         if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || !this.net1v1 || !this.net1v1.isConnected()) return false;
+                        if (kind !== 'danger' && owner && target && this.areFriendly(owner, target)) return false;
                         const b = this.arena && this.arena.bounds;
                         const bW = Math.max(1, (b && b.width) || 1);
                         const bH = Math.max(1, (b && b.height) || 1);
@@ -23912,7 +23961,7 @@
                                 if (!localCar || !localCar.alive) return false;
                                 for (let i = this.weapons.rockets.length - 1; i >= 0; i--) {
                                         const r = this.weapons.rockets[i];
-                                        if (!r || this.areFriendly(r.owner, localSlot)) continue;
+                                        if (!r || this.areFriendly(r.owner, localSlot) || (r.team && localCar.team && r.team === localCar.team)) continue;
                                         if (!this.checkRocketVsCar(r, localCar)) continue;
                                         this.weapons.rockets.splice(i, 1);
                                         if (localCar.hasShield) {
@@ -23973,7 +24022,7 @@
                                 for (let i = this.weapons.mines.length - 1; i >= 0; i--) {
                                         const m = this.weapons.mines[i];
                                         if (!m || !localCar.alive || localCar.ghostTimer > 0 || this.roundResolved) continue;
-                                        if (this.areFriendly(m.owner, localSlot)) continue; // self-immune + 2v2 teammate-immune
+                                        if (this.areFriendly(m.owner, localSlot) || (m.team && localCar.team && m.team === localCar.team)) continue; // self-immune + 2v2 teammate-immune
                                         if (m.age < 0.08) continue;
                                         const hitDist = m.radius + forgivingMineCarRad;
                                         let hitMine = false;
