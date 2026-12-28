@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -8,20 +9,26 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@600;700&display=swap"
-    rel="stylesheet"
-  />
-  <link rel="stylesheet" href="style.css?v=20261226c" />
-  <script src="game.js?v=20261226d" defer></script>
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=20261227i" />
+  <script src="vendor/three.min.js" defer></script>
+  <script src="renderer3d.js?v=20261227j" defer></script>
+  <script src="net1v1.js?v=20261226f" defer></script>
+  <script src="game.js?v=20261227i" defer></script>
 </head>
+
 <body>
   <main class="game-shell">
-    <canvas id="arena-canvas" aria-label="DANGER 2D Neon Arcade Arena"></canvas>
+    <canvas id="arena-3d-canvas" aria-label="DANGER 3D Arena" hidden></canvas>
+    <canvas id="arena-canvas" aria-label="DANGER Neon Arcade Arena"></canvas>
+    <canvas id="victory-fx-canvas" class="victory-fx-canvas" aria-hidden="true" hidden></canvas>
+    <div id="winner-banner" class="winner-banner" aria-live="polite" hidden>
+      <span id="winner-banner-kicker" class="winner-banner-kicker">WINNER</span>
+      <div id="winner-banner-title" class="winner-banner-title">BLUE WINS</div>
+      <div id="winner-banner-sub" class="winner-banner-sub">3 &ndash; 0 &middot; FT3</div>
+    </div>
 
-    <section
-      id="splash-screen"
-      class="splash-screen"
-      aria-label="Intro splash screen"
-    >
+    <section id="splash-screen" class="splash-screen" aria-label="Intro splash screen">
       <div class="splash-grid" aria-hidden="true"></div>
       <div class="splash-glow" aria-hidden="true"></div>
       <div class="splash-content">
@@ -34,6 +41,7 @@
     <header id="hud" class="hud-dock" aria-label="Match HUD" hidden>
       <div class="hud">
         <div class="hud-team-col hud-team-col--blue">
+          <div id="blue-skill-orb" class="skill-orb skill-orb--blue skill-orb--empty" aria-hidden="true"></div>
           <div class="hud-score hud-score--blue" aria-label="Blue score">
             <span class="hud-pip" aria-hidden="true"></span>
             <span class="hud-team">BLUE</span>
@@ -44,7 +52,11 @@
               <span class="hud-dot" aria-hidden="true"></span>
             </div>
           </div>
-          <div id="blue-arsenal" class="hud-arsenal" aria-label="Blue active powers"></div>
+          <div id="blue-arsenal-wrap" class="hud-arsenal-wrap hud-arsenal-wrap--blue">
+            <div id="blue-arsenal" class="hud-arsenal" aria-label="Blue manual SPACE skill"></div>
+            <div id="blue-skill-callout" class="skill-callout skill-callout--blue" aria-live="polite" hidden></div>
+          </div>
+          <div id="blue-boost-sub" class="hud-boost-sub hud-boost-sub--blue" aria-label="Blue active auto-applied powers" hidden></div>
         </div>
 
         <div class="hud-center">
@@ -53,27 +65,17 @@
             <span id="round-timer" class="hud-timer">01:30</span>
           </div>
 
-          <button
-            id="play-trigger"
-            class="hud-play-btn"
-            type="button"
-            aria-label="Start round"
-          >
+          <button id="play-trigger" class="hud-play-btn" type="button" aria-label="Start round">
             <span class="hud-play-icon" aria-hidden="true"></span>
             <span id="play-trigger-label" class="hud-play-text">PLAY</span>
           </button>
 
-          <button
-            id="mute-btn"
-            class="hud-mute-btn"
-            type="button"
-            aria-label="Mute sound effects"
-            aria-pressed="false"
-            title="Toggle sound"
-          >
+          <button id="mute-btn" class="hud-mute-btn" type="button" aria-label="Mute sound effects" aria-pressed="false"
+            title="Toggle sound">
             <svg class="mute-icon mute-icon--on" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" />
             </svg>
             <svg class="mute-icon mute-icon--off" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor" />
@@ -83,6 +85,7 @@
         </div>
 
         <div class="hud-team-col hud-team-col--red">
+          <div id="red-skill-orb" class="skill-orb skill-orb--red skill-orb--empty is-passive" aria-hidden="true"></div>
           <div class="hud-score hud-score--red" aria-label="Red score">
             <div id="red-dots" class="hud-dots hud-dots--red" aria-label="Red Best-of-5 progress">
               <span class="hud-dot" aria-hidden="true"></span>
@@ -93,59 +96,74 @@
             <span class="hud-team">RED</span>
             <span class="hud-pip" aria-hidden="true"></span>
           </div>
-          <div id="red-arsenal" class="hud-arsenal hud-arsenal--red" aria-label="Red active powers"></div>
+          <div id="red-arsenal-wrap" class="hud-arsenal-wrap hud-arsenal-wrap--red">
+            <div id="red-arsenal" class="hud-arsenal hud-arsenal--red is-passive" aria-label="Red opponent skill"></div>
+            <div id="red-skill-callout" class="skill-callout skill-callout--red" aria-live="polite" hidden></div>
+          </div>
+          <div id="red-boost-sub" class="hud-boost-sub hud-boost-sub--red is-passive" aria-label="Red opponent auto-applied powers" hidden></div>
         </div>
       </div>
 
       <div class="hud-subbar">
         <div class="seg-group" role="group" aria-label="Opponent mode">
-          <button
-            id="mode-ai-btn"
-            class="seg-btn is-selected"
-            type="button"
-            aria-pressed="true"
-          >
+          <button id="mode-ai-btn" class="seg-btn is-selected" type="button" aria-pressed="true">
             VS AI
           </button>
-          <button
-            id="mode-2p-btn"
-            class="seg-btn"
-            type="button"
-            aria-pressed="false"
-          >
+          <button id="mode-2p-btn" class="seg-btn" type="button" aria-pressed="false">
             2P LOCAL
           </button>
         </div>
 
         <div id="difficulty-group" class="seg-group" role="group" aria-label="AI difficulty">
-          <button
-            class="seg-btn diff-btn"
-            data-difficulty="chill"
-            type="button"
-            aria-pressed="false"
-          >
+          <button class="seg-btn diff-btn" data-difficulty="chill" type="button" aria-pressed="false">
             CHILL
           </button>
-          <button
-            class="seg-btn diff-btn is-selected"
-            data-difficulty="arcade"
-            type="button"
-            aria-pressed="true"
-          >
+          <button class="seg-btn diff-btn is-selected" data-difficulty="arcade" type="button" aria-pressed="true">
             ARCADE
           </button>
-          <button
-            class="seg-btn diff-btn"
-            data-difficulty="lethal"
-            type="button"
-            aria-pressed="false"
-          >
+          <button class="seg-btn diff-btn" data-difficulty="lethal" type="button" aria-pressed="false">
             LETHAL
           </button>
         </div>
 
         <div class="hud-match-pill" aria-label="Best of 5, first to 3 wins">
-          BO5 &bull; FT3
+          BO5 &middot; FT3
+        </div>
+
+        <div id="hud-cam-group" class="cam-mode-dd" aria-label="Camera view mode (V to cycle)">
+          <button id="hud-cam-trigger" class="cam-mode-trigger" type="button" aria-haspopup="menu" aria-expanded="false"
+            aria-controls="hud-cam-popover" title="Camera view mode (V to cycle)">
+            <span class="cam-mode-trigger-label">TOP</span>
+            <span class="cam-mode-caret" aria-hidden="true">&#9662;</span>
+          </button>
+          <div id="hud-cam-popover" class="cam-mode-popover" role="menu" aria-label="Camera angle" hidden>
+            <button class="cam-mode-btn is-selected" data-cam-mode="top" type="button" role="menuitemradio"
+              aria-checked="true" aria-pressed="true" title="Top-down camera (V)">TOP</button>
+            <button class="cam-mode-btn" data-cam-mode="chase" type="button" role="menuitemradio" aria-checked="false"
+              aria-pressed="false" title="3D Chase camera (V)">CHASE</button>
+            <button class="cam-mode-btn" data-cam-mode="tactical" type="button" role="menuitemradio"
+              aria-checked="false" aria-pressed="false" title="Angled high camera (V)">TACTICAL</button>
+          </div>
+        </div>
+
+        <div id="hud-sens-wrap" class="hud-sens-wrap">
+          <button id="hud-sens-btn" class="hud-sens-btn" type="button" aria-expanded="false"
+            aria-controls="hud-sens-popover" title="Adjust steering sensitivity">
+            <span class="hud-sens-label">SENS</span>
+            <span id="hud-sens-btn-val" class="hud-sens-btn-val">0.55x</span>
+          </button>
+          <div id="hud-sens-popover" class="hud-sens-popover" role="dialog" aria-label="Steering sensitivity" hidden>
+            <div class="hud-sens-pop-head">
+              <span class="hud-sens-pop-title">STEER SENS</span>
+              <span id="hud-steer-val" class="sens-val">0.55x</span>
+            </div>
+            <div class="hud-sens-pop-row">
+              <input id="hud-steer-sens" class="sens-range hud-steer-sens" type="range" min="0.25" max="1.50"
+                step="0.05" value="0.55" aria-label="In-match steering sensitivity" />
+              <button id="hud-steer-reset" class="sens-reset-btn" type="button"
+                title="Reset steering sensitivity to default (0.55x)">RESET</button>
+            </div>
+          </div>
         </div>
 
         <div id="streak-pill" class="hud-streak" aria-label="VS AI win streak">
@@ -157,43 +175,29 @@
         </div>
 
         <div id="hud-keybinds" class="hud-keybinds">
-          STEER <kbd>A</kbd><kbd>D</kbd>/<kbd>◀</kbd><kbd>▶</kbd> &bull; SKILL <kbd>SPACE</kbd> &bull; <kbd>R</kbd> RESET
+          STEER <kbd>A</kbd><kbd>D</kbd>/<kbd>◀</kbd><kbd>▶</kbd> &bull; SKILL <kbd>SPACE</kbd> &bull; <kbd>R</kbd>
+          RESET
         </div>
       </div>
 
-      <button
-        id="hud-quit-btn"
-        class="hud-quit-btn"
-        type="button"
-        aria-label="Quit match"
-        title="Pause and quit to Lobby"
-      >
-        <svg class="hud-quit-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M10 17l5-5-5-5v3H3v4h7v3zm9-12h-7v2h7v10h-7v2h7a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"
-            fill="currentColor"
-          />
+      <button id="hud-quit-btn" class="hud-quit-btn" type="button" aria-label="Quit match"
+        title="Pause and quit to Lobby">
+        <svg class="hud-quit-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+          stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+          <path d="M10 17l5-5-5-5" />
+          <path d="M15 12H3" />
         </svg>
         <span>QUIT</span>
       </button>
     </header>
 
-    <section
-      id="start-overlay"
-      class="start-overlay lobby-shell"
-      aria-label="Main lobby"
-      hidden
-    >
+    <section id="start-overlay" class="start-overlay lobby-shell" aria-label="Main lobby" hidden>
       <div class="lobby-topbar">
         <div class="lobby-top-left">
           <div id="player-badge" class="player-badge">
-            <button
-              id="player-badge-btn"
-              class="player-badge-btn"
-              type="button"
-              aria-label="Edit player name"
-              title="Click to edit player name"
-            >
+            <button id="player-badge-btn" class="player-badge-btn" type="button" aria-label="Edit player name"
+              title="Click to edit player name">
               <span class="player-avatar-dot" aria-hidden="true"></span>
               <span class="player-meta">
                 <span class="player-tag">PILOT</span>
@@ -202,125 +206,92 @@
               <svg class="player-edit-icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"
-                  fill="currentColor"
-                />
+                  fill="currentColor" />
               </svg>
             </button>
 
             <form id="player-name-form" class="player-name-form" hidden>
-              <input
-                id="player-name-input"
-                class="player-name-input"
-                type="text"
-                maxlength="14"
-                autocomplete="off"
-                spellcheck="false"
-                aria-label="Player name (max 14 characters)"
-              />
+              <input id="player-name-input" class="player-name-input" type="text" maxlength="14" autocomplete="off"
+                spellcheck="false" aria-label="Player name (max 14 characters)" />
               <button class="player-name-save" type="submit" aria-label="Save name">
                 OK
               </button>
             </form>
           </div>
 
-          <button
-            id="lobby-profile-btn"
-            class="lobby-profile-btn"
-            type="button"
-            aria-label="Open player profile"
-          >
+          <button id="lobby-profile-btn" class="lobby-profile-btn" type="button" aria-label="Open player profile">
             <svg class="lobby-profile-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4zm0 2.2c-4.1 0-7.5 2.05-7.5 4.55V20.5h15v-1.75c0-2.5-3.4-4.55-7.5-4.55z"
-                fill="currentColor"
-              />
+                fill="currentColor" />
             </svg>
-            <span>PROFILE</span>
+            <span>Profile</span>
           </button>
 
-          <button
-            id="lobby-garage-btn"
-            class="lobby-garage-btn"
-            type="button"
-            aria-label="Open kart garage shop"
-          >
+          <button id="lobby-garage-btn" class="lobby-garage-btn" type="button" aria-label="Open kart garage shop">
             <svg class="lobby-garage-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.85 7h10.29l1.08 3.11H5.77L6.85 7zM19 17H5v-4.5h14V17z"
-                fill="currentColor"
-              />
+                fill="currentColor" />
               <circle cx="7.5" cy="14.75" r="1.4" fill="currentColor" />
               <circle cx="16.5" cy="14.75" r="1.4" fill="currentColor" />
             </svg>
-            <span>GARAGE</span>
+            <span>Garage</span>
           </button>
 
-          <div
-            id="lobby-coin-badge"
-            class="lobby-coin-badge"
-            aria-label="Total coins"
-            title="Earn coins from round & match victories"
-          >
+          <div id="lobby-coin-badge" class="lobby-coin-badge" aria-label="Total coins"
+            title="Earn coins from round & match victories">
             <span class="coin-glyph" aria-hidden="true"></span>
             <span id="lobby-coin-count" class="coin-amount">0</span>
-            <span class="coin-unit">COINS</span>
+            <span class="coin-unit">coins</span>
           </div>
         </div>
 
         <div class="lobby-top-right">
-          <button
-            id="lobby-mute-btn"
-            class="lobby-icon-btn"
-            type="button"
-            aria-label="Mute sound effects"
-            aria-pressed="false"
-            title="Sound Mute / Unmute"
-          >
+          <div id="lobby-cam-group" class="cam-mode-dd lobby-cam-group" aria-label="Camera view mode (V to cycle)">
+            <button id="lobby-cam-trigger" class="cam-mode-trigger" type="button" aria-haspopup="menu"
+              aria-expanded="false" aria-controls="lobby-cam-popover" title="Camera view mode (V to cycle)">
+              <span class="cam-mode-trigger-label">TOP</span>
+              <span class="cam-mode-caret" aria-hidden="true">&#9662;</span>
+            </button>
+            <div id="lobby-cam-popover" class="cam-mode-popover" role="menu" aria-label="Camera angle" hidden>
+              <button class="cam-mode-btn is-selected" data-cam-mode="top" type="button" role="menuitemradio"
+                aria-checked="true" aria-pressed="true" title="Top-down camera (V)">TOP</button>
+              <button class="cam-mode-btn" data-cam-mode="chase" type="button" role="menuitemradio" aria-checked="false"
+                aria-pressed="false" title="3D Chase camera (V)">CHASE</button>
+              <button class="cam-mode-btn" data-cam-mode="tactical" type="button" role="menuitemradio"
+                aria-checked="false" aria-pressed="false" title="Angled high camera (V)">TACTICAL</button>
+            </div>
+          </div>
+          <button id="lobby-mute-btn" class="lobby-icon-btn" type="button" aria-label="Mute sound effects"
+            aria-pressed="false" title="Sound Mute / Unmute">
             <svg class="mute-icon mute-icon--on" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" fill="none" stroke="currentColor"
+                stroke-width="2.4" stroke-linecap="round" />
             </svg>
             <svg class="mute-icon mute-icon--off" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor" />
-              <path d="M22 9l-6 6M16 9l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+              <path d="M22 9l-6 6M16 9l6 6" fill="none" stroke="currentColor" stroke-width="2.4"
+                stroke-linecap="round" />
             </svg>
           </button>
 
-          <button
-            id="lobby-settings-btn"
-            class="lobby-icon-btn"
-            type="button"
-            aria-label="Settings"
-            aria-expanded="false"
-            title="Settings"
-          >
+          <button id="lobby-settings-btn" class="lobby-icon-btn" type="button" aria-label="Settings"
+            aria-expanded="false" title="Settings">
             <svg class="lobby-btn-svg" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.02 7.02 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"
-                fill="currentColor"
-                stroke="currentColor"
-                stroke-width="0.55"
-                stroke-linejoin="round"
-              />
+                fill="currentColor" stroke="currentColor" stroke-width="0.55" stroke-linejoin="round" />
             </svg>
           </button>
 
-          <button
-            id="lobby-friends-btn"
-            class="lobby-icon-btn"
-            type="button"
-            aria-label="Friends"
-            aria-expanded="false"
-            title="Friends"
-          >
+          <button id="lobby-friends-btn" class="lobby-icon-btn" type="button" aria-label="Friends" aria-expanded="false"
+            title="Friends">
             <svg class="lobby-btn-svg" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"
-                fill="currentColor"
-                stroke="currentColor"
-                stroke-width="0.45"
-                stroke-linejoin="round"
-              />
+                fill="currentColor" stroke="currentColor" stroke-width="0.45" stroke-linejoin="round" />
             </svg>
           </button>
 
@@ -338,118 +309,104 @@
 
       <div class="lobby-main">
         <div class="lobby-left-col">
-          <section
-            id="selected-map-card"
-            class="selected-map-card"
-            aria-label="Selected arena map"
-          >
+          <section id="selected-map-card" class="selected-map-card" aria-label="Selected arena map">
             <div class="selected-map-head">
-              <span class="selected-map-eyebrow">SELECTED MAP</span>
+              <span class="selected-map-eyebrow">Selected map</span>
               <span class="selected-map-accent-pill">
                 <span class="selected-map-accent-dot" aria-hidden="true"></span>
-                <span id="selected-map-accent-label">CYAN</span>
+                <span id="selected-map-accent-label">EMERALD / GOLD</span>
               </span>
             </div>
 
             <div class="selected-map-preview-wrap">
-              <canvas
-                id="selected-map-preview"
-                class="selected-map-canvas"
-                width="484"
-                height="260"
-                aria-label="Selected map layout preview"
-              ></canvas>
+              <canvas id="selected-map-preview" class="selected-map-canvas" width="484" height="260"
+                aria-label="Selected map layout preview"></canvas>
             </div>
 
             <div class="selected-map-meta">
-              <h2 id="selected-map-name" class="selected-map-name">NEON GRID</h2>
-              <p id="selected-map-tag" class="selected-map-tag">CLASSIC &bull; PILLARS &amp; BOOSTS</p>
+              <h2 id="selected-map-name" class="selected-map-name">EMERALD TURF</h2>
+              <p id="selected-map-tag" class="selected-map-tag">CHECKERED GRASS &bull; TIMBER LOGS &amp; LAVA PIT</p>
             </div>
 
             <button id="change-map-btn" class="change-map-btn" type="button">
-              CHANGE MAP
+              Change map
             </button>
           </section>
         </div>
 
-        <div class="lobby-center-hero" aria-label="DANGER 2-kart versus showcase">
+        <div class="lobby-center-hero" aria-label="DANGER hero showcase">
           <div class="lobby-title-block">
-            <span class="lobby-kicker">NEON ARENA &bull; BEST OF 5</span>
+            <span class="lobby-kicker">BO5 &middot; First to 3</span>
             <h1 class="start-title">DANGER</h1>
           </div>
 
           <div class="lobby-vs-stage">
-            <canvas
-              id="lobby-vs-canvas"
-              class="lobby-vs-canvas"
-              width="600"
-              height="282"
-              aria-label="Angled 3/4 Player 1 versus Rival showcase"
-            ></canvas>
+            <canvas id="lobby-vs-canvas" class="lobby-vs-canvas" width="600" height="282"
+              aria-label="Equipped Kart and Driver 360 degree showcase. Drag to rotate, click for emote."></canvas>
           </div>
 
           <div class="lobby-vs-caption" aria-hidden="true">
-            <span id="lobby-vs-blue-label" class="vs-side-tag vs-side-tag--blue">P1 // PULSE MK1</span>
-            <span class="vs-caption-sep">&bull;</span>
-            <span id="lobby-vs-red-label" class="vs-side-tag vs-side-tag--red">RED // AI RIVAL</span>
+            <span id="lobby-vs-blue-label" class="vs-side-tag vs-side-tag--blue">P1 // PULSE MK1 &middot; ROOKIE
+              SPARK</span>
+            <span class="vs-caption-sep" hidden>&bull;</span>
+            <span id="lobby-vs-red-label" class="vs-side-tag vs-side-tag--red" hidden></span>
           </div>
         </div>
 
         <div class="lobby-right-col">
           <div class="lobby-action-panel">
-            <span class="action-panel-eyebrow">READY TO RACE</span>
+            <span class="action-panel-eyebrow">Ready to race</span>
 
             <div class="seg-group seg-group--lg lobby-mode-pills" role="group" aria-label="Select mode">
-              <button
-                id="start-mode-ai-btn"
-                class="seg-btn seg-btn--lg is-selected"
-                type="button"
-                aria-pressed="true"
-              >
+              <button id="start-mode-ai-btn" class="seg-btn seg-btn--lg is-selected" type="button" aria-pressed="true">
                 1P vs AI
               </button>
-              <button
-                id="start-mode-2p-btn"
-                class="seg-btn seg-btn--lg"
-                type="button"
-                aria-pressed="false"
-              >
-                LOCAL 2P
+              <button id="start-mode-2p-btn" class="seg-btn seg-btn--lg" type="button" aria-pressed="false">
+                Local 2P
+              </button>
+              <button id="start-mode-online-btn" class="seg-btn seg-btn--lg" type="button" aria-pressed="false">
+                Online 1v1
               </button>
             </div>
 
+            <div id="online-room-bar" class="online-room-bar" data-ws-url="" hidden>
+              <div class="online-room-row">
+                <input id="online-room-code-input" class="online-room-code-input" type="text" maxlength="6"
+                  placeholder="ABC123" autocomplete="off" spellcheck="false" aria-label="6-character room code" />
+                <button id="online-create-btn" class="online-room-btn online-room-btn--create" type="button">
+                  CREATE
+                </button>
+                <button id="online-join-btn" class="online-room-btn online-room-btn--join" type="button">
+                  JOIN
+                </button>
+              </div>
+              <div id="online-status-pill" class="online-status-pill" role="status" aria-live="polite">
+                OFFLINE &bull; 0/2
+              </div>
+            </div>
+
             <button id="start-play-btn" class="start-play-btn lobby-play-btn" type="button">
-              PLAY
+              Play
             </button>
 
             <button id="play-custom-btn" class="play-custom-btn" type="button">
-              PLAY CUSTOM
+              Play custom
             </button>
           </div>
         </div>
       </div>
 
-      <div
-        id="map-picker-modal"
-        class="map-picker-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="map-picker-heading"
-        hidden
-      >
+      <div id="map-picker-modal" class="map-picker-modal" role="dialog" aria-modal="true"
+        aria-labelledby="map-picker-heading" hidden>
         <div class="map-picker-dialog">
           <div class="map-picker-header">
             <div class="map-picker-titles">
-              <span class="map-picker-kicker">5 ARENA LAYOUTS</span>
+              <span class="map-picker-kicker">6 ARENA LAYOUTS</span>
               <h2 id="map-picker-heading" class="map-picker-heading">SELECT ARENA</h2>
               <p class="map-picker-sub">Every map retains the expanding central DANGER box.</p>
             </div>
-            <button
-              id="map-picker-close"
-              class="lobby-pop-close map-picker-close"
-              type="button"
-              aria-label="Close map picker"
-            >
+            <button id="map-picker-close" class="lobby-pop-close map-picker-close" type="button"
+              aria-label="Close map picker">
               &#10005;
             </button>
           </div>
@@ -458,26 +415,15 @@
         </div>
       </div>
 
-      <div
-        id="profile-modal"
-        class="lobby-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="profile-modal-heading"
-        hidden
-      >
+      <div id="profile-modal" class="lobby-modal" role="dialog" aria-modal="true"
+        aria-labelledby="profile-modal-heading" hidden>
         <div class="lobby-modal-dialog profile-modal-dialog">
           <div class="lobby-modal-header">
             <div class="lobby-modal-titles">
               <span class="lobby-modal-kicker">PILOT RECORD</span>
               <h2 id="profile-modal-heading" class="lobby-modal-heading">PLAYER PROFILE</h2>
             </div>
-            <button
-              id="profile-modal-close"
-              class="lobby-pop-close"
-              type="button"
-              aria-label="Close profile"
-            >
+            <button id="profile-modal-close" class="lobby-pop-close" type="button" aria-label="Close profile">
               &#10005;
             </button>
           </div>
@@ -507,26 +453,15 @@
         </div>
       </div>
 
-      <div
-        id="custom-match-modal"
-        class="lobby-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="custom-match-heading"
-        hidden
-      >
+      <div id="custom-match-modal" class="lobby-modal" role="dialog" aria-modal="true"
+        aria-labelledby="custom-match-heading" hidden>
         <div class="lobby-modal-dialog custom-modal-dialog">
           <div class="lobby-modal-header">
             <div class="lobby-modal-titles">
               <span class="lobby-modal-kicker">PRIVATE LOBBY</span>
               <h2 id="custom-match-heading" class="lobby-modal-heading">PLAY CUSTOM</h2>
             </div>
-            <button
-              id="custom-match-close"
-              class="lobby-pop-close"
-              type="button"
-              aria-label="Close custom match"
-            >
+            <button id="custom-match-close" class="lobby-pop-close" type="button" aria-label="Close custom match">
               &#10005;
             </button>
           </div>
@@ -540,13 +475,8 @@
                 <span class="custom-code-label">ROOM CODE</span>
                 <div class="custom-code-row">
                   <span id="custom-room-code" class="custom-room-code">DNG-48K</span>
-                  <button
-                    id="custom-regen-btn"
-                    class="custom-small-btn"
-                    type="button"
-                    title="Generate new code"
-                    aria-label="Generate new room code"
-                  >
+                  <button id="custom-regen-btn" class="custom-small-btn" type="button" title="Generate new code"
+                    aria-label="Generate new room code">
                     &#8635;
                   </button>
                   <button id="custom-copy-btn" class="custom-small-btn custom-copy-btn" type="button">
@@ -556,16 +486,11 @@
               </div>
 
               <div class="custom-map-mini">
-                <canvas
-                  id="custom-map-preview"
-                  class="custom-map-canvas"
-                  width="196"
-                  height="110"
-                  aria-label="Custom match selected map preview"
-                ></canvas>
+                <canvas id="custom-map-preview" class="custom-map-canvas" width="196" height="110"
+                  aria-label="Custom match selected map preview"></canvas>
                 <div class="custom-map-mini-meta">
                   <span class="custom-map-mini-label">SELECTED ARENA</span>
-                  <span id="custom-map-name" class="custom-map-mini-name">NEON GRID</span>
+                  <span id="custom-map-name" class="custom-map-mini-name">CYBER STADIUM</span>
                 </div>
               </div>
 
@@ -583,15 +508,8 @@
 
               <form id="custom-join-form" class="custom-join-form" novalidate>
                 <label class="custom-input-label" for="custom-join-input">ROOM CODE</label>
-                <input
-                  id="custom-join-input"
-                  class="custom-join-input"
-                  type="text"
-                  maxlength="10"
-                  placeholder="DNG-48K"
-                  autocomplete="off"
-                  spellcheck="false"
-                />
+                <input id="custom-join-input" class="custom-join-input" type="text" maxlength="10" placeholder="DNG-48K"
+                  autocomplete="off" spellcheck="false" />
                 <p id="custom-join-error" class="custom-join-error" role="alert" hidden></p>
 
                 <button id="custom-join-btn" class="custom-secondary-btn" type="submit">
@@ -604,40 +522,21 @@
       </div>
 
       <div id="friends-drawer-backdrop" class="friends-drawer-backdrop" hidden></div>
-      <aside
-        id="friends-drawer"
-        class="friends-drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Friends list"
-        hidden
-      >
+      <aside id="friends-drawer" class="friends-drawer" role="dialog" aria-modal="true" aria-label="Friends list"
+        hidden>
         <div class="friends-drawer-head">
           <div class="friends-drawer-titles">
             <span class="friends-drawer-kicker">SQUAD ROSTER</span>
             <h2 class="friends-drawer-title">FRIENDS</h2>
           </div>
-          <button
-            id="friends-drawer-close"
-            class="lobby-pop-close"
-            type="button"
-            aria-label="Close friends drawer"
-          >
+          <button id="friends-drawer-close" class="lobby-pop-close" type="button" aria-label="Close friends drawer">
             &#10005;
           </button>
         </div>
 
         <form id="friend-add-form" class="friend-add-form" novalidate>
-          <input
-            id="friend-add-input"
-            class="friend-add-input"
-            type="text"
-            maxlength="14"
-            placeholder="+ Add Friend..."
-            autocomplete="off"
-            spellcheck="false"
-            aria-label="Friend name"
-          />
+          <input id="friend-add-input" class="friend-add-input" type="text" maxlength="14" placeholder="+ Add Friend..."
+            autocomplete="off" spellcheck="false" aria-label="Friend name" />
           <button class="friend-add-btn" type="submit">ADD</button>
         </form>
         <p id="friend-feedback" class="friend-feedback" hidden></p>
@@ -645,14 +544,8 @@
         <div id="friends-list" class="friends-list" role="list"></div>
       </aside>
 
-      <div
-        id="garage-modal"
-        class="lobby-modal garage-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="garage-modal-heading"
-        hidden
-      >
+      <div id="garage-modal" class="lobby-modal garage-modal" role="dialog" aria-modal="true"
+        aria-labelledby="garage-modal-heading" hidden>
         <div class="lobby-modal-dialog garage-modal-dialog">
           <div class="lobby-modal-header garage-modal-header">
             <div class="lobby-modal-titles">
@@ -666,34 +559,32 @@
                 <span id="garage-coin-count" class="coin-amount">0</span>
                 <span class="coin-unit">COINS</span>
               </div>
-              <button
-                id="garage-modal-close"
-                class="lobby-pop-close"
-                type="button"
-                aria-label="Close garage"
-              >
+              <button id="garage-modal-close" class="lobby-pop-close" type="button" aria-label="Close garage">
                 &#10005;
               </button>
             </div>
           </div>
 
+          <div id="garage-tabs" class="garage-tabs" role="tablist" aria-label="Garage sections">
+            <button id="garage-tab-karts" class="garage-tab-btn is-active" type="button" role="tab" aria-selected="true"
+              aria-controls="garage-grid">KARTS</button>
+            <button id="garage-tab-drivers" class="garage-tab-btn" type="button" role="tab" aria-selected="false"
+              aria-controls="garage-drivers-grid">DRIVERS</button>
+          </div>
+
           <div id="garage-grid" class="garage-grid" role="list"></div>
+          <div id="garage-drivers-grid" class="garage-grid garage-drivers-grid" role="list" hidden></div>
         </div>
       </div>
 
-      <div
-        id="kart-3d-modal"
-        class="lobby-modal kart-3d-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="kart-3d-name"
-        hidden
-      >
+      <div id="kart-3d-modal" class="lobby-modal kart-3d-modal" role="dialog" aria-modal="true"
+        aria-labelledby="kart-3d-name" hidden>
         <div id="kart-3d-dialog" class="lobby-modal-dialog kart-3d-dialog">
           <div class="kart-3d-header">
             <div class="kart-3d-title-wrap">
-              <span class="kart-3d-kicker">360&deg; SHOWROOM INSPECTION</span>
+              <span id="kart-3d-kicker" class="kart-3d-kicker">360&deg; SHOWROOM INSPECTION</span>
               <div class="kart-3d-title-row">
+                <span id="kart-3d-badge" class="kart-3d-driver-badge" aria-hidden="true" hidden></span>
                 <h2 id="kart-3d-name" class="kart-3d-name">Pulse MK1</h2>
                 <span id="kart-3d-price-pill" class="garage-price-pill"></span>
               </div>
@@ -705,28 +596,18 @@
                 <span id="kart-3d-coin-count" class="coin-amount">0</span>
                 <span class="coin-unit">COINS</span>
               </div>
-              <button
-                id="kart-3d-close"
-                class="lobby-pop-close"
-                type="button"
-                aria-label="Close 360 viewer"
-              >
+              <button id="kart-3d-close" class="lobby-pop-close" type="button" aria-label="Close 360 viewer">
                 &#10005;
               </button>
             </div>
           </div>
 
-          <div
-            id="kart-3d-stage"
-            class="kart-3d-stage"
-            tabindex="0"
-            role="img"
-            aria-label="Interactive 3D kart preview. Drag to orbit 360 degrees."
-          >
+          <div id="kart-3d-stage" class="kart-3d-stage" tabindex="0" role="img"
+            aria-label="Interactive 3D kart preview. Drag to orbit 360 degrees.">
             <div class="kart-3d-spotlight-cone" aria-hidden="true"></div>
             <div class="kart-3d-pedestal-glow" aria-hidden="true"></div>
             <div id="kart-3d-canvas-host" class="kart-3d-canvas-host"></div>
-            <span class="kart-3d-drag-cue" aria-hidden="true">DRAG TO ORBIT 360&deg;</span>
+            <span id="kart-3d-drag-cue" class="kart-3d-drag-cue" aria-hidden="true">DRAG TO ORBIT 360&deg;</span>
           </div>
 
           <div class="kart-3d-footer">
@@ -734,20 +615,14 @@
               <button id="kart-3d-reset-btn" class="kart-3d-ctrl-btn" type="button">
                 RESET VIEW
               </button>
-              <button
-                id="kart-3d-autospin-btn"
-                class="kart-3d-ctrl-btn is-selected"
-                type="button"
-                aria-pressed="true"
-              >
+              <button id="kart-3d-autospin-btn" class="kart-3d-ctrl-btn is-selected" type="button" aria-pressed="true">
                 AUTO-SPIN: ON
               </button>
+              <button id="kart-3d-emote-btn" class="kart-3d-ctrl-btn kart-3d-emote-btn" type="button" hidden>
+                EMOTE
+              </button>
             </div>
-            <button
-              id="kart-3d-action-btn"
-              class="garage-card-btn kart-3d-action-btn"
-              type="button"
-            >
+            <button id="kart-3d-action-btn" class="garage-card-btn kart-3d-action-btn" type="button">
               EQUIPPED
             </button>
           </div>
@@ -755,16 +630,10 @@
       </div>
     </section>
 
-    <div
-      id="quit-confirm-modal"
-      class="quit-confirm-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="quit-confirm-heading"
-      hidden
-    >
+    <div id="quit-confirm-modal" class="quit-confirm-modal" role="dialog" aria-modal="true"
+      aria-labelledby="quit-confirm-heading" hidden>
       <div class="quit-confirm-card">
-        <span class="quit-confirm-kicker">MATCH PAUSED</span>
+        <span class="quit-confirm-kicker">Match paused</span>
         <h2 id="quit-confirm-heading" class="quit-confirm-title">Quit Match?</h2>
         <p class="quit-confirm-sub">Progress in the current round will not be saved.</p>
         <div class="quit-confirm-actions">
@@ -786,86 +655,77 @@
       </div>
     </div>
 
-    <section
-      id="round-over-overlay"
-      class="round-overlay"
-      aria-live="polite"
-      aria-label="Round over"
-      hidden
-    >
+    <section id="round-over-overlay" class="round-overlay" aria-live="polite" aria-label="Round over" hidden>
       <div id="round-over-card" class="round-card">
-        <div id="round-over-badge" class="round-badge">ROUND COMPLETE</div>
-        <h2 id="round-over-title" class="round-title">BLUE WINS ROUND 1!</h2>
-        <p id="round-over-subtitle" class="round-subtitle">BLUE +1 POINT</p>
+        <div id="round-over-badge" class="round-badge">Round 1 of 5</div>
+        <h2 id="round-over-title" class="round-title">Blue takes Round 1</h2>
+        <p id="round-over-subtitle" class="round-subtitle">Blue +1 point</p>
 
         <div id="match-stats" class="match-stats" aria-label="Match summary statistics" hidden>
           <div class="match-stats-head">
-            <span class="ms-col-team ms-col-team--blue">BLUE</span>
-            <span class="ms-col-metric">MATCH STATS</span>
-            <span class="ms-col-team ms-col-team--red">RED</span>
+            <span class="ms-col-metric">Stat</span>
+            <span class="ms-col-team ms-col-team--blue">Blue</span>
+            <span class="ms-col-team ms-col-team--red">Red</span>
           </div>
           <div class="match-stats-row">
+            <span class="ms-label">Rockets hit</span>
             <span id="stat-blue-rockets" class="ms-val ms-val--blue">0</span>
-            <span class="ms-label">Rockets Hit</span>
             <span id="stat-red-rockets" class="ms-val ms-val--red">0</span>
           </div>
           <div class="match-stats-row">
+            <span class="ms-label">Bombs landed</span>
             <span id="stat-blue-bombs" class="ms-val ms-val--blue">0</span>
-            <span class="ms-label">Bombs Landed</span>
             <span id="stat-red-bombs" class="ms-val ms-val--red">0</span>
           </div>
           <div class="match-stats-row">
+            <span class="ms-label">Close calls</span>
             <span id="stat-blue-close" class="ms-val ms-val--blue">0</span>
-            <span class="ms-label">Close Calls</span>
             <span id="stat-red-close" class="ms-val ms-val--red">0</span>
           </div>
           <div class="match-stats-row">
+            <span class="ms-label">Shields broken</span>
             <span id="stat-blue-shields" class="ms-val ms-val--blue">0</span>
-            <span class="ms-label">Shields Broken</span>
             <span id="stat-red-shields" class="ms-val ms-val--red">0</span>
           </div>
         </div>
 
         <div class="round-actions">
           <button id="play-again-btn" class="round-play-again-btn" type="button">
-            NEXT ROUND
+            Next round
           </button>
           <button id="sudden-death-btn" class="round-sudden-death-btn" type="button" hidden>
-            SUDDEN DEATH ROUND
+            Sudden death
           </button>
           <button id="new-match-btn" class="round-new-match-btn" type="button">
-            NEW MATCH
+            New match
           </button>
           <button id="round-lobby-btn" class="lobby-return-btn" type="button">
-            LOBBY
+            Lobby
           </button>
         </div>
         <div id="round-over-hint" class="round-hint">
-          SKILL <kbd>SPACE</kbd> &bull; PRESS <kbd>R</kbd> FOR NEXT ROUND
+          <kbd>Space</kbd> skill &middot; <kbd>R</kbd> next round
         </div>
       </div>
     </section>
 
-    <section
-      id="celebration-banner"
-      class="celebration-banner"
-      aria-live="polite"
-      aria-label="Match celebration"
-      hidden
-    >
+    <section id="celebration-banner" class="celebration-banner" aria-live="polite" aria-label="Match celebration"
+      hidden>
       <div id="celeb-card" class="celeb-card">
         <div class="celeb-top-row">
           <span id="celeb-badge" class="celeb-badge">BEST OF 5 CHAMPION</span>
           <span id="celeb-countdown" class="celeb-timer">VICTORY LAP &bull; 10s</span>
         </div>
         <h2 id="celeb-title" class="celeb-title">BLUE WINS!</h2>
-        <p id="celeb-subtitle" class="celeb-subtitle">FINAL SCORE 3 &ndash; 1 &bull; DRIVE VICTORY LAPS OR CLICK NEW MATCH</p>
+        <p id="celeb-subtitle" class="celeb-subtitle">FINAL SCORE 3 &ndash; 1 &bull; DRIVE VICTORY LAPS OR CLICK NEW
+          MATCH</p>
 
         <div id="celeb-stats" class="celeb-stats" aria-label="Match summary statistics">
           <div class="cs-chip">
             <span class="cs-name">ROCKETS</span>
             <span class="cs-vals">
-              <span class="cs-side"><span class="cs-tag cs-b">BLU</span><b id="cs-blue-rockets" class="cs-b">0</b></span>
+              <span class="cs-side"><span class="cs-tag cs-b">BLU</span><b id="cs-blue-rockets"
+                  class="cs-b">0</b></span>
               <span class="cs-sep" aria-hidden="true">-</span>
               <span class="cs-side"><b id="cs-red-rockets" class="cs-r">0</b><span class="cs-tag cs-r">RED</span></span>
             </span>
@@ -889,7 +749,8 @@
           <div class="cs-chip">
             <span class="cs-name">SHIELDS</span>
             <span class="cs-vals">
-              <span class="cs-side"><span class="cs-tag cs-b">BLU</span><b id="cs-blue-shields" class="cs-b">0</b></span>
+              <span class="cs-side"><span class="cs-tag cs-b">BLU</span><b id="cs-blue-shields"
+                  class="cs-b">0</b></span>
               <span class="cs-sep" aria-hidden="true">-</span>
               <span class="cs-side"><b id="cs-red-shields" class="cs-r">0</b><span class="cs-tag cs-r">RED</span></span>
             </span>
@@ -912,8 +773,10 @@
   </main>
   <script>
     (function () {
-      function dismissSplash() {
+      var splashStartMs = Date.now();
+      function dismissSplash(fromUser) {
         try {
+          if (fromUser && (Date.now() - splashStartMs) < 350) return;
           if (typeof window.__dangerSkipSplash === 'function') {
             window.__dangerSkipSplash();
             return;
@@ -922,7 +785,11 @@
           var l = document.getElementById('start-overlay');
           var h = document.getElementById('hud');
           var c = document.getElementById('arena-canvas');
-          if (s && !s.hidden) { s.classList.add('is-exiting'); s.hidden = true; }
+          if (s && !s.hidden) {
+            s.classList.add('is-exiting');
+            s.style.pointerEvents = 'none';
+            setTimeout(function () { if (s) s.hidden = true; }, 520);
+          }
           if (h) h.hidden = true;
           if (c) c.hidden = true;
           if (l) l.hidden = false;
@@ -932,25 +799,53 @@
       }
       var splashEl = document.getElementById('splash-screen');
       if (splashEl) {
-        splashEl.addEventListener('pointerdown', dismissSplash, { passive: true });
-        splashEl.addEventListener('click', dismissSplash, { passive: true });
+        var onSplashSkip = function () { dismissSplash(true); };
+        splashEl.addEventListener('pointerdown', onSplashSkip, { passive: true });
+        splashEl.addEventListener('click', onSplashSkip, { passive: true });
       }
       window.addEventListener('keydown', function (ev) {
         var s = document.getElementById('splash-screen');
         if (!s || s.hidden) return;
-        if (ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'NumpadEnter') {
+        if (ev.code === 'Space' || ev.key === ' ' || ev.keyCode === 32) {
           ev.preventDefault();
-          dismissSplash();
+          return;
+        }
+        if (ev.code === 'Enter' || ev.code === 'NumpadEnter') {
+          ev.preventDefault();
+          dismissSplash(true);
         }
       });
       setTimeout(function () {
         var s = document.getElementById('splash-screen');
         if (s && !s.hidden) {
           if (window.console && console.warn) console.warn('[DANGER] Hard splash fallback triggered');
-          dismissSplash();
+          dismissSplash(false);
         }
-      }, 7600);
+      }, 7600)
     })();
   </script>
+  <div id="ghost-hud" class="ghost-hud" aria-hidden="true">
+    <div class="ghost-vignette"></div>
+    <div class="ghost-timer">
+      <span class="ghost-hud-label"><svg class="skill-ico skill-ico--ghost" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 2.4c-4.3 0-7.2 3.1-7.2 7.4v9.6c0 .9 1 1.4 1.7.9l2-1.5c.5-.4 1.2-.4 1.7 0l1.1.9c.4.3 1 .3 1.4 0l1.1-.9c.5-.4 1.2-.4 1.7 0l2 1.5c.7.5 1.7 0 1.7-.9V9.8c0-4.3-2.9-7.4-7.2-7.4z"
+            fill="rgba(109,255,201,0.22)" stroke="#a78bfa" stroke-width="1.9" stroke-linejoin="round" opacity=".62" />
+          <path
+            d="M12 3.1c-3.9 0-6.5 2.8-6.5 6.8v8.9c0 .7.8 1.1 1.4.7l1.8-1.3c.5-.3 1.1-.3 1.6 0l1 .8c.4.3.9.3 1.3 0l1-.8c.5-.3 1.1-.3 1.6 0l1.8 1.3c.6.4 1.4 0 1.4-.7V9.9c0-4-2.6-6.8-6.5-6.8z"
+            fill="rgba(109,255,201,0.38)" stroke="#72ffd0" stroke-width="1.35" stroke-linejoin="round" />
+          <path
+            d="M7.3 9.7 10.6 11c.2.1.2.4 0 .5l-2 .6c-.8.2-1.5-.3-1.6-1.1l-.1-.9c0-.3.2-.5.4-.4zm9.4 0L13.4 11c-.2.1-.2.4 0 .5l2 .6c.8.2 1.5-.3 1.6-1.1l.1-.9c0-.3-.2-.5-.4-.4z"
+            fill="#effff9" />
+          <path d="M7.2 14.3h9.6" stroke="#d8fff4" stroke-width=".95" stroke-linecap="round" opacity=".58" />
+        </svg>GHOST PHASE</span>
+      <svg viewBox="0 0 64 64">
+        <circle class="ghost-ring-bg" cx="32" cy="32" r="26" />
+        <circle id="ghost-ring-fg" class="ghost-ring-fg" cx="32" cy="32" r="26" />
+      </svg>
+      <span id="ghost-hud-time" class="ghost-hud-time">2.5</span>
+    </div>
+  </div>
 </body>
+
 </html>

@@ -27,20 +27,23 @@ A fast-paced, zero-dependency 2D cyberpunk neon kart-battle arcade game built wi
 ## Run Locally
 
 ### Windows One-Click Launcher
-Double-click `launch-danger.bat` (or run it from Command Prompt / PowerShell). It starts the local static HTTP server on `127.0.0.1:8080` (skipping startup if already running) and opens the game in your default browser.
+Double-click `launch-danger.bat` (or run it from Command Prompt / PowerShell). It checks Node.js, installs `ws` into `node_modules` if missing, detects port `8080` conflicts, starts `server.js` (unified HTTP preview on `http://127.0.0.1:8080` + 1v1 WebSocket server on `ws://localhost:8080`) in a minimized window, and opens the game in your default browser.
 
-> **Note:** DANGER runs entirely in the browser (HTML5 Canvas, CSS, vanilla JS, and `localStorage` persistence) — there is no separate backend server required.
+> **Maintenance note:** Whenever default ports, environment variables (`PORT`, `HOST`, `DANGER_WS_URL`), dependencies, or server filenames change, update `launch-danger.bat` (and this section) to keep startup in sync.
 
 ### Manual Command
 ```bash
-python -m http.server 8080 --bind 127.0.0.1
+npm install --prefix . --no-save ws
+node server.js
 ```
 
-Then open [http://127.0.0.1:8080](http://127.0.0.1:8080) in your browser.
+Then open [http://127.0.0.1:8080](http://127.0.0.1:8080) (WebSocket relay runs on `ws://localhost:8080`).
 
 ## Project Structure
 
 - `index.html` — Layout, Lobby, HUD, modals, and inline splash failsafe
 - `style.css` — Neon arcade styling, splash choreography, Garage/Lobby UI, and compact overlays
+- `net1v1.js` — Lazy `DangerNet1v1` WebSocket client for `ONLINE 1v1` rooms
+- `server.js` — Unified Node.js static HTTP preview + 2-player WebSocket relay server
 - `game.js` — Game loop, physics, AI, map renderer, 5-kart renderers, stadium crowd bank, broadcast cinematics, and procedural Web Audio engine
-- `launch-danger.bat` — Windows one-click launcher for the local static HTTP server and browser preview
+- `launch-danger.bat` — Windows one-click launcher for `server.js` (HTTP + WS) and browser preview
