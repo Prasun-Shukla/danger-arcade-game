@@ -352,59 +352,70 @@ function cleanupStaleRooms() {
   }
 }
 
-function sanitizeStateSnapshot(raw) {
+function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
   if (!raw || typeof raw !== 'object') return null;
-    const snapCar = (c) => {
-      if (!c || typeof c !== 'object') return null;
-      const numOrNull = (v) => (v !== undefined && v !== null && Number.isFinite(Number(v)));
-      if (!numOrNull(c.x) || !numOrNull(c.y)) return null;
-      return {
-        x: round2(clampNum(c.x, -5000, 10000, 0)),
-        y: round2(clampNum(c.y, -5000, 10000, 0)),
-        h: round2(clampNum(c.h, -Math.PI * 4, Math.PI * 4, 0)),
-        t: round2(clampNum(c.t, -Math.PI * 4, Math.PI * 4, 0)),
-        av: round2(clampNum(c.av, -20, 20, 0)),
-        sf: round2(clampNum(c.sf, -1.2, 1.8, 1)),
-        rev: Boolean(c.rev),
-        alive: Boolean(c.alive),
-        sh: Boolean(c.sh),
-        gh: round2(clampNum(c.gh, 0, 30, 0)),
-        st: round2(clampNum(c.st, 0, 15, 0)),
-        tb: round2(clampNum(c.tb, 0, 30, 0)),
-        bp: round2(clampNum(c.bp, 0, 30, 0)),
-        rv: typeof c.rv === 'string' ? c.rv.slice(0, 12) : '',
-        bm: Math.max(0, Math.min(9, Math.floor(Number(c.bm) || 0))),
-        ts: typeof c.ts === 'string' ? c.ts.slice(0, 16) : '',
-      };
+  const snapCar = (c) => {
+    if (!c || typeof c !== 'object') return null;
+    const isNum = (v) => (v !== undefined && v !== null && Number.isFinite(Number(v)));
+    if (!isNum(c.x) || !isNum(c.y)) return null;
+    return {
+      x: round2(clampNum(c.x, -5000, 10000, 0)),
+      y: round2(clampNum(c.y, -5000, 10000, 0)),
+      h: round2(clampNum(c.h, -Math.PI * 4, Math.PI * 4, 0)),
+      t: round2(clampNum(c.t, -Math.PI * 4, Math.PI * 4, 0)),
+      vx: round2(clampNum(c.vx, -3000, 3000, 0)),
+      vy: round2(clampNum(c.vy, -3000, 3000, 0)),
+      av: round2(clampNum(c.av, -20, 20, 0)),
+      sf: round2(clampNum(c.sf, -1.2, 1.8, 1)),
+      rev: Boolean(c.rev),
+      alive: Boolean(c.alive),
+      sh: Boolean(c.sh),
+      gh: round2(clampNum(c.gh, 0, 30, 0)),
+      st: round2(clampNum(c.st, 0, 15, 0)),
+      tb: round2(clampNum(c.tb, 0, 30, 0)),
+      bp: round2(clampNum(c.bp, 0, 30, 0)),
+      rv: typeof c.rv === 'string' ? c.rv.slice(0, 12) : '',
+      bm: Math.max(0, Math.min(9, Math.floor(Number(c.bm) || 0))),
+      ts: typeof c.ts === 'string' ? c.ts.slice(0, 16) : '',
     };
-  const blue = snapCar(raw.blue);
-  const red = snapCar(raw.red);
-  if (!blue || !red) return null;
-  const out = {
-    blue,
-    red,
-    dangerSize: round2(clampNum(raw.dangerSize, 0, 6000, 0)),
-    dangerProgress: round2(clampNum(raw.dangerProgress, 0, 1, 0)),
-    roundTime: round2(clampNum(raw.roundTime, 0, 600, 90)),
-    currentRound: Math.max(1, Math.min(9, Math.floor(Number(raw.currentRound) || 1))),
-    blueScore: Math.max(0, Math.min(9, Math.floor(Number(raw.blueScore) || 0))),
-    redScore: Math.max(0, Math.min(9, Math.floor(Number(raw.redScore) || 0))),
-    isOvertime: Boolean(raw.isOvertime),
-    isSuddenDeath: Boolean(raw.isSuddenDeath),
-    roundEndsAt: Number.isFinite(Number(raw.roundEndsAt)) ? Math.floor(Number(raw.roundEndsAt)) : 0,
-    activeEvent: raw.activeEvent && typeof raw.activeEvent === 'object' && (raw.activeEvent.type === 'overdrive' || raw.activeEvent.type === 'surge')
-      ? { type: raw.activeEvent.type, remaining: round2(clampNum(raw.activeEvent.remaining, 0, 30, 0)) }
-      : null,
   };
-  if (Array.isArray(raw.powerUps)) {
-    out.powerUps = raw.powerUps.slice(0, 12).map((p) => ({
-      id: typeof p.id === 'string' ? p.id.slice(0, 20) : '',
-      k: typeof p.k === 'string' ? p.k.slice(0, 20) : '',
-      x: round2(clampNum(p.x, -5000, 10000, 0)),
-      y: round2(clampNum(p.y, -5000, 10000, 0)),
-    }));
+  const ownerCar = snapCar(raw.car || (fromSlot === 'red' ? raw.red : raw.blue));
+  if (!ownerCar) return null;
+  const out = { car: ownerCar };
+  // Only Host ('blue') is authoritative for arena hazard, round clock, scores, events, and pickups
+  if (fromSlot === 'blue') {
+    if (Number.isFinite(Number(raw.dangerSize))) out.dangerSize = round2(clampNum(raw.dangerSize, 0, 6000, 0));
+    if (Number.isFinite(Number(raw.dangerProgress))) out.dangerProgress = round2(clampNum(raw.dangerProgress, 0, 1, 0));
+    if (Number.isFinite(Number(raw.roundTime))) out.roundTime = round2(clampNum(raw.roundTime, 0, 600, 90));
+    if (Number.isFinite(Number(raw.currentRound))) out.currentRound = Math.max(1, Math.min(9, Math.floor(Number(raw.currentRound) || 1)));
+    if (Number.isFinite(Number(raw.blueScore))) out.blueScore = Math.max(0, Math.min(9, Math.floor(Number(raw.blueScore) || 0)));
+    if (Number.isFinite(Number(raw.redScore))) out.redScore = Math.max(0, Math.min(9, Math.floor(Number(raw.redScore) || 0)));
+    out.isOvertime = Boolean(raw.isOvertime);
+    out.isSuddenDeath = Boolean(raw.isSuddenDeath);
+    out.roundEndsAt = Number.isFinite(Number(raw.roundEndsAt)) ? Math.floor(Number(raw.roundEndsAt)) : 0;
+    out.activeEvent = raw.activeEvent && typeof raw.activeEvent === 'object' && (raw.activeEvent.type === 'overdrive' || raw.activeEvent.type === 'surge')
+      ? { type: raw.activeEvent.type, remaining: round2(clampNum(raw.activeEvent.remaining, 0, 30, 0)) }
+      : null;
+    if (Array.isArray(raw.powerUps)) {
+      out.powerUps = raw.powerUps.slice(0, 12).map((p) => ({
+        id: typeof p.id === 'string' ? p.id.slice(0, 20) : '',
+        k: typeof p.k === 'string' ? p.k.slice(0, 20) : '',
+        x: round2(clampNum(p.x, -5000, 10000, 0)),
+        y: round2(clampNum(p.y, -5000, 10000, 0)),
+      }));
+    }
   }
   return out;
+}
+
+function resetRoomSeqs(room) {
+  if (!room || !room.players) return;
+  for (const entry of room.players.values()) {
+    if (entry) {
+      entry.lastStateSeq = 0;
+      entry.lastInputSeq = 0;
+    }
+  }
 }
 
 function handleWsMessage(ws, raw) {
@@ -612,6 +623,7 @@ function handleWsMessage(ws, raw) {
     broadcastRoomState(room, 'room_state');
     if (room.players.size === 2 && getReadyCount(room) === 2 && !room.started) {
       room.started = true;
+      resetRoomSeqs(room);
       room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
       broadcastAll(room, {
         type: 'start',
@@ -640,6 +652,7 @@ function handleWsMessage(ws, raw) {
       return;
     }
     room.started = true;
+    resetRoomSeqs(room);
     room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
     broadcastAll(room, {
       type: 'start',
@@ -660,13 +673,22 @@ function handleWsMessage(ws, raw) {
     const room = code ? rooms.get(code) : null;
     if (!room || !slot) return;
     touchRoom(room);
+    const sender = room.players.get(slot);
+    const seq = Number.isFinite(Number(msg.seq)) ? Math.floor(Number(msg.seq)) : 0;
+    if (sender && seq > 0 && !msg.fireSkill) {
+      if (seq <= (sender.lastInputSeq || 0)) return; // drop out-of-order/stale input
+      sender.lastInputSeq = seq;
+    } else if (sender && seq > (sender.lastInputSeq || 0)) {
+      sender.lastInputSeq = seq;
+    }
     const clampedSteer = round2(clampNum(msg.steer, -2, 2, 0));
     const otherSlot = slot === 'blue' ? 'red' : 'blue';
     const other = room.players.get(otherSlot);
-    if (!other) return;
+    if (!other || other.ws === ws) return;
     safeSend(other.ws, {
       type: 'input',
       fromSlot: slot,
+      seq,
       steer: clampedSteer,
       reversing: Boolean(msg.reversing),
       fireSkill: Boolean(msg.fireSkill),
@@ -679,14 +701,23 @@ function handleWsMessage(ws, raw) {
     const code = ws._dangerRoomCode || normalizeRoomCode(msg.roomCode);
     const slot = ws._dangerSlot;
     const room = code ? rooms.get(code) : null;
-    if (!room || slot !== 'blue') return; // host-authoritative snapshot relay
+    if (!room || (slot !== 'blue' && slot !== 'red')) return;
     touchRoom(room);
-    const snapshot = sanitizeStateSnapshot(msg.snapshot);
+    const sender = room.players.get(slot);
+    const seq = Number.isFinite(Number(msg.seq)) ? Math.floor(Number(msg.seq)) : 0;
+    if (sender && seq > 0) {
+      if (seq <= (sender.lastStateSeq || 0)) return; // drop out-of-order/stale state packet
+      sender.lastStateSeq = seq;
+    }
+    const snapshot = sanitizeStateSnapshot(msg.snapshot, slot);
     if (!snapshot) return;
-    const red = room.players.get('red');
-    if (!red) return;
-    safeSend(red.ws, {
+    const otherSlot = slot === 'blue' ? 'red' : 'blue';
+    const other = room.players.get(otherSlot);
+    if (!other || other.ws === ws) return; // strictly relay to OTHER player only (never echo back)
+    safeSend(other.ws, {
       type: 'state_sync',
+      fromSlot: slot,
+      seq,
       snapshot,
     }, true);
     return;
@@ -708,6 +739,7 @@ function handleWsMessage(ws, raw) {
       // Guard against duplicate round_started packets inside the same second
       if (room.roundStartedAt && nowMs - room.roundStartedAt < 1000) return;
       room.roundStartedAt = nowMs;
+      resetRoomSeqs(room);
       const dur = clampNum(rawPayload.roundDuration, 10, 600, DEFAULT_ROUND_DURATION_SEC);
       room.roundEndsAt = nowMs + Math.round(dur * 1000);
       rawPayload.roundEndsAt = room.roundEndsAt;
@@ -724,6 +756,7 @@ function handleWsMessage(ws, raw) {
     if (eventName === 'rematch' || eventName === 'next_round' || eventName === 'sudden_death') {
       room.started = true;
       room.roundStartedAt = 0;
+      resetRoomSeqs(room);
       room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
       rawPayload.roundEndsAt = room.roundEndsAt;
       rawPayload.mapId = room.mapId;

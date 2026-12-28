@@ -129,6 +129,10 @@
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
       this.localSkillSeq = 0;
+      this.localInputSeq = 0;
+      this.lastRemoteInputSeq = 0;
+      this.localStateSeq = 0;
+      this.lastRemoteStateSeq = 0;
       this.lastSentSteer = 0;
       this.lastSentReversing = false;
       this.lastSentAt = 0;
@@ -539,11 +543,13 @@
       if (fireSkill) {
         this.localSkillSeq += 1;
       }
+      this.localInputSeq += 1;
       this.lastSentSteer = clamped;
       this.lastSentReversing = rev;
       this.lastSentAt = now;
       return this.safeSend({
         type: 'input',
+        seq: this.localInputSeq,
         steer: clamped,
         reversing: rev,
         fireSkill: Boolean(fireSkill),
@@ -552,7 +558,7 @@
     }
 
     sendStateSync(snapshot, force = false) {
-      if (!this.isConnected() || !this.roomCode || this.slot !== 'blue' || !snapshot) return false;
+      if (!this.isConnected() || !this.roomCode || (this.slot !== 'blue' && this.slot !== 'red') || !snapshot) return false;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const elapsed = now - this.lastStateSyncAt;
       if (!force && elapsed < STATE_SYNC_INTERVAL_MS) return false;
@@ -560,10 +566,21 @@
       if (!force && sig === this.lastStateSig && elapsed < STATE_KEEPALIVE_MS) return false;
       this.lastStateSig = sig;
       this.lastStateSyncAt = now;
+      this.localStateSeq += 1;
       return this.safeSend({
         type: 'state_sync',
+        seq: this.localStateSeq,
         snapshot,
       }, true);
+    }
+
+    resetSyncSeqs() {
+      this.localInputSeq = 0;
+      this.lastRemoteInputSeq = 0;
+      this.localStateSeq = 0;
+      this.lastRemoteStateSeq = 0;
+      this.lastStateSig = '';
+      this.lastStateSyncAt = 0;
     }
 
     sendMatchEvent(eventName, payload = {}) {
@@ -733,6 +750,7 @@
         }
         this.status = 'playing';
         this.message = '';
+        this.resetSyncSeqs();
         this.emitState();
         const startKey = `${this.roomCode}|${this.roundEndsAt || 0}|${this.mapId}`;
         if (this._lastStartedKey !== startKey) {
@@ -746,6 +764,9 @@
 
       if (type === 'input') {
         if (data.fromSlot && this.slot && data.fromSlot === this.slot) return;
+        const inSeq = Number.isFinite(Number(data.seq)) ? Math.floor(Number(data.seq)) : 0;
+        if (inSeq > 0 && !data.fireSkill && inSeq <= this.lastRemoteInputSeq) return; // drop stale input
+        if (inSeq > this.lastRemoteInputSeq) this.lastRemoteInputSeq = inSeq;
         const steer = Number(data.steer);
         if (Number.isFinite(steer)) {
           this.remoteSteer = Math.max(-2, Math.min(2, steer));
@@ -760,8 +781,12 @@
       }
 
       if (type === 'state_sync') {
+        if (data.fromSlot && this.slot && data.fromSlot === this.slot) return; // never apply own echo
+        const stSeq = Number.isFinite(Number(data.seq)) ? Math.floor(Number(data.seq)) : 0;
+        if (stSeq > 0 && stSeq <= this.lastRemoteStateSeq) return; // drop stale/out-of-order snapshot
+        if (stSeq > this.lastRemoteStateSeq) this.lastRemoteStateSeq = stSeq;
         if (this.onStateSync && data.snapshot) {
-          try { this.onStateSync(data.snapshot); } catch (_) {}
+          try { this.onStateSync(data.snapshot, data.fromSlot || ''); } catch (_) {}
         }
         return;
       }
@@ -773,6 +798,9 @@
         if (data.event === 'round_started' && nextRoundEnds > 0) {
           if (nextRoundEnds === this._lastRoundStartedTs) return; // dedupe duplicate round_started
           this._lastRoundStartedTs = nextRoundEnds;
+        }
+        if (data.event === 'round_started' || data.event === 'next_round' || data.event === 'sudden_death' || data.event === 'rematch') {
+          this.resetSyncSeqs();
         }
         if (nextRoundEnds > 0) {
           this.roundEndsAt = nextRoundEnds;
@@ -878,9 +906,8 @@
       this.remoteReversing = false;
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
+      this.resetSyncSeqs();
       this.lastSentAt = 0;
-      this.lastStateSyncAt = 0;
-      this.lastStateSig = '';
       this._lastStartedKey = '';
       this._lastRoundStartedTs = 0;
       this.roundEndsAt = 0;
