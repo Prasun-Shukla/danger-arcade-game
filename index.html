@@ -11,6 +11,214 @@
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@600;700&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="style.css?v=20261228c" />
+  <style>
+    .online-mode-pills {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      padding: 3px;
+      border-radius: 7px;
+      background: rgba(13, 17, 23, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      margin-bottom: 6px;
+    }
+    .online-mode-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: #9fb0c2;
+      font-family: 'Rajdhani', system-ui, sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 5px 4px;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+      white-space: nowrap;
+    }
+    .online-mode-btn:hover {
+      color: #eef3f8;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .online-mode-btn.is-selected {
+      background: #e6edf3;
+      color: #11161d;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .online-roster-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .online-roster-strip[hidden] {
+      display: none !important;
+    }
+    .roster-slot-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 7px;
+      border-radius: 6px;
+      background: rgba(22, 27, 34, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-left: 3px solid #6e7681;
+      font-family: 'Rajdhani', system-ui, sans-serif;
+      font-size: 11px;
+      color: #e6edf3;
+      min-width: 0;
+    }
+    .roster-slot-pill.is-empty {
+      opacity: 0.56;
+      background: rgba(15, 20, 27, 0.65);
+    }
+    .roster-slot-pill.is-you {
+      border-color: rgba(255, 255, 255, 0.26);
+      background: rgba(30, 38, 49, 0.94);
+    }
+    .roster-slot-pill--blue { border-left-color: #2f81f7; }
+    .roster-slot-pill--cyan { border-left-color: #22d3ee; }
+    .roster-slot-pill--green { border-left-color: #22c55e; }
+    .roster-slot-pill--red { border-left-color: #e5484d; }
+    .roster-slot-pill--orange { border-left-color: #f97316; }
+    .roster-slot-pill--yellow { border-left-color: #eab308; }
+    .roster-slot-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #9fb0c2;
+      flex-shrink: 0;
+    }
+    .roster-slot-name {
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+      min-width: 0;
+    }
+    .roster-slot-meta {
+      font-size: 10px;
+      font-weight: 700;
+      color: #8b949e;
+      flex-shrink: 0;
+    }
+    .roster-slot-pill.is-ready .roster-slot-meta {
+      color: #3fb950;
+    }
+    .custom-roster-strip {
+      margin-top: 8px;
+      margin-bottom: 6px;
+    }
+    .hud-multi-board {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 4px auto 0;
+      padding: 4px 10px;
+      border-radius: 7px;
+      background: rgba(22, 27, 34, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e6edf3;
+      font-family: 'Rajdhani', system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      max-width: min(92vw, 760px);
+    }
+    .hud-multi-board[hidden] {
+      display: none !important;
+    }
+    .hmb-mode-tag {
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: #8b949e;
+      padding-right: 6px;
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .hmb-team-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(13, 17, 23, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .hmb-team-group--blue { border-left: 3px solid #2f81f7; }
+    .hmb-team-group--red { border-left: 3px solid #e5484d; }
+    .hmb-team-label {
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }
+    .hmb-team-group--blue .hmb-team-label { color: #58a6ff; }
+    .hmb-team-group--red .hmb-team-label { color: #ff7b7b; }
+    .hmb-team-total {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #eef3f8;
+    }
+    .hmb-split {
+      font-size: 11px;
+      color: #9fb0c2;
+      padding-left: 6px;
+      border-left: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .hmb-vs {
+      font-size: 10px;
+      color: #6e7681;
+      letter-spacing: 0.06em;
+    }
+    .hmb-ffa-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(13, 17, 23, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-left: 3px solid #6e7681;
+    }
+    .hmb-ffa-pill.is-you {
+      background: rgba(34, 43, 55, 0.92);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+    .hmb-ffa-pill.is-out {
+      opacity: 0.50;
+    }
+    .hmb-ffa-pill--blue { border-left-color: #2f81f7; }
+    .hmb-ffa-pill--cyan { border-left-color: #22d3ee; }
+    .hmb-ffa-pill--green { border-left-color: #22c55e; }
+    .hmb-ffa-pill--red { border-left-color: #e5484d; }
+    .hmb-ffa-pill--orange { border-left-color: #f97316; }
+    .hmb-ffa-pill--yellow { border-left-color: #eab308; }
+    .hmb-ffa-rank {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: #8b949e;
+    }
+    .hmb-ffa-name {
+      color: #e6edf3;
+      max-width: 96px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hmb-ffa-kills {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #eef3f8;
+    }
+    .winner-banner.is-cyan { border-left-color: #22d3ee; }
+    .winner-banner.is-green { border-left-color: #22c55e; }
+    .winner-banner.is-orange { border-left-color: #f97316; }
+    .winner-banner.is-yellow { border-left-color: #eab308; }
+  </style>
   <script src="vendor/three.min.js?v=20261228c" defer></script>
   <script src="renderer3d.js?v=20261228c" defer></script>
   <script src="net1v1.js?v=20261228c" defer></script>
@@ -103,6 +311,8 @@
           <div id="red-boost-sub" class="hud-boost-sub hud-boost-sub--red is-passive" aria-label="Red opponent auto-applied powers" hidden></div>
         </div>
       </div>
+
+      <div id="hud-multi-board" class="hud-multi-board" aria-label="Multiplayer scoreboard" hidden></div>
 
       <div class="hud-subbar">
         <div class="seg-group" role="group" aria-label="Opponent mode">
@@ -365,11 +575,22 @@
                 Local 2P
               </button>
               <button id="start-mode-online-btn" class="seg-btn seg-btn--lg" type="button" aria-pressed="false">
-                Online 1v1
+                Online
               </button>
             </div>
 
             <div id="online-room-bar" class="online-room-bar" data-ws-url="" hidden>
+              <div id="online-mode-pills" class="online-mode-pills" role="group" aria-label="Online match mode">
+                <button id="online-mode-1v1" class="online-mode-btn is-selected" data-online-mode="1v1" type="button" aria-pressed="true">
+                  1V1
+                </button>
+                <button id="online-mode-ffa" class="online-mode-btn" data-online-mode="ffa" type="button" aria-pressed="false">
+                  FFA (SOLO)
+                </button>
+                <button id="online-mode-2v2" class="online-mode-btn" data-online-mode="2v2" type="button" aria-pressed="false">
+                  2V2 TEAM
+                </button>
+              </div>
               <button id="online-quick-btn" class="online-room-btn online-room-btn--quick" type="button">
                 QUICK MATCH
               </button>
@@ -386,6 +607,7 @@
               <div id="online-status-pill" class="online-status-pill" role="status" aria-live="polite">
                 OFFLINE &bull; 0/2
               </div>
+              <div id="online-roster-strip" class="online-roster-strip" aria-label="Room players and teams" hidden></div>
             </div>
 
             <button id="start-play-btn" class="start-play-btn lobby-play-btn" type="button">
@@ -509,6 +731,14 @@
                     <option value="void_reactor">VOID REACTOR</option>
                   </select>
                 </label>
+                <label class="custom-config-field" for="custom-mode-select">
+                  <span class="custom-config-label">MODE</span>
+                  <select id="custom-mode-select" class="custom-select" aria-label="Custom room mode">
+                    <option value="1v1" selected>1V1 (2P)</option>
+                    <option value="ffa">FFA SOLO (4P)</option>
+                    <option value="2v2">2V2 TEAM (4P)</option>
+                  </select>
+                </label>
                 <label class="custom-config-field" for="custom-rules-select">
                   <span class="custom-config-label">FORMAT</span>
                   <select id="custom-rules-select" class="custom-select" aria-label="Custom room format">
@@ -522,6 +752,7 @@
               <div id="custom-status-pill" class="custom-status-pill" role="status" aria-live="polite" hidden>
                 WAITING &bull; 1/2
               </div>
+              <div id="custom-roster-strip" class="online-roster-strip custom-roster-strip" aria-label="Custom room roster" hidden></div>
 
               <button id="custom-create-start-btn" class="custom-primary-btn" type="button">
                 HOST ROOM

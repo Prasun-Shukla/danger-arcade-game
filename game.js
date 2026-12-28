@@ -109,15 +109,63 @@
                         minTrailSegmentDist: 6, maxTrailLength: 90, activeTrailLength: 90, skipSpawnSegments: 4, wallBounceMinRatio: 0.22, trailOuterWidth: 12.5, trailMidOuterWidth: 7.2, trailMidInnerWidth: 4.1, trailCoreWidth: 2.0,
                 }),
         });
+        const ALL_ONLINE_SLOTS = Object.freeze(['blue', 'cyan', 'red', 'orange']);
         const CAR_PALETTES = Object.freeze({
                 blue: Object.freeze({
-                        id: 'blue', label: 'BLUE', neon: '#00e5ff', neonRgb: '0, 229, 255', hullDark: '#0b253d', hullLight: '#15517a', trim: '#72f3ff', headlight: '#e8feff', trailCore: '#e2fdff', trailMidInner: 'rgba(0, 229, 255, 0.72)',
+                        id: 'blue', label: 'BLUE', paintKey: 'blue', neon: '#00e5ff', neonRgb: '0, 229, 255', hullDark: '#0b253d', hullLight: '#15517a', trim: '#72f3ff', headlight: '#e8feff', trailCore: '#e2fdff', trailMidInner: 'rgba(0, 229, 255, 0.72)',
                         trailMidOuter: 'rgba(0, 229, 255, 0.30)', trailOuter: 'rgba(0, 229, 255, 0.11)', thrusterCore: '#ffffff', thrusterGlow: '#00e5ff',
+                }), cyan: Object.freeze({
+                        id: 'cyan', label: 'P2', paintKey: 'cyan', neon: '#38f2ff', neonRgb: '56, 242, 255', hullDark: '#062c38', hullLight: '#0e7490', trim: '#a5f3fc', headlight: '#ecfeff', trailCore: '#ecfeff', trailMidInner: 'rgba(56, 242, 255, 0.72)',
+                        trailMidOuter: 'rgba(56, 242, 255, 0.30)', trailOuter: 'rgba(56, 242, 255, 0.11)', thrusterCore: '#ffffff', thrusterGlow: '#22d3ee',
+                }), green: Object.freeze({
+                        id: 'cyan', label: 'P2', paintKey: 'green', neon: '#4ade80', neonRgb: '74, 222, 128', hullDark: '#082c18', hullLight: '#15803d', trim: '#bbf7d0', headlight: '#f0fdf4', trailCore: '#f0fdf4', trailMidInner: 'rgba(74, 222, 128, 0.72)',
+                        trailMidOuter: 'rgba(74, 222, 128, 0.30)', trailOuter: 'rgba(74, 222, 128, 0.11)', thrusterCore: '#ffffff', thrusterGlow: '#22c55e',
                 }), red: Object.freeze({
-                        id: 'red', label: 'RED', neon: '#ff2a55', neonRgb: '255, 42, 85', hullDark: '#590e20', hullLight: '#cf1f3f', trim: '#ff8ea3', headlight: '#fff0f3', trailCore: '#ffe2e8', trailMidInner: 'rgba(255, 42, 85, 0.72)',
+                        id: 'red', label: 'RED', paintKey: 'red', neon: '#ff2a55', neonRgb: '255, 42, 85', hullDark: '#590e20', hullLight: '#cf1f3f', trim: '#ff8ea3', headlight: '#fff0f3', trailCore: '#ffe2e8', trailMidInner: 'rgba(255, 42, 85, 0.72)',
                         trailMidOuter: 'rgba(255, 42, 85, 0.30)', trailOuter: 'rgba(255, 42, 85, 0.12)', thrusterCore: '#fff6f0', thrusterGlow: '#ff2a55',
+                }), orange: Object.freeze({
+                        id: 'orange', label: 'P4', paintKey: 'orange', neon: '#ff9f1c', neonRgb: '255, 159, 28', hullDark: '#431407', hullLight: '#c2410c', trim: '#fed7aa', headlight: '#fff7ed', trailCore: '#fff7ed', trailMidInner: 'rgba(255, 159, 28, 0.72)',
+                        trailMidOuter: 'rgba(255, 159, 28, 0.30)', trailOuter: 'rgba(255, 159, 28, 0.12)', thrusterCore: '#fffbeb', thrusterGlow: '#f97316',
+                }), yellow: Object.freeze({
+                        id: 'orange', label: 'P4', paintKey: 'yellow', neon: '#fde047', neonRgb: '253, 224, 71', hullDark: '#3f2205', hullLight: '#a16207', trim: '#fef08a', headlight: '#fefce8', trailCore: '#fefce8', trailMidInner: 'rgba(253, 224, 71, 0.72)',
+                        trailMidOuter: 'rgba(253, 224, 71, 0.30)', trailOuter: 'rgba(253, 224, 71, 0.12)', thrusterCore: '#ffffff', thrusterGlow: '#eab308',
                 }),
         });
+        function getOwnerHazardStyle2D(owner, isFfa = false) {
+                const raw = String(owner || 'blue').toLowerCase();
+                if (raw === 'cyan') {
+                        return isFfa
+                                ? {
+                                        baseCol: '#4ade80', altCol: '#22c55e', baseRgb: '74, 222, 128', altRgb: '34, 197, 94', darkLed: '#14532d',
+                                        oilRim: '#4ade80', oilAlt: '#22c55e', oilG0: 'rgba(20, 96, 52, 0.96)', oilG1: 'rgba(9, 44, 24, 0.96)', oilG2: 'rgba(4, 20, 11, 0.97)', oilInner: 'rgba(187, 247, 208, 0.55)',
+                                }
+                                : {
+                                        baseCol: '#38f2ff', altCol: '#06b6d4', baseRgb: '56, 242, 255', altRgb: '6, 182, 212', darkLed: '#083344',
+                                        oilRim: '#38f2ff', oilAlt: '#06b6d4', oilG0: 'rgba(12, 84, 108, 0.96)', oilG1: 'rgba(6, 38, 52, 0.96)', oilG2: 'rgba(4, 18, 26, 0.97)', oilInner: 'rgba(165, 243, 252, 0.55)',
+                                };
+                }
+                if (raw === 'orange') {
+                        return isFfa
+                                ? {
+                                        baseCol: '#fde047', altCol: '#eab308', baseRgb: '253, 224, 71', altRgb: '234, 179, 8', darkLed: '#713f12',
+                                        oilRim: '#fde047', oilAlt: '#eab308', oilG0: 'rgba(116, 86, 14, 0.96)', oilG1: 'rgba(54, 38, 8, 0.96)', oilG2: 'rgba(24, 17, 4, 0.97)', oilInner: 'rgba(254, 249, 195, 0.55)',
+                                }
+                                : {
+                                        baseCol: '#ff9f1c', altCol: '#f97316', baseRgb: '255, 159, 28', altRgb: '249, 115, 22', darkLed: '#7c2d12',
+                                        oilRim: '#ff9f1c', oilAlt: '#f97316', oilG0: 'rgba(120, 54, 14, 0.96)', oilG1: 'rgba(56, 24, 8, 0.96)', oilG2: 'rgba(24, 10, 4, 0.97)', oilInner: 'rgba(254, 215, 170, 0.55)',
+                                };
+                }
+                if (raw === 'red' || raw === 'joiner') {
+                        return {
+                                baseCol: '#ff3b30', altCol: '#ff7b1c', baseRgb: '255, 59, 48', altRgb: '255, 123, 28', darkLed: '#5e0b1e',
+                                oilRim: '#ff4d24', oilAlt: '#ff8c1a', oilG0: 'rgba(116, 30, 18, 0.96)', oilG1: 'rgba(48, 12, 10, 0.96)', oilG2: 'rgba(20, 6, 6, 0.97)', oilInner: 'rgba(255, 224, 178, 0.55)',
+                        };
+                }
+                return {
+                        baseCol: '#00e5ff', altCol: '#38bdf8', baseRgb: '0, 229, 255', altRgb: '47, 129, 247', darkLed: '#0a3d66',
+                        oilRim: '#00e5ff', oilAlt: '#2f81f7', oilG0: 'rgba(18, 64, 114, 0.96)', oilG1: 'rgba(9, 26, 52, 0.96)', oilG2: 'rgba(5, 12, 26, 0.97)', oilInner: 'rgba(180, 248, 255, 0.55)',
+                };
+        }
         const KART_ORDER = Object.freeze(['default', 'viper', 'apex', 'phantom', 'nova',]);
         const KART_CATALOG = Object.freeze({
                 default: Object.freeze({ id: 'default', name: 'Pulse MK1', price: 0, tag: 'STREET RACER • CENTER THRUSTER', accent: '#00e5ff', secondary: '#72f3ff' }),
@@ -8861,14 +8909,14 @@
                         }
                         mx = clamp(mx, arenaBounds.left + wallPad, arenaBounds.right - wallPad);
                         my = clamp(my, arenaBounds.top + wallPad, arenaBounds.bottom - wallPad);
-                        const ownerId = (override && (override.owner === 'blue' || override.owner === 'red')) ? override.owner : car.palette.id;
-                        const ownerPalette = CAR_PALETTES[ownerId] || car.palette;
+                        const ownerId = (override && ALL_ONLINE_SLOTS.includes(override.owner)) ? override.owner : car.palette.id;
+                        const ownerPalette = car.palette || CAR_PALETTES[ownerId] || CAR_PALETTES.blue;
                         this.mines.push({
                                 owner: ownerId, palette: ownerPalette, x: mx, y: my, radius, age: 0, grace: CONFIG.WEAPONS.bombGraceDuration, ttl: CONFIG.WEAPONS.bombTTL, pulsePhase: 0, lastPulseBeat: 0, proxAlert: 0,
                         });
                         return true;
                 }
-                update(dt, arenaBounds, dangerBox, blueCar, redCar, effects, pillars = [], barriers = [], angledPillars = [], sound = null
+                update(dt, arenaBounds, dangerBox, blueCar, redCar, effects, pillars = [], barriers = [], angledPillars = [], sound = null, allCars = null, isFriendlyFn = null
                 ) {
                         const dangerShape = dangerBox.shape || 'rect';
                         for (let i = this.rockets.length - 1; i >= 0; i--) {
@@ -9091,9 +9139,12 @@
                                 // Proximity alert speeds up armed ring pulse & warning tone as any kart nears
                                 let proxAlert = 0;
                                 if (m.age >= 0.08) {
-                                        for (const c of [blueCar, redCar]) {
+                                        const checkCars = Array.isArray(allCars) && allCars.length > 0 ? allCars : [blueCar, redCar];
+                                        for (const c of checkCars) {
                                                 if (!c || !c.alive) continue;
-                                                if (c.palette && c.palette.id === m.owner) continue; // owner is immune to own bomb
+                                                const cid = c.palette ? c.palette.id : '';
+                                                if (cid === m.owner) continue; // owner is immune to own bomb
+                                                if (typeof isFriendlyFn === 'function' && isFriendlyFn(m.owner, cid)) continue;
                                                 const d = Math.hypot(c.x - m.x, c.y - m.y);
                                                 const pVal = clamp(1 - (d - m.radius) / Math.max(40, m.radius * 2.1), 0, 1);
                                                 if (pVal > proxAlert) proxAlert = pVal;
@@ -9125,7 +9176,7 @@
                                 }
                         }
                 }
-                draw(ctx) {
+                draw(ctx, isFfa = false) {
                         // Hard save/restore + alpha/composite isolation so weapon FX never leak onto karts
                         ctx.save();
                         ctx.globalAlpha = 1;
@@ -9140,11 +9191,11 @@
                                 const pulse = 0.5 + 0.5 * Math.sin(Number.isFinite(m.pulsePhase) ? m.pulsePhase : (m.age || 0) * (fastWarn ? 20 : 6.5));
                                 const urgency = armed ? Math.max(prox, clamp(1 - timeLeft / Math.max(0.001, m.ttl - m.grace), 0, 1)) : 0;
                                 const fadeOut = timeLeft < 1.0 ? clamp(timeLeft / 1.0, 0.45, 1) : 1;
-                                const isBlueOwner = m.owner === 'blue' || m.owner === 'host';
-                                const baseCol = isBlueOwner ? '#00e5ff' : '#ff3b30';
-                                const altCol = isBlueOwner ? '#38bdf8' : '#ff7b1c';
-                                const baseRgb = isBlueOwner ? '0, 229, 255' : '255, 59, 48';
-                                const altRgb = isBlueOwner ? '47, 129, 247' : '255, 123, 28';
+                                const mStyle = getOwnerHazardStyle2D(m.owner, isFfa);
+                                const baseCol = mStyle.baseCol;
+                                const altCol = mStyle.altCol;
+                                const baseRgb = mStyle.baseRgb;
+                                const altRgb = mStyle.altRgb;
                                 const warnCol = fastWarn ? (pulse > 0.5 ? altCol : baseCol) : baseCol;
                                 ctx.save();
                                 ctx.globalAlpha = fadeOut;
@@ -9225,7 +9276,7 @@
                                 const ledG = ctx.createRadialGradient(-ledR * 0.25, -ledR * 0.25, ledR * 0.08, 0, 0, ledR * 1.1);
                                 ledG.addColorStop(0, '#fffdf5');
                                 ledG.addColorStop(0.45, warnCol);
-                                ledG.addColorStop(1, isBlueOwner ? '#0a3d66' : (isFinalWindow ? '#a82208' : '#5e0b1e'));
+                                ledG.addColorStop(1, isFinalWindow ? '#a82208' : mStyle.darkLed);
                                 ctx.fillStyle = ledG;
                                 ctx.shadowColor = warnCol;
                                 ctx.shadowBlur = isFinalWindow ? 18 : armed ? (10 + urgency * 8) : 6;
@@ -9466,8 +9517,8 @@
                         const ang = (override && Number.isFinite(override.angle)) ? override.angle : car.headingAngle;
                         const x = ox - Math.cos(ang) * L * 0.72;
                         const y = oy - Math.sin(ang) * L * 0.72;
-                        const ownerId = (override && (override.owner === 'blue' || override.owner === 'red')) ? override.owner : car.palette.id;
-                        const ownerPalette = CAR_PALETTES[ownerId] || car.palette;
+                        const ownerId = (override && ALL_ONLINE_SLOTS.includes(override.owner)) ? override.owner : car.palette.id;
+                        const ownerPalette = car.palette || CAR_PALETTES[ownerId] || CAR_PALETTES.blue;
                         this.oils.push({
                                 owner: ownerId, palette: ownerPalette, x, y, radius: W * 1.78, age: 0, ttl: TACTICAL.oilTTL, seed: Math.random() * 100,
                         });
@@ -9479,7 +9530,8 @@
                         const minDim = game.arena.bounds.minDim;
                         const { width: W } = Car.getDimensions(minDim);
                         const carRadius = W * 0.42;
-                        const cars = [game.blueCar, game.redCar];
+                        const cars = typeof game.getActiveCars === 'function' ? game.getActiveCars() : [game.blueCar, game.redCar];
+                        const isFriendly = (a, b) => (typeof game.areFriendly === 'function' ? game.areFriendly(a, b) : a === b);
                         const fx = game.effects;
                         const snd = game.sound;
                         for (let i = this.flashes.length - 1; i >= 0; i--) {
@@ -9496,7 +9548,7 @@
                                 const t = clamp(e.age / e.ttl, 0, 1);
                                 const r = e.maxR * (1 - Math.pow(1 - t, 2.2));
                                 for (const car of cars) {
-                                        if (!car.alive || car.palette.id === e.owner || e.hits.has(car)) continue;
+                                        if (!car.alive || isFriendly(e.owner, car.palette.id) || e.hits.has(car)) continue;
                                         if (Math.hypot(car.x - e.x, car.y - e.y) > r + carRadius * 0.5) continue;
                                         e.hits.add(car);
                                         if (car.ghostTimer > 0) {
@@ -9535,7 +9587,7 @@
                                 if (o.age >= o.ttl) { this.oils.splice(i, 1); continue; }
                                 for (const car of cars) {
                                         if (!car.alive || car.ghostTimer > 0 || car.skidTimer > 0 || car.oilCooldown > 0) continue;
-                                        if (o.owner === car.palette.id) continue; // owner is immune to own oil slick
+                                        if (isFriendly(o.owner, car.palette.id)) continue; // owner & 2v2 teammates are immune to own oil slick
                                         if (Math.hypot(car.x - o.x, car.y - o.y) > o.radius * 0.92 + carRadius * 0.45) continue;
                                         car.skidTimer = TACTICAL.skidDuration;
                                         car.oilCooldown = TACTICAL.skidCooldown;
@@ -9548,7 +9600,7 @@
                         }
                 }
                 // Ground layer: skid scorch trails + oil puddles (below karts)
-                draw(ctx, cars) {
+                draw(ctx, cars, isFfa = false) {
                         const time = this.clock;
                         ctx.save();
                         ctx.lineCap = 'round';
@@ -9578,9 +9630,9 @@
                                         const rr = R * (0.88 + 0.14 * Math.sin(i * 2.3 + o.seed) + 0.06 * Math.sin(i * 5.1 + o.seed * 1.7));
                                         pts.push([o.x + Math.cos(ang) * rr, o.y + Math.sin(ang) * rr]);
                                 }
-                                const isBlueOil = o.owner === 'blue' || o.owner === 'host';
-                                const oilRimCol = isBlueOil ? '#00e5ff' : '#ff4d24';
-                                const oilAltCol = isBlueOil ? '#2f81f7' : '#ff8c1a';
+                                const oStyle = getOwnerHazardStyle2D(o.owner, isFfa);
+                                const oilRimCol = oStyle.oilRim;
+                                const oilAltCol = oStyle.oilAlt;
                                 ctx.save();
                                 ctx.globalAlpha = a;
                                 ctx.shadowColor = oilRimCol;
@@ -9594,20 +9646,20 @@
                                 }
                                 ctx.closePath();
                                 const g = ctx.createRadialGradient(o.x - R * 0.2, o.y - R * 0.2, R * 0.1, o.x, o.y, R * 1.05);
-                                g.addColorStop(0, isBlueOil ? 'rgba(18, 64, 114, 0.96)' : 'rgba(116, 30, 18, 0.96)');
-                                g.addColorStop(0.65, isBlueOil ? 'rgba(9, 26, 52, 0.96)' : 'rgba(48, 12, 10, 0.96)');
-                                g.addColorStop(1, isBlueOil ? 'rgba(5, 12, 26, 0.97)' : 'rgba(20, 6, 6, 0.97)');
+                                g.addColorStop(0, oStyle.oilG0);
+                                g.addColorStop(0.65, oStyle.oilG1);
+                                g.addColorStop(1, oStyle.oilG2);
                                 ctx.fillStyle = g;
                                 ctx.fill();
                                 ctx.shadowBlur = 0;
-                                // High-contrast owner-colored rim (cyan/blue for Blue, red/orange for Red)
+                                // High-contrast owner-colored rim across all 4 slots
                                 ctx.lineWidth = 3.8;
                                 for (let i = 0; i < N; i++) {
                                         const p0 = pts[i], p1 = pts[(i + 1) % N];
                                         ctx.strokeStyle = i % 2 === 0 ? oilRimCol : oilAltCol;
                                         ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
                                 }
-                                ctx.strokeStyle = isBlueOil ? 'rgba(180, 248, 255, 0.55)' : 'rgba(255, 224, 178, 0.55)';
+                                ctx.strokeStyle = oStyle.oilInner;
                                 ctx.lineWidth = 1.1;
                                 ctx.beginPath();
                                 for (let i = 0; i <= N; i++) { const p = pts[i % N]; const qx = o.x + (p[0] - o.x) * 0.92, qy = o.y + (p[1] - o.y) * 0.92; if (i === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy); }
@@ -16298,17 +16350,31 @@
                         this.startModeOnlineBtnEl = document.getElementById('start-mode-online-btn');
                         this.lobbyActionPanelEl = document.querySelector('.lobby-action-panel');
                         this.onlineRoomBarEl = document.getElementById('online-room-bar');
+                        this.onlineModeBtnEls = Array.from(document.querySelectorAll('.online-mode-btn'));
                         this.onlineQuickBtnEl = document.getElementById('online-quick-btn');
                         this.onlineRoomCodeInputEl = document.getElementById('online-room-code-input');
                         this.onlineCreateBtnEl = document.getElementById('online-create-btn');
                         this.onlineJoinBtnEl = document.getElementById('online-join-btn');
                         this.onlineStatusPillEl = document.getElementById('online-status-pill');
+                        this.onlineRosterStripEl = document.getElementById('online-roster-strip');
+                        this.hudMultiBoardEl = document.getElementById('hud-multi-board');
                         this.net1v1 = null;
                         this.activeMatchRules = null;
                         this.arenaTheme = 'day_turf';
+                        this.onlineMatchMode = '1v1';
+                        this.onlineHostSlot = 'blue';
+                        this.onlineRoster = [];
+                        this.onlineActiveSlots = new Set(['blue', 'red']);
+                        this.onlineScoreboard = {};
+                        this.teamBlueScore = 0;
+                        this.teamRedScore = 0;
+                        this._carRespawnTimers = {};
+                        this._lastMultiBoardSig = '';
                         this.onlineRoundEndsAt = 0;
                         this._remoteSyncBuffer = null;
+                        this._remoteSyncBuffers = {};
                         this._pendingOnlineSnapshot = null;
+                        this._pendingOnlineSnapshots = {};
                         this._pendingOnlineEvents = [];
                         this._pickedPowerUpIds = new Set();
                         this._lastSyncedPowerUpSig = '';
@@ -16338,8 +16404,10 @@
                         this.customMapPreviewEl = document.getElementById('custom-map-preview');
                         this.customMapNameEl = document.getElementById('custom-map-name');
                         this.customMapSelectEl = document.getElementById('custom-map-select');
+                        this.customModeSelectEl = document.getElementById('custom-mode-select');
                         this.customRulesSelectEl = document.getElementById('custom-rules-select');
                         this.customStatusPillEl = document.getElementById('custom-status-pill');
+                        this.customRosterStripEl = document.getElementById('custom-roster-strip');
                         this.customCreateStartBtnEl = document.getElementById('custom-create-start-btn');
                         this.customJoinFormEl = document.getElementById('custom-join-form');
                         this.customJoinInputEl = document.getElementById('custom-join-input');
@@ -16401,7 +16469,9 @@
                         this.arena = new Arena();
                         this.dangerBox = new DangerBox();
                         this.blueCar = new Car(CAR_PALETTES.blue);
+                        this.cyanCar = new Car(CAR_PALETTES.cyan);
                         this.redCar = new Car(CAR_PALETTES.red);
+                        this.orangeCar = new Car(CAR_PALETTES.orange);
                         this.powerUps = new PowerUpManager();
                         this.weapons = new WeaponManager();
                         this.tactical = new TacticalManager();
@@ -16588,7 +16658,10 @@
                 }
                 createEmptyMatchStats() {
                         return {
-                                blue: { rocketsHit: 0, bombsLanded: 0, closeCalls: 0, shieldsBroken: 0 }, red: { rocketsHit: 0, bombsLanded: 0, closeCalls: 0, shieldsBroken: 0 },
+                                blue: { rocketsHit: 0, bombsLanded: 0, closeCalls: 0, shieldsBroken: 0 },
+                                cyan: { rocketsHit: 0, bombsLanded: 0, closeCalls: 0, shieldsBroken: 0 },
+                                red: { rocketsHit: 0, bombsLanded: 0, closeCalls: 0, shieldsBroken: 0 },
+                                orange: { rocketsHit: 0, bombsLanded: 0, closeCalls: 0, shieldsBroken: 0 },
                         };
                 }
                 normalizePlayerName(raw) {
@@ -17817,18 +17890,23 @@
                                 }
                         }
                         if (this.customCreateStartBtnEl && state && state.roomMode === 'custom') {
+                                const maxP = state.maxPlayers || 2;
                                 if (state.players >= 2 && state.readyToStart) {
-                                        this.customCreateStartBtnEl.textContent = 'START MATCH';
+                                        this.customCreateStartBtnEl.textContent = `START MATCH (${state.players}/${maxP})`;
                                 } else if (state.players >= 2) {
-                                        this.customCreateStartBtnEl.textContent = state.localReady ? 'WAITING P2...' : 'READY UP (2/2)';
+                                        this.customCreateStartBtnEl.textContent = state.localReady ? `WAITING (${state.players}/${maxP})...` : `READY UP (${state.players}/${maxP})`;
                                 } else if (state.status === 'waiting') {
-                                        this.customCreateStartBtnEl.textContent = 'WAITING FOR FRIEND...';
+                                        this.customCreateStartBtnEl.textContent = `WAITING FOR PLAYERS (1/${maxP})...`;
                                 } else {
                                         this.customCreateStartBtnEl.textContent = 'HOST ROOM';
                                 }
                         } else if (this.customCreateStartBtnEl) {
                                 this.customCreateStartBtnEl.textContent = 'HOST ROOM';
                         }
+                        if (this.customModeSelectEl && state && state.matchMode && this.customModeSelectEl.value !== state.matchMode) {
+                                this.customModeSelectEl.value = state.matchMode;
+                        }
+                        this.renderOnlineRosterStrip(this.customRosterStripEl, state);
                         if (this.customJoinErrorEl && state && state.status === 'error' && this.customMatchModalEl && !this.customMatchModalEl.hidden) {
                                 this.customJoinErrorEl.textContent = state.message || 'Could not join room';
                                 this.customJoinErrorEl.hidden = false;
@@ -18391,18 +18469,23 @@
                                         if (MAPS[nextMap]) {
                                                 this.selectMap(nextMap, false);
                                                 this.syncCustomModalMapPreview();
-                                                if (this.net1v1 && this.net1v1.slot === 'blue' && this.net1v1.isConnected()) {
-                                                        this.net1v1.updateRoom({ mapId: nextMap, rules: this.getCustomRules() });
+                                                if (this.net1v1 && this.net1v1.isHost() && this.net1v1.isConnected()) {
+                                                        this.net1v1.updateRoom({ mapId: nextMap, arenaTheme: this.arenaTheme || 'day_turf', rules: this.getCustomRules(), matchMode: this.onlineMatchMode });
                                                 }
                                         }
+                                });
+                        }
+                        if (this.customModeSelectEl) {
+                                this.customModeSelectEl.addEventListener('change', () => {
+                                        this.setOnlineMatchMode(this.customModeSelectEl.value);
                                 });
                         }
                         if (this.customRulesSelectEl) {
                                 this.customRulesSelectEl.addEventListener('change', () => {
                                         const rules = this.getCustomRules();
                                         this.applyMatchRules(rules);
-                                        if (this.net1v1 && this.net1v1.slot === 'blue' && this.net1v1.isConnected()) {
-                                                this.net1v1.updateRoom({ mapId: this.selectedMapId, rules });
+                                        if (this.net1v1 && this.net1v1.isHost() && this.net1v1.isConnected()) {
+                                                this.net1v1.updateRoom({ mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules, matchMode: this.onlineMatchMode });
                                         }
                                 });
                         }
@@ -18428,11 +18511,13 @@
                                         const cleanCode = String(this.customRoomCode || '').replace(/[^A-Z0-9]/gi, '').slice(0, 6);
                                         const rules = this.getCustomRules();
                                         this.applyMatchRules(rules);
+                                        const matchMode = this.customModeSelectEl ? this.customModeSelectEl.value : this.onlineMatchMode;
+                                        this.setOnlineMatchMode(matchMode, false);
                                         this.customSession = {
-                                                role: 'host', code: cleanCode, mapId: this.selectedMapId, rules, mode: RED_CONTROLLER.ONLINE_1V1, transport: 'ws',
+                                                role: 'host', code: cleanCode, mapId: this.selectedMapId, rules, matchMode: this.onlineMatchMode, mode: RED_CONTROLLER.ONLINE_1V1, transport: 'ws',
                                         };
                                         const code = this.net1v1.createRoom(cleanCode, {
-                                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, rules, autoReady: true,
+                                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules, matchMode: this.onlineMatchMode, autoReady: true,
                                         });
                                         if (code) {
                                                 this.customRoomCode = code;
@@ -18541,6 +18626,13 @@
                                                 this.sound.unlock();
                                                 this.handleOnlineJoin();
                                         }
+                                });
+                        }
+                        for (const btn of this.onlineModeBtnEls || []) {
+                                btn.addEventListener('click', () => {
+                                        btn.blur();
+                                        this.sound.unlock();
+                                        this.setOnlineMatchMode(btn.dataset.onlineMode);
                                 });
                         }
                         if (this.onlineQuickBtnEl) {
@@ -18854,10 +18946,27 @@
                         this.net1v1 = new NetCtor({
                                 element: this.onlineRoomBarEl,
                                 onStateChange: (netState) => {
+                                        if (netState && (netState.matchMode === '1v1' || netState.matchMode === '2v2' || netState.matchMode === 'ffa')) {
+                                                if (netState.status !== 'idle' && netState.status !== 'offline') {
+                                                        this.onlineMatchMode = netState.matchMode;
+                                                }
+                                        }
+                                        if (netState && ALL_ONLINE_SLOTS.includes(netState.hostSlot)) {
+                                                this.onlineHostSlot = netState.hostSlot;
+                                        }
+                                        if (netState && Array.isArray(netState.roster)) {
+                                                this.onlineRoster = netState.roster;
+                                                if (this.state === 'idle') {
+                                                        const active = netState.roster.map((p) => p && p.slot).filter((s) => ALL_ONLINE_SLOTS.includes(s));
+                                                        this.onlineActiveSlots = new Set(active.length > 0 ? active : ['blue', 'red']);
+                                                }
+                                        }
+                                        this.syncOnlineCarPalettes();
                                         this.syncOnlineRoomUi(netState);
                                         this.syncCustomModalUi(netState);
                                         this.syncLobbyVsLabels();
-                                        if (this.state === 'idle' && netState && netState.slot === 'red' && typeof netState.mapId === 'string' && MAPS[netState.mapId] && (netState.mapId !== this.selectedMapId || (netState.arenaTheme && netState.arenaTheme !== this.arenaTheme))) {
+                                        const isNonHost = Boolean(netState && netState.slot && netState.slot !== (netState.hostSlot || 'blue'));
+                                        if (this.state === 'idle' && isNonHost && typeof netState.mapId === 'string' && MAPS[netState.mapId] && (netState.mapId !== this.selectedMapId || (netState.arenaTheme && netState.arenaTheme !== this.arenaTheme))) {
                                                 this.applyOnlineArenaConfig(netState.mapId, netState.arenaTheme || 'day_turf');
                                         }
                                         if (netState && netState.rules) {
@@ -18873,6 +18982,22 @@
                                 },
                                 onMatchStart: (data) => {
                                         if (this.isSplashActive) return;
+                                        if (data && (data.matchMode === '1v1' || data.matchMode === '2v2' || data.matchMode === 'ffa')) {
+                                                this.onlineMatchMode = data.matchMode;
+                                        }
+                                        if (data && ALL_ONLINE_SLOTS.includes(data.hostSlot)) {
+                                                this.onlineHostSlot = data.hostSlot;
+                                        } else {
+                                                this.onlineHostSlot = 'blue';
+                                        }
+                                        if (data && Array.isArray(data.roster) && data.roster.length > 0) {
+                                                this.onlineRoster = data.roster;
+                                                const slots = data.roster.map((p) => p && p.slot).filter((s) => ALL_ONLINE_SLOTS.includes(s));
+                                                this.onlineActiveSlots = new Set(slots.length > 0 ? slots : ['blue', 'red']);
+                                        } else {
+                                                this.onlineActiveSlots = new Set(['blue', 'red']);
+                                        }
+                                        this.syncOnlineCarPalettes();
                                         const matchMapId = (data && typeof data.mapId === 'string' && MAPS[data.mapId]) ? data.mapId : this.selectedMapId;
                                         const matchTheme = (data && typeof data.arenaTheme === 'string' && data.arenaTheme) ? data.arenaTheme : 'day_turf';
                                         this.applyOnlineArenaConfig(matchMapId, matchTheme);
@@ -18893,6 +19018,9 @@
                                 },
                                 onMatchEvent: (eventName, payload, fromSlot) => {
                                         this.queueOnlineMatchEvent(eventName, payload, fromSlot);
+                                },
+                                onPlayerLeft: (info) => {
+                                        this.handleOnlinePlayerLeft(info);
                                 },
                                 onOpponentLeft: (info) => {
                                         this.handleOnlineOpponentLeft(info);
@@ -18966,9 +19094,230 @@
                         }
                         if (shouldOpen) { this.syncSteerSensitivityUi(); }
                 }
+                isMultiOnlineMode() {
+                        return this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && (this.onlineMatchMode === '2v2' || this.onlineMatchMode === 'ffa');
+                }
+                isOnlineHost() {
+                        if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return true;
+                        const host = ALL_ONLINE_SLOTS.includes(this.onlineHostSlot) ? this.onlineHostSlot : 'blue';
+                        return this.getLocalOnlineSlot() === host;
+                }
                 getLocalOnlineSlot() {
-                        if (this.net1v1 && (this.net1v1.slot === 'blue' || this.net1v1.slot === 'red')) { return this.net1v1.slot; }
+                        if (this.net1v1 && ALL_ONLINE_SLOTS.includes(this.net1v1.slot)) { return this.net1v1.slot; }
                         return 'blue';
+                }
+                getCarBySlot(slot) {
+                        if (slot === 'cyan') return this.cyanCar;
+                        if (slot === 'red') return this.redCar;
+                        if (slot === 'orange') return this.orangeCar;
+                        return this.blueCar;
+                }
+                getLocalPlayerCar() {
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) {
+                                return this.getCarBySlot(this.getLocalOnlineSlot());
+                        }
+                        return this.blueCar;
+                }
+                getActiveSlots() {
+                        if (!this.isMultiOnlineMode()) return ['blue', 'red'];
+                        const out = ALL_ONLINE_SLOTS.filter((s) => this.onlineActiveSlots && this.onlineActiveSlots.has(s));
+                        return out.length > 0 ? out : ['blue', 'red'];
+                }
+                getActiveCars() {
+                        return this.getActiveSlots().map((s) => this.getCarBySlot(s)).filter(Boolean);
+                }
+                getRenderCars() {
+                        return this.getActiveSlots().map((s) => [s, this.getCarBySlot(s)]).filter((pair) => Boolean(pair[1]));
+                }
+                getSlotTeam(slot) {
+                        return (slot === 'blue' || slot === 'cyan') ? 'blue' : 'red';
+                }
+                areFriendly(slotA, slotB) {
+                        if (!slotA || !slotB) return false;
+                        if (slotA === slotB) return true;
+                        if (this.isMultiOnlineMode() && this.onlineMatchMode === '2v2') {
+                                return this.getSlotTeam(slotA) === this.getSlotTeam(slotB);
+                        }
+                        return false;
+                }
+                getSlotPaintKey(slot) {
+                        if (slot === 'cyan') return this.onlineMatchMode === 'ffa' ? 'green' : 'cyan';
+                        if (slot === 'orange') return this.onlineMatchMode === 'ffa' ? 'yellow' : 'orange';
+                        return slot === 'red' ? 'red' : 'blue';
+                }
+                getSlotLabel(slot) {
+                        const sb = this.onlineScoreboard && this.onlineScoreboard[slot];
+                        if (sb && sb.name) return sb.name;
+                        const found = Array.isArray(this.onlineRoster) ? this.onlineRoster.find((p) => p && p.slot === slot) : null;
+                        if (found && (found.playerName || found.name)) return found.playerName || found.name;
+                        if (!this.isMultiOnlineMode()) return slot === 'red' ? 'RED' : 'BLUE';
+                        if (slot === 'blue') return 'P1';
+                        if (slot === 'cyan') return 'P2';
+                        if (slot === 'red') return 'P3';
+                        return 'P4';
+                }
+                getSlotShortCode(slot) {
+                        if (slot === 'blue') return 'P1';
+                        if (slot === 'cyan') return 'P2';
+                        if (slot === 'red') return this.isMultiOnlineMode() ? 'P3' : 'P2';
+                        return 'P4';
+                }
+                syncOnlineCarPalettes() {
+                        const isFfa = this.onlineMatchMode === 'ffa';
+                        if (this.cyanCar) this.cyanCar.palette = isFfa ? CAR_PALETTES.green : CAR_PALETTES.cyan;
+                        if (this.orangeCar) this.orangeCar.palette = isFfa ? CAR_PALETTES.yellow : CAR_PALETTES.orange;
+                }
+                getMultiTargetKills() {
+                        return this.onlineMatchMode === '2v2' ? 10 : 7;
+                }
+                initMultiScoreboard() {
+                        const sb = {};
+                        const roster = Array.isArray(this.onlineRoster) ? this.onlineRoster : [];
+                        const activeList = this.getActiveSlots();
+                        for (const slot of activeList) {
+                                const entry = roster.find((p) => p && p.slot === slot);
+                                const defName = this.getSlotShortCode(slot);
+                                sb[slot] = {
+                                        slot,
+                                        name: (entry && (entry.playerName || entry.name)) ? (entry.playerName || entry.name) : defName,
+                                        kills: 0,
+                                        deaths: 0,
+                                        connected: true,
+                                };
+                        }
+                        this.onlineScoreboard = sb;
+                        this.teamBlueScore = 0;
+                        this.teamRedScore = 0;
+                        this._carRespawnTimers = {};
+                        this._lastMultiBoardSig = '';
+                }
+                recomputeTeamScores() {
+                        const sb = this.onlineScoreboard || {};
+                        this.teamBlueScore = ((sb.blue && sb.blue.kills) || 0) + ((sb.cyan && sb.cyan.kills) || 0);
+                        this.teamRedScore = ((sb.red && sb.red.kills) || 0) + ((sb.orange && sb.orange.kills) || 0);
+                        if (this.isMultiOnlineMode() && this.onlineMatchMode === '2v2') {
+                                this.blueScore = this.teamBlueScore;
+                                this.redScore = this.teamRedScore;
+                        }
+                }
+                getFfaStandings() {
+                        const sb = this.onlineScoreboard || {};
+                        const list = Object.values(sb);
+                        list.sort((a, b) => {
+                                if ((b.kills || 0) !== (a.kills || 0)) return (b.kills || 0) - (a.kills || 0);
+                                if ((a.deaths || 0) !== (b.deaths || 0)) return (a.deaths || 0) - (b.deaths || 0);
+                                return ALL_ONLINE_SLOTS.indexOf(a.slot) - ALL_ONLINE_SLOTS.indexOf(b.slot);
+                        });
+                        return list;
+                }
+                setOnlineMatchMode(rawMode, syncServer = true) {
+                        const next = (rawMode === '2v2' || rawMode === 'ffa') ? rawMode : '1v1';
+                        this.onlineMatchMode = next;
+                        this.syncOnlineCarPalettes();
+                        for (const btn of this.onlineModeBtnEls || []) {
+                                const sel = btn.dataset.onlineMode === next;
+                                btn.classList.toggle('is-selected', sel);
+                                btn.setAttribute('aria-pressed', String(sel));
+                        }
+                        if (this.customModeSelectEl && this.customModeSelectEl.value !== next) {
+                                this.customModeSelectEl.value = next;
+                        }
+                        if (syncServer && this.net1v1 && this.net1v1.isConnected() && this.net1v1.isHost() && this.net1v1.status === 'waiting') {
+                                this.net1v1.updateRoom({
+                                        mapId: this.selectedMapId,
+                                        arenaTheme: this.arenaTheme || 'day_turf',
+                                        rules: this.getCustomRules(),
+                                        matchMode: next,
+                                });
+                        }
+                        this.syncOnlineRoomUi();
+                        this.syncCustomModalUi();
+                        this.syncControlModeHud();
+                }
+                renderOnlineRosterStrip(containerEl, netState) {
+                        if (!containerEl) return;
+                        const state = netState || (this.net1v1 ? this.net1v1.getState() : null);
+                        const inRoom = Boolean(state && state.roomCode && state.status !== 'idle' && state.status !== 'offline' && state.status !== 'error');
+                        const mode = (state && state.matchMode) || this.onlineMatchMode || '1v1';
+                        const showStrip = inRoom || mode === '2v2' || mode === 'ffa';
+                        containerEl.hidden = !showStrip;
+                        if (!showStrip) {
+                                containerEl.innerHTML = '';
+                                return;
+                        }
+                        const slots = mode === '1v1' ? ['blue', 'red'] : ['blue', 'cyan', 'red', 'orange'];
+                        const roster = (state && Array.isArray(state.roster)) ? state.roster : [];
+                        const localSlot = state && state.slot ? state.slot : '';
+                        const esc = (s) => String(s || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+                        containerEl.innerHTML = slots.map((slot, idx) => {
+                                const p = roster.find((x) => x && x.slot === slot);
+                                const paintKey = slot === 'cyan' ? (mode === 'ffa' ? 'green' : 'cyan') : slot === 'orange' ? (mode === 'ffa' ? 'yellow' : 'orange') : slot;
+                                const isYou = Boolean(p && localSlot === slot);
+                                const teamTag = mode === '2v2' ? (this.getSlotTeam(slot) === 'blue' ? 'BLU' : 'RED') : `P${idx + 1}`;
+                                const label = p ? esc(p.playerName || p.name || teamTag) : 'Open slot';
+                                const meta = p ? (p.ready ? 'READY' : 'WAIT') : (mode === '2v2' ? (this.getSlotTeam(slot) === 'blue' ? 'BLUE' : 'RED') : 'SOLO');
+                                const cls = [
+                                        'roster-slot-pill',
+                                        `roster-slot-pill--${paintKey}`,
+                                        p ? '' : 'is-empty',
+                                        isYou ? 'is-you' : '',
+                                        p && p.ready ? 'is-ready' : '',
+                                ].filter(Boolean).join(' ');
+                                return `<div class="${cls}"><span class="roster-slot-tag">${teamTag}</span><span class="roster-slot-name">${label}${isYou ? ' · YOU' : ''}</span><span class="roster-slot-meta">${meta}</span></div>`;
+                        }).join('');
+                }
+                renderMultiHudBoard() {
+                        const el = this.hudMultiBoardEl || (typeof document !== 'undefined' ? document.getElementById('hud-multi-board') : null);
+                        if (!el) return;
+                        this.hudMultiBoardEl = el;
+                        const active = this.isMultiOnlineMode() && this.state !== 'idle';
+                        if (!active) {
+                                if (!el.hidden) el.hidden = true;
+                                this._lastMultiBoardSig = '';
+                                return;
+                        }
+                        const esc = (s) => String(s || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+                        const localSlot = this.getLocalOnlineSlot();
+                        const sb = this.onlineScoreboard || {};
+                        let html = '';
+                        let sig = '';
+                        if (this.onlineMatchMode === '2v2') {
+                                this.recomputeTeamScores();
+                                const p1k = (sb.blue && sb.blue.kills) || 0;
+                                const p2k = (sb.cyan && sb.cyan.kills) || 0;
+                                const p3k = (sb.red && sb.red.kills) || 0;
+                                const p4k = (sb.orange && sb.orange.kills) || 0;
+                                const p1n = sb.blue ? sb.blue.name : 'P1';
+                                const p2n = sb.cyan ? sb.cyan.name : 'P2';
+                                const p3n = sb.red ? sb.red.name : 'P3';
+                                const p4n = sb.orange ? sb.orange.name : 'P4';
+                                sig = `2v2|${this.teamBlueScore}|${this.teamRedScore}|${p1k}|${p2k}|${p3k}|${p4k}|${p1n}|${p2n}|${p3n}|${p4n}`;
+                                if (sig === this._lastMultiBoardSig && !el.hidden) return;
+                                this._lastMultiBoardSig = sig;
+                                const bParts = [];
+                                if (sb.blue) bParts.push(`${esc(p1n)}: ${p1k}`);
+                                if (sb.cyan) bParts.push(`${esc(p2n)}: ${p2k}`);
+                                const rParts = [];
+                                if (sb.red) rParts.push(`${esc(p3n)}: ${p3k}`);
+                                if (sb.orange) rParts.push(`${esc(p4n)}: ${p4k}`);
+                                html = `<span class="hmb-mode-tag">2V2 TEAM · FT${this.getMultiTargetKills()}</span>`
+                                        + `<span class="hmb-team-group hmb-team-group--blue"><span class="hmb-team-label">BLUE TEAM</span><span class="hmb-team-total">${this.teamBlueScore}</span><span class="hmb-split">${bParts.join(' | ') || 'P1: 0'}</span></span>`
+                                        + `<span class="hmb-vs">VS</span>`
+                                        + `<span class="hmb-team-group hmb-team-group--red"><span class="hmb-team-label">RED TEAM</span><span class="hmb-team-total">${this.teamRedScore}</span><span class="hmb-split">${rParts.join(' | ') || 'P3: 0'}</span></span>`;
+                        } else {
+                                const standings = this.getFfaStandings();
+                                sig = `ffa|${standings.map((r) => `${r.slot}:${r.kills}:${r.connected ? 1 : 0}:${r.name}`).join('|')}`;
+                                if (sig === this._lastMultiBoardSig && !el.hidden) return;
+                                this._lastMultiBoardSig = sig;
+                                html = `<span class="hmb-mode-tag">FFA SOLO · FT${this.getMultiTargetKills()}</span>`
+                                        + standings.map((r, i) => {
+                                                const pKey = this.getSlotPaintKey(r.slot);
+                                                const cls = ['hmb-ffa-pill', `hmb-ffa-pill--${pKey}`, r.slot === localSlot ? 'is-you' : '', r.connected === false ? 'is-out' : ''].filter(Boolean).join(' ');
+                                                return `<span class="${cls}"><span class="hmb-ffa-rank">#${i + 1}</span><span class="hmb-ffa-name">${esc(r.name)}</span><span class="hmb-ffa-kills">${r.kills || 0}K</span></span>`;
+                                        }).join('');
+                        }
+                        el.innerHTML = html;
+                        el.hidden = false;
                 }
                 getRawLocalSteerInput() {
                         const left = this.pressedKeys.has('KeyA') || this.pressedKeys.has('ArrowLeft');
@@ -18977,6 +19326,12 @@
                 }
                 syncOnlineRoomUi(netState = null) {
                         const state = netState || (this.net1v1 ? this.net1v1.getState() : null);
+                        const activeMode = (state && state.roomCode && state.matchMode) ? state.matchMode : (this.onlineMatchMode || '1v1');
+                        for (const btn of this.onlineModeBtnEls || []) {
+                                const sel = btn.dataset.onlineMode === activeMode;
+                                btn.classList.toggle('is-selected', sel);
+                                btn.setAttribute('aria-pressed', String(sel));
+                        }
                         if (this.onlineRoomCodeInputEl && state && state.roomCode && document.activeElement !== this.onlineRoomCodeInputEl) {
                                 this.onlineRoomCodeInputEl.value = state.roomCode;
                         }
@@ -18985,6 +19340,7 @@
                                 this.onlineQuickBtnEl.textContent = queueing ? 'CANCEL QUEUE' : 'QUICK MATCH';
                                 this.onlineQuickBtnEl.classList.toggle('is-queueing', queueing);
                         }
+                        this.renderOnlineRosterStrip(this.onlineRosterStripEl, state);
                         if (!this.onlineStatusPillEl) return;
                         const text = state ? state.statusText : 'NET MODULE MISSING';
                         this.onlineStatusPillEl.textContent = text;
@@ -19006,7 +19362,7 @@
                         }
                         this.customSession = null;
                         this.net1v1.quickMatch({
-                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules: this.getCustomRules(),
+                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules: this.getCustomRules(), matchMode: this.onlineMatchMode || '1v1',
                         });
                         this.syncOnlineRoomUi();
                 }
@@ -19018,7 +19374,7 @@
                         }
                         const rawCode = this.onlineRoomCodeInputEl ? this.onlineRoomCodeInputEl.value : '';
                         const code = this.net1v1.createRoom(rawCode, {
-                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules: this.getCustomRules(),
+                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules: this.getCustomRules(), matchMode: this.onlineMatchMode || '1v1',
                         });
                         if (this.onlineRoomCodeInputEl && code) { this.onlineRoomCodeInputEl.value = code; }
                         this.syncOnlineRoomUi();
@@ -19027,7 +19383,7 @@
                         const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
                         const r4 = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
                         const localSlot = this.getLocalOnlineSlot();
-                        const localCar = localSlot === 'red' ? this.redCar : this.blueCar;
+                        const localCar = this.getCarBySlot(localSlot);
                         const b = this.arena && this.arena.bounds;
                         const bW = Math.max(1, (b && b.width) || 1);
                         const bH = Math.max(1, (b && b.height) || 1);
@@ -19067,8 +19423,8 @@
                         if ((localCar.bombAmmo || 0) > 0) carOut.bm = localCar.bombAmmo;
                         if (localCar.tacticalSkill) carOut.ts = localCar.tacticalSkill;
                         // Strictly owner-authoritative: compact short-key packet for own kart only
-                        const snap = { n: 1, car: carOut };
-                        if (localSlot === 'blue') {
+                        const snap = { n: 1, slot: localSlot, car: carOut };
+                        if (this.isOnlineHost()) {
                                 snap.ds = r4(this.dangerBox.size / bMin);
                                 snap.dangerProgress = r2(this.dangerBox.growthProgress);
                                 snap.roundTime = r2(this.roundTimeRemaining);
@@ -19081,6 +19437,16 @@
                                 snap.currentRound = this.currentRound;
                                 snap.blueScore = this.blueScore;
                                 snap.redScore = this.redScore;
+                                if (this.isMultiOnlineMode()) {
+                                        this.recomputeTeamScores();
+                                        snap.teamBlueScore = this.teamBlueScore;
+                                        snap.teamRedScore = this.teamRedScore;
+                                        const compactScores = {};
+                                        for (const [sl, entry] of Object.entries(this.onlineScoreboard || {})) {
+                                                compactScores[sl] = { k: entry.kills || 0, d: entry.deaths || 0 };
+                                        }
+                                        snap.scores = compactScores;
+                                }
                                 if (this.isOvertime) snap.isOvertime = 1;
                                 if (this.isSuddenDeath) snap.isSuddenDeath = 1;
                                 if (this.powerUps && Array.isArray(this.powerUps.items)) {
@@ -19101,208 +19467,261 @@
                         return snap;
                 }
                 applyOnlineStateSnapshot(snapshot, fromSlot = '', sentTs = 0, senderHalfRttMs = 0) {
-                        // Decoupled O(1) onmessage receiver: zero DOM writes, zero allocations, newest packet wins.
+                        // Decoupled O(1) onmessage receiver: zero DOM writes, per-slot newest-packet map.
                         if (!snapshot || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
                         if (this.state !== 'active') return;
                         const localSlot = this.getLocalOnlineSlot();
-                        if (fromSlot && fromSlot === localSlot) return;
+                        const resolvedSlot = ALL_ONLINE_SLOTS.includes(fromSlot)
+                                ? fromSlot
+                                : (ALL_ONLINE_SLOTS.includes(snapshot.slot) ? snapshot.slot : (localSlot === 'red' ? 'blue' : 'red'));
+                        if (!resolvedSlot || resolvedSlot === localSlot) return;
                         const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-                        this._pendingOnlineSnapshot = { snapshot, fromSlot, sentTs, senderHalfRttMs, receivedAt: nowMs };
+                        const packet = { snapshot, fromSlot: resolvedSlot, sentTs, senderHalfRttMs, receivedAt: nowMs };
+                        if (!this._pendingOnlineSnapshots) this._pendingOnlineSnapshots = {};
+                        this._pendingOnlineSnapshots[resolvedSlot] = packet;
+                        this._pendingOnlineSnapshot = packet;
                 }
                 consumePendingOnlineSnapshot() {
-                        const pending = this._pendingOnlineSnapshot;
-                        if (!pending) return;
+                        const map = this._pendingOnlineSnapshots;
+                        const keys = map ? Object.keys(map) : [];
+                        if (keys.length === 0) {
+                                if (!this._pendingOnlineSnapshot) return;
+                                const single = this._pendingOnlineSnapshot;
+                                this._pendingOnlineSnapshot = null;
+                                const fallbackKey = single.fromSlot || (this.getLocalOnlineSlot() === 'red' ? 'blue' : 'red');
+                                this._pendingOnlineSnapshots = { [fallbackKey]: single };
+                                return this.consumePendingOnlineSnapshot();
+                        }
+                        this._pendingOnlineSnapshots = {};
                         this._pendingOnlineSnapshot = null;
-                        const { snapshot, fromSlot, sentTs, senderHalfRttMs, receivedAt } = pending;
                         const localSlot = this.getLocalOnlineSlot();
-                        if (fromSlot && fromSlot === localSlot) return;
-                        const remoteSlot = localSlot === 'red' ? 'blue' : 'red';
-                        const remoteCar = remoteSlot === 'red' ? this.redCar : this.blueCar;
+                        const hostSlot = ALL_ONLINE_SLOTS.includes(this.onlineHostSlot) ? this.onlineHostSlot : 'blue';
+                        const isLocalHost = localSlot === hostSlot;
                         const b = this.arena && this.arena.bounds;
                         const bW = Math.max(1, (b && b.width) || 1);
                         const bH = Math.max(1, (b && b.height) || 1);
                         const bLeft = (b && Number.isFinite(b.left)) ? b.left : 0;
                         const bTop = (b && Number.isFinite(b.top)) ? b.top : 0;
                         const bMin = Math.max(1, (b && b.minDim) || 1);
-                        const raw = snapshot.car || (remoteSlot === 'red' ? snapshot.red : snapshot.blue);
-                        const isNorm = Boolean(raw && Number(raw.n) === 1 && Number.isFinite(raw.u) && Number.isFinite(raw.v));
-                        const rawZ = raw && Number.isFinite(raw.z) ? raw.z : (raw ? raw.y : NaN);
-                        const worldX = isNorm ? (bLeft + clamp(raw.u, 0, 1) * bW) : (raw ? raw.x : NaN);
-                        const worldZ = isNorm ? (bTop + clamp(raw.v, 0, 1) * bH) : rawZ;
-                        const worldVx = isNorm
-                                ? (Number.isFinite(raw.vu) ? raw.vu * bW : 0)
-                                : (raw && Number.isFinite(raw.vx) ? raw.vx : 0);
-                        const worldVz = isNorm
-                                ? (Number.isFinite(raw.vv) ? raw.vv * bH : 0)
-                                : (raw && Number.isFinite(raw.vz) ? raw.vz : (raw && Number.isFinite(raw.vy) ? raw.vy : 0));
-                        const safeRemote = (raw && Number.isFinite(worldX) && Number.isFinite(worldZ))
-                                ? {
-                                        x: worldX,
-                                        z: worldZ,
-                                        a: Number.isFinite(raw.a) ? raw.a : (Number.isFinite(raw.h) ? raw.h : 0),
-                                        tr: Number.isFinite(raw.tr) ? raw.tr : (Number.isFinite(raw.t) ? raw.t : 0),
-                                        vx: worldVx,
-                                        vz: worldVz,
-                                        av: Number.isFinite(raw.av) ? raw.av : 0,
-                                        sf: Number.isFinite(raw.sf) ? raw.sf : 1,
-                                        rev: Boolean(raw.rev),
-                                        al: raw.al !== undefined ? Boolean(raw.al) : Boolean(raw.alive),
-                                        sh: Boolean(raw.sh),
-                                        gh: Number.isFinite(raw.gh) ? raw.gh : 0,
-                                        st: Number.isFinite(raw.st) ? raw.st : 0,
-                                        tb: Number.isFinite(raw.tb) ? raw.tb : 0,
-                                        bp: Number.isFinite(raw.bp) ? raw.bp : 0,
-                                        rv: raw.rv || null,
-                                        bm: Number.isFinite(raw.bm) ? raw.bm : 0,
-                                        ts: raw.ts || null,
-                                }
-                                : null;
-                        const syncedDangerSize = localSlot === 'red'
-                                ? (Number.isFinite(snapshot.ds) && snapshot.ds > 0
-                                        ? snapshot.ds * bMin
-                                        : (Number.isFinite(snapshot.dangerSize) && snapshot.dangerSize > 0 ? snapshot.dangerSize : null))
-                                : null;
-                        this._remoteSyncBuffer = {
-                                slot: remoteSlot,
-                                car: safeRemote,
-                                sentTs: Number.isFinite(sentTs) ? sentTs : 0,
-                                senderHalfRttMs: Number.isFinite(senderHalfRttMs) ? clamp(senderHalfRttMs, 0, 120) : 0,
-                                receivedAt,
-                                dangerSize: syncedDangerSize,
-                        };
-                        if (remoteCar && safeRemote) {
-                                remoteCar.alive = safeRemote.al;
-                                remoteCar.hasShield = safeRemote.sh;
-                                remoteCar.ghostTimer = safeRemote.gh;
-                                remoteCar.stunTimer = safeRemote.st;
-                                remoteCar.turboTimer = safeRemote.tb;
-                                remoteCar.boostPadTimer = safeRemote.bp;
-                                remoteCar.rocketVariant = safeRemote.rv;
-                                remoteCar.bombAmmo = safeRemote.bm;
-                                remoteCar.tacticalSkill = safeRemote.ts;
-                        }
-                        if (localSlot === 'red') {
-                                if (Number.isFinite(snapshot.dangerProgress)) this.dangerBox.growthProgress = clamp(snapshot.dangerProgress, 0, 1);
-                                if (Number.isFinite(snapshot.roundEndsAt) && snapshot.roundEndsAt > 0) {
-                                        this.onlineRoundEndsAt = snapshot.roundEndsAt;
-                                        this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - Date.now()) / 1000, 0, CONFIG.ROUND_DURATION);
-                                } else if (Number.isFinite(snapshot.roundTime)) {
-                                        this.roundTimeRemaining = clamp(snapshot.roundTime, 0, CONFIG.ROUND_DURATION);
-                                }
-                                if (snapshot.activeEvent && (snapshot.activeEvent.type === 'overdrive' || snapshot.activeEvent.type === 'surge')) {
-                                        this.activeEvent = { type: snapshot.activeEvent.type, remaining: clamp(Number(snapshot.activeEvent.remaining) || 0, 0, CONFIG.EVENTS.duration) };
-                                } else if (snapshot.activeEvent === null) {
-                                        this.activeEvent = null;
-                                }
-                                if (snapshot.isOvertime !== undefined) this.isOvertime = Boolean(snapshot.isOvertime);
-                                if (snapshot.isSuddenDeath !== undefined) this.isSuddenDeath = Boolean(snapshot.isSuddenDeath);
-                                if (Number.isFinite(snapshot.blueScore) && Number.isFinite(snapshot.redScore)) {
-                                        if (snapshot.blueScore !== this.blueScore || snapshot.redScore !== this.redScore || snapshot.currentRound !== this.currentRound) {
-                                                this.blueScore = snapshot.blueScore;
-                                                this.redScore = snapshot.redScore;
-                                                this.currentRound = Number.isFinite(snapshot.currentRound) ? snapshot.currentRound : this.currentRound;
-                                                this.syncScoreHud();
+                        if (!this._remoteSyncBuffers) this._remoteSyncBuffers = {};
+
+                        for (const slotKey of keys) {
+                                const pending = map[slotKey];
+                                if (!pending) continue;
+                                const { snapshot, fromSlot, sentTs, senderHalfRttMs, receivedAt } = pending;
+                                const remoteSlot = ALL_ONLINE_SLOTS.includes(fromSlot) ? fromSlot : slotKey;
+                                if (!remoteSlot || remoteSlot === localSlot) continue;
+                                const remoteCar = this.getCarBySlot(remoteSlot);
+                                const raw = snapshot.car || snapshot[remoteSlot];
+                                const isNorm = Boolean(raw && Number(raw.n) === 1 && Number.isFinite(raw.u) && Number.isFinite(raw.v));
+                                const rawZ = raw && Number.isFinite(raw.z) ? raw.z : (raw ? raw.y : NaN);
+                                const worldX = isNorm ? (bLeft + clamp(raw.u, 0, 1) * bW) : (raw ? raw.x : NaN);
+                                const worldZ = isNorm ? (bTop + clamp(raw.v, 0, 1) * bH) : rawZ;
+                                const worldVx = isNorm
+                                        ? (Number.isFinite(raw.vu) ? raw.vu * bW : 0)
+                                        : (raw && Number.isFinite(raw.vx) ? raw.vx : 0);
+                                const worldVz = isNorm
+                                        ? (Number.isFinite(raw.vv) ? raw.vv * bH : 0)
+                                        : (raw && Number.isFinite(raw.vz) ? raw.vz : (raw && Number.isFinite(raw.vy) ? raw.vy : 0));
+                                const safeRemote = (raw && Number.isFinite(worldX) && Number.isFinite(worldZ))
+                                        ? {
+                                                x: worldX,
+                                                z: worldZ,
+                                                a: Number.isFinite(raw.a) ? raw.a : (Number.isFinite(raw.h) ? raw.h : 0),
+                                                tr: Number.isFinite(raw.tr) ? raw.tr : (Number.isFinite(raw.t) ? raw.t : 0),
+                                                vx: worldVx,
+                                                vz: worldVz,
+                                                av: Number.isFinite(raw.av) ? raw.av : 0,
+                                                sf: Number.isFinite(raw.sf) ? raw.sf : 1,
+                                                rev: Boolean(raw.rev),
+                                                al: raw.al !== undefined ? Boolean(raw.al) : Boolean(raw.alive),
+                                                sh: Boolean(raw.sh),
+                                                gh: Number.isFinite(raw.gh) ? raw.gh : 0,
+                                                st: Number.isFinite(raw.st) ? raw.st : 0,
+                                                tb: Number.isFinite(raw.tb) ? raw.tb : 0,
+                                                bp: Number.isFinite(raw.bp) ? raw.bp : 0,
+                                                rv: raw.rv || null,
+                                                bm: Number.isFinite(raw.bm) ? raw.bm : 0,
+                                                ts: raw.ts || null,
                                         }
+                                        : null;
+                                const isFromHost = !isLocalHost && remoteSlot === hostSlot;
+                                const syncedDangerSize = isFromHost
+                                        ? (Number.isFinite(snapshot.ds) && snapshot.ds > 0
+                                                ? snapshot.ds * bMin
+                                                : (Number.isFinite(snapshot.dangerSize) && snapshot.dangerSize > 0 ? snapshot.dangerSize : null))
+                                        : null;
+                                const bufObj = {
+                                        slot: remoteSlot,
+                                        car: safeRemote,
+                                        sentTs: Number.isFinite(sentTs) ? sentTs : 0,
+                                        senderHalfRttMs: Number.isFinite(senderHalfRttMs) ? clamp(senderHalfRttMs, 0, 120) : 0,
+                                        receivedAt,
+                                        dangerSize: syncedDangerSize,
+                                };
+                                this._remoteSyncBuffers[remoteSlot] = bufObj;
+                                if (!this._remoteSyncBuffer || isFromHost || !this.isMultiOnlineMode()) {
+                                        this._remoteSyncBuffer = bufObj;
                                 }
-                                if (Array.isArray(snapshot.powerUps) && this.powerUps && Array.isArray(this.powerUps.items)) {
-                                        const existingById = new Map();
-                                        for (const ex of this.powerUps.items) {
-                                                if (ex && ex.id) existingById.set(ex.id, ex);
+                                if (remoteCar && safeRemote) {
+                                        // In 4P modes, only allow remote alive=true when local respawn timer isn't holding them dead
+                                        if (!this.isMultiOnlineMode() || !(this._carRespawnTimers && this._carRespawnTimers[remoteSlot] > 0.25)) {
+                                                remoteCar.alive = safeRemote.al;
                                         }
-                                        this.powerUps.items = snapshot.powerUps
-                                                .map((p) => {
-                                                        if (!p) return null;
-                                                        const uid = typeof p.uid === 'string' && p.uid ? p.uid : '';
-                                                        if (uid && this._pickedPowerUpIds && this._pickedPowerUpIds.has(uid)) return null;
-                                                        const px = Number.isFinite(p.u) ? (bLeft + clamp(p.u, 0, 1) * bW) : p.x;
-                                                        const py = Number.isFinite(p.v) ? (bTop + clamp(p.v, 0, 1) * bH) : p.y;
-                                                        if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
-                                                        const prev = uid ? existingById.get(uid) : null;
-                                                        const it = prev
-                                                                ? (prev.x = px, prev.y = py, prev)
-                                                                : { id: uid || `pu_sync_${p.k}_${Math.round(px)}_${Math.round(py)}`, type: p.k, x: px, y: py, age: 0, ttl: CONFIG.POWERUPS.orbTTL, pulsePhase: 0, spawnScale: 1 };
-                                                        if (p.k === 'rocket' && p.id) it.rocketVariant = p.id;
-                                                        return it;
-                                                })
-                                                .filter(Boolean);
+                                        remoteCar.hasShield = safeRemote.sh;
+                                        remoteCar.ghostTimer = safeRemote.gh;
+                                        remoteCar.stunTimer = safeRemote.st;
+                                        remoteCar.turboTimer = safeRemote.tb;
+                                        remoteCar.boostPadTimer = safeRemote.bp;
+                                        remoteCar.rocketVariant = safeRemote.rv;
+                                        remoteCar.bombAmmo = safeRemote.bm;
+                                        remoteCar.tacticalSkill = safeRemote.ts;
+                                }
+                                if (isFromHost) {
+                                        if (Number.isFinite(snapshot.dangerProgress)) this.dangerBox.growthProgress = clamp(snapshot.dangerProgress, 0, 1);
+                                        if (Number.isFinite(snapshot.roundEndsAt) && snapshot.roundEndsAt > 0) {
+                                                this.onlineRoundEndsAt = snapshot.roundEndsAt;
+                                                this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - Date.now()) / 1000, 0, CONFIG.ROUND_DURATION);
+                                        } else if (Number.isFinite(snapshot.roundTime)) {
+                                                this.roundTimeRemaining = clamp(snapshot.roundTime, 0, CONFIG.ROUND_DURATION);
+                                        }
+                                        if (snapshot.activeEvent && (snapshot.activeEvent.type === 'overdrive' || snapshot.activeEvent.type === 'surge')) {
+                                                this.activeEvent = { type: snapshot.activeEvent.type, remaining: clamp(Number(snapshot.activeEvent.remaining) || 0, 0, CONFIG.EVENTS.duration) };
+                                        } else if (snapshot.activeEvent === null) {
+                                                this.activeEvent = null;
+                                        }
+                                        if (snapshot.isOvertime !== undefined) this.isOvertime = Boolean(snapshot.isOvertime);
+                                        if (snapshot.isSuddenDeath !== undefined) this.isSuddenDeath = Boolean(snapshot.isSuddenDeath);
+                                        if (this.isMultiOnlineMode() && snapshot.scores && typeof snapshot.scores === 'object') {
+                                                let changed = false;
+                                                for (const [sl, sc] of Object.entries(snapshot.scores)) {
+                                                        if (!ALL_ONLINE_SLOTS.includes(sl) || !sc) continue;
+                                                        if (!this.onlineScoreboard[sl]) {
+                                                                this.onlineScoreboard[sl] = { slot: sl, name: this.getSlotLabel(sl), kills: 0, deaths: 0, connected: true };
+                                                        }
+                                                        const nk = Number.isFinite(sc.k) ? sc.k : this.onlineScoreboard[sl].kills;
+                                                        const nd = Number.isFinite(sc.d) ? sc.d : this.onlineScoreboard[sl].deaths;
+                                                        if (nk !== this.onlineScoreboard[sl].kills || nd !== this.onlineScoreboard[sl].deaths) {
+                                                                this.onlineScoreboard[sl].kills = nk;
+                                                                this.onlineScoreboard[sl].deaths = nd;
+                                                                changed = true;
+                                                        }
+                                                }
+                                                if (changed) {
+                                                        this.recomputeTeamScores();
+                                                        this.syncScoreHud();
+                                                }
+                                        } else if (Number.isFinite(snapshot.blueScore) && Number.isFinite(snapshot.redScore)) {
+                                                if (snapshot.blueScore !== this.blueScore || snapshot.redScore !== this.redScore || snapshot.currentRound !== this.currentRound) {
+                                                        this.blueScore = snapshot.blueScore;
+                                                        this.redScore = snapshot.redScore;
+                                                        this.currentRound = Number.isFinite(snapshot.currentRound) ? snapshot.currentRound : this.currentRound;
+                                                        this.syncScoreHud();
+                                                }
+                                        }
+                                        if (Array.isArray(snapshot.powerUps) && this.powerUps && Array.isArray(this.powerUps.items)) {
+                                                const existingById = new Map();
+                                                for (const ex of this.powerUps.items) {
+                                                        if (ex && ex.id) existingById.set(ex.id, ex);
+                                                }
+                                                this.powerUps.items = snapshot.powerUps
+                                                        .map((p) => {
+                                                                if (!p) return null;
+                                                                const uid = typeof p.uid === 'string' && p.uid ? p.uid : '';
+                                                                if (uid && this._pickedPowerUpIds && this._pickedPowerUpIds.has(uid)) return null;
+                                                                const px = Number.isFinite(p.u) ? (bLeft + clamp(p.u, 0, 1) * bW) : p.x;
+                                                                const py = Number.isFinite(p.v) ? (bTop + clamp(p.v, 0, 1) * bH) : p.y;
+                                                                if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+                                                                const prev = uid ? existingById.get(uid) : null;
+                                                                const it = prev
+                                                                        ? (prev.x = px, prev.y = py, prev)
+                                                                        : { id: uid || `pu_sync_${p.k}_${Math.round(px)}_${Math.round(py)}`, type: p.k, x: px, y: py, age: 0, ttl: CONFIG.POWERUPS.orbTTL, pulsePhase: 0, spawnScale: 1 };
+                                                                if (p.k === 'rocket' && p.id) it.rocketVariant = p.id;
+                                                                return it;
+                                                        })
+                                                        .filter(Boolean);
+                                        }
                                 }
                         }
                 }
                 interpolateOnlineState(dt) {
                         if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
                         this.consumePendingOnlineSnapshot();
-                        const buf = this._remoteSyncBuffer;
-                        if (!buf) return;
+                        const buffers = this._remoteSyncBuffers || {};
+                        const slots = Object.keys(buffers);
+                        if (slots.length === 0) return;
                         const localSlot = this.getLocalOnlineSlot();
-                        const remoteSlot = localSlot === 'red' ? 'blue' : 'red';
-                        // Strictly update ONLY the opponent's kart — local kart is 100% owner-authoritative!
-                        if (buf.slot !== remoteSlot) return;
-                        const remoteCar = remoteSlot === 'red' ? this.redCar : this.blueCar;
+                        const hostSlot = ALL_ONLINE_SLOTS.includes(this.onlineHostSlot) ? this.onlineHostSlot : 'blue';
                         const safeDt = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.05) : 0;
-                        if (buf.car && remoteCar && Number.isFinite(buf.car.x) && Number.isFinite(buf.car.z)) {
-                                const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-                                // Actual one-way latency compensation: extrapolate forward by clamp(rtt * 0.5, 0, 120ms)
-                                // plus time since arrival (clamped total <= 140ms) along curved turning arc so opponent sits at real live spot!
-                                const localHalfRttMs = (this.net1v1 && Number.isFinite(this.net1v1.rttMs))
-                                        ? clamp(this.net1v1.rttMs * 0.5, 0, 120)
-                                        : 0;
-                                const peerHalfRttMs = Number.isFinite(buf.senderHalfRttMs) && buf.senderHalfRttMs > 0
-                                        ? clamp(buf.senderHalfRttMs, 0, 120)
-                                        : 0;
-                                const oneWayLatencyMs = (localHalfRttMs > 0 && peerHalfRttMs > 0)
-                                        ? clamp((localHalfRttMs + peerHalfRttMs) * 0.75, 0, 120)
-                                        : clamp(Math.max(localHalfRttMs, peerHalfRttMs), 0, 120);
-                                const sinceRecvMs = clamp(nowMs - (buf.receivedAt || nowMs), 0, 60);
-                                const extrapSec = clamp((oneWayLatencyMs + sinceRecvMs) / 1000, 0, 0.14);
-                                const b = this.arena && this.arena.bounds;
-                                const pad = b ? Car.getDimensions(b.minDim).length * 0.5 : 24;
-                                const halfTurn = buf.car.av * extrapSec * 0.45;
-                                const cosH = Math.cos(halfTurn);
-                                const sinH = Math.sin(halfTurn);
-                                const effVx = buf.car.vx * cosH - buf.car.vz * sinH;
-                                const effVz = buf.car.vx * sinH + buf.car.vz * cosH;
-                                const rawPredX = buf.car.x + effVx * extrapSec;
-                                const rawPredZ = buf.car.z + effVz * extrapSec;
-                                const predX = b ? clamp(rawPredX, b.left + pad, b.right - pad) : rawPredX;
-                                const predZ = b ? clamp(rawPredZ, b.top + pad, b.bottom - pad) : rawPredZ;
-                                const predA = normalizeAngle(buf.car.a + buf.car.av * extrapSec * 0.65);
-                                const predTr = normalizeAngle(buf.car.tr + buf.car.av * extrapSec * 0.65);
-                                const snapThresh = Math.max(150, b ? b.minDim * 0.26 : 150);
-                                const isManeuvering = Math.abs(buf.car.av) > 0.7 || buf.car.rev || buf.car.sf < 0.7;
-                                let snapped = false;
-                                if (!Number.isFinite(remoteCar.x) || !Number.isFinite(remoteCar.y)) {
-                                        remoteCar.x = predX;
-                                        remoteCar.y = predZ;
-                                        remoteCar.headingAngle = predA;
-                                        remoteCar.travelAngle = predTr;
-                                        snapped = true;
-                                } else {
-                                        const dist = Math.hypot(predX - remoteCar.x, predZ - remoteCar.y);
-                                        if (dist > snapThresh) {
+                        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+                        const b = this.arena && this.arena.bounds;
+                        const pad = b ? Car.getDimensions(b.minDim).length * 0.5 : 24;
+                        const snapThresh = Math.max(150, b ? b.minDim * 0.26 : 150);
+                        const localHalfRttMs = (this.net1v1 && Number.isFinite(this.net1v1.rttMs))
+                                ? clamp(this.net1v1.rttMs * 0.5, 0, 120)
+                                : 0;
+
+                        for (const slot of slots) {
+                                // Strictly update ONLY remote peers' karts — local kart is 100% owner-authoritative!
+                                if (!ALL_ONLINE_SLOTS.includes(slot) || slot === localSlot) continue;
+                                const buf = buffers[slot];
+                                if (!buf) continue;
+                                const remoteCar = this.getCarBySlot(slot);
+                                if (buf.car && remoteCar && Number.isFinite(buf.car.x) && Number.isFinite(buf.car.z)) {
+                                        const peerHalfRttMs = Number.isFinite(buf.senderHalfRttMs) && buf.senderHalfRttMs > 0
+                                                ? clamp(buf.senderHalfRttMs, 0, 120)
+                                                : 0;
+                                        const oneWayLatencyMs = (localHalfRttMs > 0 && peerHalfRttMs > 0)
+                                                ? clamp((localHalfRttMs + peerHalfRttMs) * 0.75, 0, 120)
+                                                : clamp(Math.max(localHalfRttMs, peerHalfRttMs), 0, 120);
+                                        const sinceRecvMs = clamp(nowMs - (buf.receivedAt || nowMs), 0, 60);
+                                        const extrapSec = clamp((oneWayLatencyMs + sinceRecvMs) / 1000, 0, 0.14);
+                                        const halfTurn = buf.car.av * extrapSec * 0.45;
+                                        const cosH = Math.cos(halfTurn);
+                                        const sinH = Math.sin(halfTurn);
+                                        const effVx = buf.car.vx * cosH - buf.car.vz * sinH;
+                                        const effVz = buf.car.vx * sinH + buf.car.vz * cosH;
+                                        const rawPredX = buf.car.x + effVx * extrapSec;
+                                        const rawPredZ = buf.car.z + effVz * extrapSec;
+                                        const predX = b ? clamp(rawPredX, b.left + pad, b.right - pad) : rawPredX;
+                                        const predZ = b ? clamp(rawPredZ, b.top + pad, b.bottom - pad) : rawPredZ;
+                                        const predA = normalizeAngle(buf.car.a + buf.car.av * extrapSec * 0.65);
+                                        const predTr = normalizeAngle(buf.car.tr + buf.car.av * extrapSec * 0.65);
+                                        const isManeuvering = Math.abs(buf.car.av) > 0.7 || buf.car.rev || buf.car.sf < 0.7;
+                                        let snapped = false;
+                                        if (!Number.isFinite(remoteCar.x) || !Number.isFinite(remoteCar.y)) {
                                                 remoteCar.x = predX;
                                                 remoteCar.y = predZ;
                                                 remoteCar.headingAngle = predA;
                                                 remoteCar.travelAngle = predTr;
                                                 snapped = true;
                                         } else {
-                                                // Tight, zero-floaty tracking with higher responsiveness during turns & braking
-                                                const kPos = dist > 55 ? 30 : (isManeuvering ? 26 : (dist > 18 ? 22 : 18));
-                                                const kAng = isManeuvering ? 26 : 22;
-                                                const pa = 1 - Math.exp(-kPos * safeDt);
-                                                remoteCar.x = lerp(remoteCar.x, predX, pa);
-                                                remoteCar.y = lerp(remoteCar.y, predZ, pa);
-                                                remoteCar.headingAngle = lerpAngleExp(remoteCar.headingAngle, predA, kAng, safeDt);
-                                                remoteCar.travelAngle = lerpAngleExp(remoteCar.travelAngle, predTr, kAng, safeDt);
+                                                const dist = Math.hypot(predX - remoteCar.x, predZ - remoteCar.y);
+                                                if (dist > snapThresh) {
+                                                        remoteCar.x = predX;
+                                                        remoteCar.y = predZ;
+                                                        remoteCar.headingAngle = predA;
+                                                        remoteCar.travelAngle = predTr;
+                                                        snapped = true;
+                                                } else {
+                                                        const kPos = dist > 55 ? 30 : (isManeuvering ? 26 : (dist > 18 ? 22 : 18));
+                                                        const kAng = isManeuvering ? 26 : 22;
+                                                        const pa = 1 - Math.exp(-kPos * safeDt);
+                                                        remoteCar.x = lerp(remoteCar.x, predX, pa);
+                                                        remoteCar.y = lerp(remoteCar.y, predZ, pa);
+                                                        remoteCar.headingAngle = lerpAngleExp(remoteCar.headingAngle, predA, kAng, safeDt);
+                                                        remoteCar.travelAngle = lerpAngleExp(remoteCar.travelAngle, predTr, kAng, safeDt);
+                                                }
                                         }
+                                        remoteCar.angularVelocity = lerp(Number.isFinite(remoteCar.angularVelocity) ? remoteCar.angularVelocity : 0, buf.car.av, 1 - Math.exp(-20 * safeDt));
+                                        remoteCar._speedFactor = lerp(Number.isFinite(remoteCar._speedFactor) ? remoteCar._speedFactor : 1, buf.car.sf, 1 - Math.exp(-20 * safeDt));
+                                        remoteCar.isReversing = buf.car.rev;
+                                        if (remoteCar.alive) { remoteCar.pushTrailPoint(snapped); }
+                                        this._lastOpponentGapPx = Math.hypot(predX - remoteCar.x, predZ - remoteCar.y);
                                 }
-                                remoteCar.angularVelocity = lerp(Number.isFinite(remoteCar.angularVelocity) ? remoteCar.angularVelocity : 0, buf.car.av, 1 - Math.exp(-20 * safeDt));
-                                remoteCar._speedFactor = lerp(Number.isFinite(remoteCar._speedFactor) ? remoteCar._speedFactor : 1, buf.car.sf, 1 - Math.exp(-20 * safeDt));
-                                remoteCar.isReversing = buf.car.rev;
-                                if (remoteCar.alive) { remoteCar.pushTrailPoint(snapped); }
-                                this._lastOpponentGapPx = Math.hypot(predX - remoteCar.x, predZ - remoteCar.y);
-                        }
-                        if (localSlot === 'red' && Number.isFinite(buf.dangerSize) && buf.dangerSize > 0) {
-                                this.dangerBox.size = lerp(this.dangerBox.size, buf.dangerSize, 1 - Math.exp(-12 * safeDt));
+                                if (localSlot !== hostSlot && slot === hostSlot && Number.isFinite(buf.dangerSize) && buf.dangerSize > 0) {
+                                        this.dangerBox.size = lerp(this.dangerBox.size, buf.dangerSize, 1 - Math.exp(-12 * safeDt));
+                                }
                         }
                 }
                 resetOnlineNetDiag() {
@@ -19352,7 +19771,7 @@
                         const stats = typeof this.net1v1.consumeDiagnostics === 'function'
                                 ? this.net1v1.consumeDiagnostics(windowSec)
                                 : { txPerSec: 0, rxPerSec: 0, rttMs: null, droppedWindow: 0, droppedTotal: 0 };
-                        const role = this.getLocalOnlineSlot() === 'red' ? 'JOINER' : 'HOST';
+                        const role = this.isOnlineHost() ? 'HOST' : `P(${this.getLocalOnlineSlot().toUpperCase()})`;
                         const rttLabel = stats.rttMs !== null ? `${stats.rttMs}ms` : '--';
                         if (typeof console !== 'undefined' && console.info) {
                                 console.info(`[DANGER Net] role=${role} fps=${fps} rtt=${rttLabel} tx=${stats.txPerSec}/s rx=${stats.rxPerSec}/s gap=${avgGap}px(max ${maxGap}px) drop=${stats.droppedTotal}(+${stats.droppedWindow})`);
@@ -19370,7 +19789,7 @@
                 }
                 broadcastOnlinePowerUpSpawn(item) {
                         if (!item || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || this.state !== 'active') return;
-                        if (!this.net1v1 || !this.net1v1.isConnected() || this.getLocalOnlineSlot() !== 'blue') return;
+                        if (!this.net1v1 || !this.net1v1.isConnected() || !this.isOnlineHost()) return;
                         const b = this.arena && this.arena.bounds;
                         const bW = Math.max(1, (b && b.width) || 1);
                         const bH = Math.max(1, (b && b.height) || 1);
@@ -19394,7 +19813,7 @@
                         if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || this.state !== 'active') return;
                         if (!this.net1v1 || !this.net1v1.isConnected()) return;
                         const localSlot = this.getLocalOnlineSlot();
-                        const localCar = localSlot === 'red' ? this.redCar : this.blueCar;
+                        const localCar = this.getCarBySlot(localSlot);
                         if (car !== localCar) return;
                         const b = this.arena && this.arena.bounds;
                         const bW = Math.max(1, (b && b.width) || 1);
@@ -19445,7 +19864,7 @@
                         const bLeft = (b && Number.isFinite(b.left)) ? b.left : 0;
                         const bTop = (b && Number.isFinite(b.top)) ? b.top : 0;
                         if (eventName === 'powerup_spawn') {
-                                if (localSlot !== 'red' || this.state !== 'active') return;
+                                if (this.isOnlineHost() || this.state !== 'active') return;
                                 const id = typeof payload.id === 'string' ? payload.id : '';
                                 const type = typeof payload.type === 'string' ? payload.type : '';
                                 if (!id || !type || (this._pickedPowerUpIds && this._pickedPowerUpIds.has(id))) return;
@@ -19471,11 +19890,11 @@
                                 if (this._pickedPowerUpIds.has(id)) return;
                                 this._pickedPowerUpIds.add(id);
                                 const removed = this.powerUps.removeById(id);
-                                const pickerSlot = (payload.slot === 'blue' || payload.slot === 'red')
+                                const pickerSlot = ALL_ONLINE_SLOTS.includes(payload.slot)
                                         ? payload.slot
-                                        : (payload.by === 'host' ? 'blue' : (payload.by === 'joiner' ? 'red' : (fromSlot === 'red' ? 'red' : 'blue')));
+                                        : (payload.by === 'host' ? (this.onlineHostSlot || 'blue') : (payload.by === 'joiner' ? 'red' : (ALL_ONLINE_SLOTS.includes(fromSlot) ? fromSlot : 'blue')));
                                 if (pickerSlot === localSlot) return; // local pickup was already applied immediately
-                                const pickerCar = pickerSlot === 'red' ? this.redCar : this.blueCar;
+                                const pickerCar = this.getCarBySlot(pickerSlot);
                                 const picked = removed || {
                                         id,
                                         type: payload.type || 'shield',
@@ -19492,11 +19911,11 @@
                         if (eventName === 'projectile_fired' || eventName === 'skill_used') {
                                 if (this.state !== 'active') return;
                                 const rawOwner = typeof payload.owner === 'string' ? payload.owner.toLowerCase() : '';
-                                const ownerSlot = (rawOwner === 'blue' || rawOwner === 'host')
-                                        ? 'blue'
-                                        : ((rawOwner === 'red' || rawOwner === 'joiner') ? 'red' : fromSlot);
+                                const ownerSlot = ALL_ONLINE_SLOTS.includes(rawOwner)
+                                        ? rawOwner
+                                        : (rawOwner === 'host' ? (this.onlineHostSlot || 'blue') : (rawOwner === 'joiner' ? 'red' : (ALL_ONLINE_SLOTS.includes(fromSlot) ? fromSlot : '')));
                                 if (!ownerSlot || ownerSlot === localSlot) return; // never double-spawn own projectile/skill
-                                const ownerCar = ownerSlot === 'red' ? this.redCar : this.blueCar;
+                                const ownerCar = this.getCarBySlot(ownerSlot);
                                 if (!ownerCar) return;
                                 const isNorm = Number(payload.n) === 1 && Number.isFinite(payload.u) && Number.isFinite(payload.v);
                                 const fx = isNorm ? (bLeft + clamp(payload.u, 0, 1) * bW) : (Number.isFinite(payload.x) ? payload.x : ownerCar.x);
@@ -19515,17 +19934,64 @@
                                 }
                                 return;
                         }
-                        if (eventName === 'round_over' && localSlot === 'red') {
+                        if (eventName === 'player_elim' && !this.isOnlineHost()) {
+                                if (this.state !== 'active') return;
+                                const vSlot = ALL_ONLINE_SLOTS.includes(payload.victim) ? payload.victim : '';
+                                const kSlot = ALL_ONLINE_SLOTS.includes(payload.killer) ? payload.killer : '';
+                                const vCar = vSlot ? this.getCarBySlot(vSlot) : null;
+                                if (vCar) {
+                                        vCar.alive = false;
+                                        const impX = Number.isFinite(payload.impactU) ? (bLeft + clamp(payload.impactU, 0, 1) * bW) : vCar.x;
+                                        const impY = Number.isFinite(payload.impactV) ? (bTop + clamp(payload.impactV, 0, 1) * bH) : vCar.y;
+                                        this.effects.spawnDangerBlast(impX, impY, vCar.palette);
+                                        this.sound.playDangerExplosion();
+                                        if (!this._carRespawnTimers) this._carRespawnTimers = {};
+                                        this._carRespawnTimers[vSlot] = Number.isFinite(payload.respawnDelay) ? payload.respawnDelay : 1.6;
+                                }
+                                if (payload.scores && typeof payload.scores === 'object') {
+                                        for (const [sl, sc] of Object.entries(payload.scores)) {
+                                                if (!ALL_ONLINE_SLOTS.includes(sl) || !sc) continue;
+                                                if (!this.onlineScoreboard[sl]) {
+                                                        this.onlineScoreboard[sl] = { slot: sl, name: this.getSlotLabel(sl), kills: 0, deaths: 0, connected: true };
+                                                }
+                                                if (Number.isFinite(sc.k)) this.onlineScoreboard[sl].kills = sc.k;
+                                                if (Number.isFinite(sc.d)) this.onlineScoreboard[sl].deaths = sc.d;
+                                        }
+                                }
+                                if (Number.isFinite(payload.teamBlueScore)) this.teamBlueScore = payload.teamBlueScore;
+                                if (Number.isFinite(payload.teamRedScore)) this.teamRedScore = payload.teamRedScore;
+                                this.recomputeTeamScores();
+                                const vName = vSlot ? this.getSlotLabel(vSlot) : 'PLAYER';
+                                const kName = kSlot ? this.getSlotLabel(kSlot) : '';
+                                this.effects.pushActionFeed(kName ? `${kName} ELIMINATED ${vName}` : `${vName} ELIMINATED`, vCar ? vCar.palette.neon : '#ffd166');
+                                this.syncScoreHud();
+                                return;
+                        }
+                        if (eventName === 'round_over' && !this.isOnlineHost()) {
                                 if (this.roundResolved) return;
                                 this.roundResolved = true;
+                                if (payload.scores && typeof payload.scores === 'object') {
+                                        for (const [sl, sc] of Object.entries(payload.scores)) {
+                                                if (!ALL_ONLINE_SLOTS.includes(sl) || !sc) continue;
+                                                if (!this.onlineScoreboard[sl]) {
+                                                        this.onlineScoreboard[sl] = { slot: sl, name: this.getSlotLabel(sl), kills: 0, deaths: 0, connected: true };
+                                                }
+                                                if (Number.isFinite(sc.k)) this.onlineScoreboard[sl].kills = sc.k;
+                                                if (Number.isFinite(sc.d)) this.onlineScoreboard[sl].deaths = sc.d;
+                                        }
+                                }
+                                if (Number.isFinite(payload.teamBlueScore)) this.teamBlueScore = payload.teamBlueScore;
+                                if (Number.isFinite(payload.teamRedScore)) this.teamRedScore = payload.teamRedScore;
                                 if (Number.isFinite(payload.blueScore)) this.blueScore = payload.blueScore;
                                 if (Number.isFinite(payload.redScore)) this.redScore = payload.redScore;
                                 if (Number.isFinite(payload.currentRound)) this.currentRound = payload.currentRound;
                                 this.isMatchOver = Boolean(payload.isMatchOver);
                                 this.isMatchTied = Boolean(payload.isMatchTied);
                                 this.syncScoreHud();
-                                if (payload.outcome && payload.outcome.winner === 'blue') { this.redCar.alive = false; }
-                                else if (payload.outcome && payload.outcome.winner === 'red') { this.blueCar.alive = false; }
+                                if (!this.isMultiOnlineMode()) {
+                                        if (payload.outcome && payload.outcome.winner === 'blue') { this.redCar.alive = false; }
+                                        else if (payload.outcome && payload.outcome.winner === 'red') { this.blueCar.alive = false; }
+                                }
                                 const b = this.arena.bounds;
                                 const impX = Number.isFinite(payload.impactU) ? (b.left + clamp(payload.impactU, 0, 1) * b.width) : (payload.impactX || b.centerX);
                                 const impY = Number.isFinite(payload.impactV) ? (b.top + clamp(payload.impactV, 0, 1) * b.height) : (payload.impactY || b.centerY);
@@ -19557,21 +20023,54 @@
                                 this.startNewMatch(true);
                         }
                 }
+                handleOnlinePlayerLeft(info = {}) {
+                        if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
+                        const leftSlot = info && ALL_ONLINE_SLOTS.includes(info.leftSlot) ? info.leftSlot : '';
+                        if (info && ALL_ONLINE_SLOTS.includes(info.hostSlot)) {
+                                this.onlineHostSlot = info.hostSlot;
+                        }
+                        if (info && Array.isArray(info.roster)) {
+                                this.onlineRoster = info.roster;
+                        }
+                        if (leftSlot) {
+                                if (this.onlineActiveSlots) this.onlineActiveSlots.delete(leftSlot);
+                                const leftCar = this.getCarBySlot(leftSlot);
+                                if (leftCar) {
+                                        leftCar.alive = false;
+                                        leftCar.trail = [];
+                                }
+                                if (this._remoteSyncBuffers) delete this._remoteSyncBuffers[leftSlot];
+                                if (this._pendingOnlineSnapshots) delete this._pendingOnlineSnapshots[leftSlot];
+                                if (this._carRespawnTimers) delete this._carRespawnTimers[leftSlot];
+                                if (this.onlineScoreboard && this.onlineScoreboard[leftSlot]) {
+                                        this.onlineScoreboard[leftSlot].connected = false;
+                                }
+                                const leftName = (info && info.leftName) || this.getSlotLabel(leftSlot);
+                                if (this.effects && typeof this.effects.pushActionFeed === 'function') {
+                                        this.effects.pushActionFeed(`${leftName} LEFT THE MATCH`, '#ff9f1c');
+                                }
+                        }
+                        this.syncScoreHud();
+                }
                 handleOnlineOpponentLeft(info = {}) {
                         if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
                         const inMatch = this.state === 'cutscene' || this.state === 'intro' || this.state === 'active' || this.state === 'slow_mo' || this.state === 'round_over';
                         if (!inMatch || this.isMatchOver || this.isMatchTied) return;
                         if (!info.forfeitWin && this.state === 'idle') return;
-                        const winnerSlot = (info.winner === 'blue' || info.winner === 'red')
+                        const isMulti = this.isMultiOnlineMode();
+                        const winnerId = (info.winner && (ALL_ONLINE_SLOTS.includes(info.winner) || info.winner === 'blue' || info.winner === 'red'))
                                 ? info.winner
-                                : this.getLocalOnlineSlot();
+                                : (isMulti && this.onlineMatchMode === '2v2' ? this.getSlotTeam(this.getLocalOnlineSlot()) : this.getLocalOnlineSlot());
                         this.roundResolved = true;
                         this.isMatchPaused = false;
                         this.closeQuitConfirmModal(false);
                         this.onlineRoundEndsAt = 0;
                         this._remoteSyncBuffer = null;
+                        this._remoteSyncBuffers = {};
                         this._pendingOnlineSnapshot = null;
+                        this._pendingOnlineSnapshots = {};
                         this._pendingOnlineEvents = [];
+                        this._carRespawnTimers = {};
                         if (this._pickedPowerUpIds) this._pickedPowerUpIds.clear();
                         this._lastSyncedPowerUpSig = '';
                         this.hideOnlineNetDiag();
@@ -19579,21 +20078,26 @@
                         this.tactical.clear();
                         this.powerUps.clear();
                         this.activeEvent = null;
-                        const targetScore = this.getEffectiveTargetScore();
-                        if (winnerSlot === 'blue') {
-                                this.blueScore = Math.max(this.blueScore, targetScore);
-                        } else {
-                                this.redScore = Math.max(this.redScore, targetScore);
+                        if (!isMulti) {
+                                const targetScore = this.getEffectiveTargetScore();
+                                if (winnerId === 'blue') {
+                                        this.blueScore = Math.max(this.blueScore, targetScore);
+                                } else {
+                                        this.redScore = Math.max(this.redScore, targetScore);
+                                }
                         }
                         this.isMatchOver = true;
                         this.isMatchTied = false;
                         this.syncScoreHud();
+                        const localSlot = this.getLocalOnlineSlot();
+                        const isLocalWin = isMulti && this.onlineMatchMode === '2v2'
+                                ? this.getSlotTeam(localSlot) === winnerId
+                                : winnerId === localSlot;
                         if (!this.matchOutcomeRecorded) {
-                                this.recordMatchOutcome(winnerSlot);
+                                this.recordMatchOutcome(isLocalWin ? 'blue' : 'red');
                         }
                         if (!this.matchCoinsAwarded) {
                                 this.matchCoinsAwarded = true;
-                                const isLocalWin = winnerSlot === this.getLocalOnlineSlot();
                                 const total = CONFIG.REWARDS.matchCompleteCoins + (isLocalWin ? CONFIG.REWARDS.matchWinBonusCoins : 0);
                                 const detail = isLocalWin
                                         ? `FORFEIT WIN +${CONFIG.REWARDS.matchWinBonusCoins} • FINISH +${CONFIG.REWARDS.matchCompleteCoins}`
@@ -19604,12 +20108,27 @@
                         }
                         this._vfxLedgerPlayed = false;
                         this._vfxTriggeredForMatch = false;
+                        let customTitle = 'OPPONENT LEFT — YOU WIN';
+                        let customSub = `${String(winnerId).toUpperCase()} WINS BY FORFEIT`;
+                        let bannerColor = winnerId;
+                        if (isMulti && this.onlineMatchMode === '2v2') {
+                                customTitle = winnerId === 'blue' ? 'BLUE TEAM WINS' : 'RED TEAM WINS';
+                                customSub = `FORFEIT VICTORY · ${this.format2v2Breakdown()}`;
+                                bannerColor = winnerId;
+                        } else if (isMulti && this.onlineMatchMode === 'ffa') {
+                                const wName = this.getSlotLabel(winnerId);
+                                customTitle = `${wName} WINS`;
+                                customSub = `FORFEIT VICTORY · ${this.formatFfaBreakdown()}`;
+                                bannerColor = this.getSlotPaintKey(winnerId);
+                        }
                         const outcome = {
-                                winner: winnerSlot,
+                                winner: winnerId,
+                                bannerColor,
                                 forfeit: true,
+                                isMulti,
                                 badge: 'FORFEIT · FINAL',
-                                title: 'OPPONENT LEFT — YOU WIN',
-                                subtitle: 'OPPONENT LEFT — YOU WIN',
+                                title: customTitle,
+                                subtitle: customSub,
                         };
                         try { this.sound.playMatchVictory(); } catch (_) { }
                         this.enterRoundOver(outcome);
@@ -19687,13 +20206,16 @@
                 }
                 getFocusCarForCamera() {
                         if (this.state === 'celebration' && !this.isMatchTied) {
+                                if (this.isMultiOnlineMode()) {
+                                        return this.getLocalPlayerCar();
+                                }
                                 const isBlueWinner = this.pendingOutcome && (this.pendingOutcome.winner === 'blue' || this.pendingOutcome.winner === 'red')
                                         ? this.pendingOutcome.winner === 'blue'
                                         : this.blueScore >= this.redScore;
                                 return isBlueWinner ? this.blueCar : this.redCar;
                         }
-                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.getLocalOnlineSlot() === 'red') {
-                                return this.redCar;
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) {
+                                return this.getLocalPlayerCar();
                         }
                         return this.blueCar;
                 }
@@ -19917,10 +20439,11 @@
                                 btn.setAttribute('aria-pressed', String(selected));
                         }
                         this.syncLobbyVsLabels();
+                        const onlineModeTag = this.onlineMatchMode === '2v2' ? 'ONLINE 2V2 TEAM' : this.onlineMatchMode === 'ffa' ? 'ONLINE FFA SOLO' : 'ONLINE 1v1';
                         this.hudKeybindsEl.innerHTML = isLocal2p
                                 ? 'P1 <kbd>A</kbd><kbd>D</kbd> <kbd>S</kbd> <kbd>SPACE</kbd> &bull; P2 <kbd>◀</kbd><kbd>▶</kbd> <kbd>▼</kbd> <kbd>SHIFT</kbd>/<kbd>ENTER</kbd> &bull; <kbd>R</kbd> RESET'
                                 : isOnline
-                                        ? 'ONLINE 1v1 &bull; <kbd>A</kbd><kbd>D</kbd>/<kbd>◀</kbd><kbd>▶</kbd> &bull; REV <kbd>S</kbd>/<kbd>▼</kbd> &bull; SKILL <kbd>SPACE</kbd>'
+                                        ? `${onlineModeTag} &bull; <kbd>A</kbd><kbd>D</kbd>/<kbd>◀</kbd><kbd>▶</kbd> &bull; REV <kbd>S</kbd>/<kbd>▼</kbd> &bull; SKILL <kbd>SPACE</kbd>`
                                         : 'STEER <kbd>A</kbd><kbd>D</kbd>/<kbd>◀</kbd><kbd>▶</kbd> &bull; REV <kbd>S</kbd>/<kbd>▼</kbd> &bull; SKILL <kbd>SPACE</kbd> &bull; <kbd>R</kbd> RESET';
                         if (this.roundHintEl) {
                                 this.roundHintEl.innerHTML = (this.isMatchOver || this.isMatchTied)
@@ -20018,10 +20541,33 @@
                                 }
                                 return { x: sx, y: sy, angle: raw.angle };
                         };
-                        const bSpawn = resolveSafeSpawn((this.arena.spawns && this.arena.spawns.blue) || fallbackBlue);
-                        const rSpawn = resolveSafeSpawn((this.arena.spawns && this.arena.spawns.red) || fallbackRed);
-                        this.blueCar.reset(bSpawn.x, bSpawn.y, bSpawn.angle);
-                        this.redCar.reset(rSpawn.x, rSpawn.y, rSpawn.angle);
+                        this._resolveSafeSpawnPoint = resolveSafeSpawn;
+                        if (this.isMultiOnlineMode()) {
+                                const cornerSpawns = {
+                                        blue: { x: bounds.left + bounds.width * 0.17, y: bounds.top + bounds.height * 0.22, angle: Math.PI * 0.22 },
+                                        cyan: { x: bounds.left + bounds.width * 0.17, y: bounds.bottom - bounds.height * 0.22, angle: -Math.PI * 0.22 },
+                                        red: { x: bounds.right - bounds.width * 0.17, y: bounds.top + bounds.height * 0.22, angle: Math.PI * 0.78 },
+                                        orange: { x: bounds.right - bounds.width * 0.17, y: bounds.bottom - bounds.height * 0.22, angle: -Math.PI * 0.78 },
+                                };
+                                this._multiCornerSpawns = {};
+                                for (const slot of ALL_ONLINE_SLOTS) {
+                                        const car = this.getCarBySlot(slot);
+                                        if (!car) continue;
+                                        const safe = resolveSafeSpawn(cornerSpawns[slot]);
+                                        this._multiCornerSpawns[slot] = safe;
+                                        car.reset(safe.x, safe.y, safe.angle);
+                                        if (!this.onlineActiveSlots || !this.onlineActiveSlots.has(slot)) {
+                                                car.alive = false;
+                                        }
+                                }
+                        } else {
+                                const bSpawn = resolveSafeSpawn((this.arena.spawns && this.arena.spawns.blue) || fallbackBlue);
+                                const rSpawn = resolveSafeSpawn((this.arena.spawns && this.arena.spawns.red) || fallbackRed);
+                                this.blueCar.reset(bSpawn.x, bSpawn.y, bSpawn.angle);
+                                this.redCar.reset(rSpawn.x, rSpawn.y, rSpawn.angle);
+                                if (this.cyanCar) this.cyanCar.alive = false;
+                                if (this.orangeCar) this.orangeCar.alive = false;
+                        }
                 }
                 handleResize() {
                         const previousBounds = { ...this.arena.bounds };
@@ -20052,6 +20598,8 @@
                         } else {
                                 this.blueCar.remapToBounds(previousBounds, this.arena.bounds);
                                 this.redCar.remapToBounds(previousBounds, this.arena.bounds);
+                                if (this.cyanCar && this.isMultiOnlineMode()) this.cyanCar.remapToBounds(previousBounds, this.arena.bounds);
+                                if (this.orangeCar && this.isMultiOnlineMode()) this.orangeCar.remapToBounds(previousBounds, this.arena.bounds);
                                 this.powerUps.remapToBounds(previousBounds, this.arena.bounds);
                                 this.weapons.remapToBounds(previousBounds, this.arena.bounds);
                                 this.tactical.remapToBounds(previousBounds, this.arena.bounds);
@@ -20213,9 +20761,7 @@
                         if (this.state !== 'active') return;
                         if (event.code === 'Space') {
                                 if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) {
-                                        const localSlot = this.getLocalOnlineSlot();
-                                        const localCar = localSlot === 'red' ? this.redCar : this.blueCar;
-                                        this.tryUseOffensiveSkill(localCar);
+                                        this.tryUseOffensiveSkill(this.getLocalPlayerCar());
                                 } else {
                                         this.tryUseOffensiveSkill(this.blueCar);
                                 }
@@ -20246,7 +20792,8 @@
                 }
                 getSpatialInfo(x, y) {
                         const camYaw = (this.cameraMode !== CAMERA_MODES.TOP && this.chaseCam && this.chaseCam.initialized && Number.isFinite(this.chaseCam.yaw)) ? this.chaseCam.yaw : undefined;
-                        return { x, y, refX: this.blueCar ? this.blueCar.x : x, refY: this.blueCar ? this.blueCar.y : y, minDim: (this.arena && this.arena.bounds && this.arena.bounds.minDim) || 620, camYaw };
+                        const refCar = this.getLocalPlayerCar() || this.blueCar;
+                        return { x, y, refX: refCar ? refCar.x : x, refY: refCar ? refCar.y : y, minDim: (this.arena && this.arena.bounds && this.arena.bounds.minDim) || 620, camYaw };
                 }
                 tryFireRocketFor(car, override = null, fromRemote = false) {
                         const firedVariant = this.weapons.fireRocket(car, this.arena.bounds.minDim, this.effects, override);
@@ -20269,8 +20816,8 @@
                         return false;
                 }
                 isLocalPlayerCar(car) {
-                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.getLocalOnlineSlot() === 'red') {
-                                return car === this.redCar;
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) {
+                                return car === this.getLocalPlayerCar();
                         }
                         return car === this.blueCar;
                 }
@@ -20292,8 +20839,9 @@
                 pulseArsenalSlot(car) {
                         // Strictly local player manual skill pickups only (never enemy or auto-buffs)
                         if (!this.isLocalPlayerCar(car)) return;
-                        const el = car === this.blueCar ? this.blueArsenalEl : this.redArsenalEl;
-                        const orb = car === this.blueCar ? this.blueSkillOrbEl : this.redSkillOrbEl;
+                        const isLeftSide = this.getSlotTeam(car && car.palette ? car.palette.id : 'blue') === 'blue';
+                        const el = isLeftSide ? this.blueArsenalEl : this.redArsenalEl;
+                        const orb = isLeftSide ? this.blueSkillOrbEl : this.redSkillOrbEl;
                         for (const target of [el, orb]) {
                                 if (!target) continue;
                                 const cls = target === orb ? 'is-pop' : 'is-collected';
@@ -20314,8 +20862,9 @@
                         }
                         // Never animate enemy HUD slots, and never recoil/flash the manual SPACE slot on auto-applied buffs
                         if (!this.isLocalPlayerCar(car) || !isManualSkill) return;
-                        const el = car === this.blueCar ? this.blueArsenalEl : this.redArsenalEl;
-                        const orb = car === this.blueCar ? this.blueSkillOrbEl : this.redSkillOrbEl;
+                        const isLeftSide = this.getSlotTeam(car && car.palette ? car.palette.id : 'blue') === 'blue';
+                        const el = isLeftSide ? this.blueArsenalEl : this.redArsenalEl;
+                        const orb = isLeftSide ? this.blueSkillOrbEl : this.redSkillOrbEl;
                         for (const target of [el, orb]) {
                                 if (!target) continue;
                                 target.classList.remove('is-firing');
@@ -20328,7 +20877,7 @@
                                 if (orb) orb.classList.remove('is-firing');
                                 car._slotFireTid = 0;
                         }, 400);
-                        const coEl = car === this.blueCar ? this.blueSkillCalloutEl : this.redSkillCalloutEl;
+                        const coEl = isLeftSide ? this.blueSkillCalloutEl : this.redSkillCalloutEl;
                         if (coEl && label) {
                                 coEl.textContent = label;
                                 if (coEl.style && typeof coEl.style.setProperty === 'function') { coEl.style.setProperty('--co-accent', color || '#00e5ff'); }
@@ -20341,9 +20890,12 @@
                         }
                 }
                 syncBoostSubHud() {
+                        const localSlot = this.redControlMode === RED_CONTROLLER.ONLINE_1V1 ? this.getLocalOnlineSlot() : 'blue';
+                        const leftCar = (this.isMultiOnlineMode() && localSlot === 'cyan') ? this.cyanCar : this.blueCar;
+                        const rightCar = (this.isMultiOnlineMode() && localSlot === 'orange') ? this.orangeCar : this.redCar;
                         const pairs = [
-                                [this.blueCar, this.blueBoostSubEl, this.blueArsenalWrapEl, '_lastBlueBuffSig'],
-                                [this.redCar, this.redBoostSubEl, this.redArsenalWrapEl, '_lastRedBuffSig'],
+                                [leftCar, this.blueBoostSubEl, this.blueArsenalWrapEl, '_lastBlueBuffSig'],
+                                [rightCar, this.redBoostSubEl, this.redArsenalWrapEl, '_lastRedBuffSig'],
                         ];
                         const isOverdrive = Boolean(this.activeEvent && this.activeEvent.type === 'overdrive' && this.activeEvent.remaining > 0.02);
                         for (const [car, subEl, wrapEl, sigKey] of pairs) {
@@ -20443,7 +20995,7 @@
                         }
                         const el = this._ghostHudEl;
                         if (!el) return;
-                        const car = (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.getLocalOnlineSlot() === 'red') ? this.redCar : this.blueCar;
+                        const car = this.getLocalPlayerCar() || this.blueCar;
                         const on = this.state === 'active' && car.alive && car.ghostTimer > 0;
                         el.classList.toggle('is-on', on);
                         el.classList.toggle('is-expiring', on && car.ghostTimer <= 0.55);
@@ -20598,8 +21150,13 @@
                         this.activeMatchRules = null;
                         this.onlineRoundEndsAt = 0;
                         this._remoteSyncBuffer = null;
+                        this._remoteSyncBuffers = {};
                         this._pendingOnlineSnapshot = null;
+                        this._pendingOnlineSnapshots = {};
                         this._pendingOnlineEvents = [];
+                        this._carRespawnTimers = {};
+                        if (this.hudMultiBoardEl) this.hudMultiBoardEl.hidden = true;
+                        this._lastMultiBoardSig = '';
                         if (this._pickedPowerUpIds) this._pickedPowerUpIds.clear();
                         this._lastSyncedPowerUpSig = '';
                         this.hideOnlineNetDiag();
@@ -20629,8 +21186,18 @@
                         this.lastRoundCoinReward = null;
                         this.lastMatchCoinReward = null;
                         this.matchStats = this.createEmptyMatchStats();
-                        this.blueCar.setKart(this.equippedKartId);
-                        this.blueCar.setDriver(this.equippedDriverId);
+                        this.syncOnlineCarPalettes();
+                        if (this.isMultiOnlineMode()) {
+                                this.initMultiScoreboard();
+                        } else {
+                                this.onlineScoreboard = {};
+                                this.teamBlueScore = 0;
+                                this.teamRedScore = 0;
+                                this._carRespawnTimers = {};
+                        }
+                        const myCar = this.getLocalPlayerCar() || this.blueCar;
+                        myCar.setKart(this.equippedKartId);
+                        myCar.setDriver(this.equippedDriverId);
                         this.syncScoreHud();
                         this.restartRoundImmediately();
                 }
@@ -20687,8 +21254,11 @@
                         this.dangerBox.reset();
                         this.dangerBox.size = this.dangerBox.computeTargetSize(this.arena.bounds.minDim);
                         this._remoteSyncBuffer = null;
+                        this._remoteSyncBuffers = {};
                         this._pendingOnlineSnapshot = null;
+                        this._pendingOnlineSnapshots = {};
                         this._pendingOnlineEvents = [];
+                        this._carRespawnTimers = {};
                         if (this._pickedPowerUpIds) this._pickedPowerUpIds.clear();
                         this._lastSyncedPowerUpSig = '';
                         this._onlineForceSyncNow = false;
@@ -20850,9 +21420,10 @@
                         this.roundElapsed = 0;
                         this.goBannerTimer = CONFIG.INTRO.goFlashDuration;
                         this.nextEventTimer = CONFIG.EVENTS.interval;
-                        this.blueCar.beginTrail();
-                        this.redCar.beginTrail();
-                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected() && this.getLocalOnlineSlot() === 'blue') {
+                        for (const car of this.getActiveCars()) {
+                                if (car && car.alive) car.beginTrail();
+                        }
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected() && this.isOnlineHost()) {
                                 this.onlineRoundEndsAt = Date.now() + Math.round(CONFIG.ROUND_DURATION * 1000);
                                 this.net1v1.sendMatchEvent('round_started', { roundDuration: CONFIG.ROUND_DURATION });
                         }
@@ -21081,18 +21652,25 @@
                         if (this.isMatchOver) {
                                 this.roundOverEl.classList.add('is-match-end');
                                 this.roundCardEl.classList.add('is-match-win');
+                                const isMulti = Boolean(outcome && outcome.isMulti);
                                 const matchWinner = this.blueScore > this.redScore ? 'Blue' : 'Red';
-                                this.roundBadgeEl.textContent = (outcome && outcome.forfeit)
-                                        ? 'FORFEIT · FINAL'
-                                        : (this.isSuddenDeath ? 'SD · FINAL' : `BO${this.getEffectiveMaxRounds()} · FINAL`);
-                                this.roundTitleEl.textContent = (outcome && outcome.forfeit)
-                                        ? 'OPPONENT LEFT — YOU WIN'
-                                        : `${matchWinner} wins (${this.blueScore}–${this.redScore})`;
-                                this.roundSubtitleEl.textContent = (outcome && outcome.forfeit)
-                                        ? `${matchWinner} awarded forfeit victory (${this.blueScore}–${this.redScore})`
-                                        : formatCaption(outcome.title);
+                                this.roundBadgeEl.textContent = isMulti
+                                        ? (outcome.badge || (this.onlineMatchMode === '2v2' ? '2V2 TEAM · FINAL' : 'FFA SOLO · FINAL'))
+                                        : ((outcome && outcome.forfeit)
+                                                ? 'FORFEIT · FINAL'
+                                                : (this.isSuddenDeath ? 'SD · FINAL' : `BO${this.getEffectiveMaxRounds()} · FINAL`));
+                                this.roundTitleEl.textContent = isMulti
+                                        ? (outcome.title || 'Match complete')
+                                        : ((outcome && outcome.forfeit)
+                                                ? 'OPPONENT LEFT — YOU WIN'
+                                                : `${matchWinner} wins (${this.blueScore}–${this.redScore})`);
+                                this.roundSubtitleEl.textContent = isMulti
+                                        ? (outcome.subtitle || '')
+                                        : ((outcome && outcome.forfeit)
+                                                ? `${matchWinner} awarded forfeit victory (${this.blueScore}–${this.redScore})`
+                                                : formatCaption(outcome.title));
                                 this.populateMatchStats();
-                                if (this.matchStatsEl) this.matchStatsEl.hidden = false;
+                                if (this.matchStatsEl) this.matchStatsEl.hidden = isMulti;
                                 this.playAgainBtnEl.hidden = true;
                                 if (this.suddenDeathBtnEl) this.suddenDeathBtnEl.hidden = true;
                                 this.newMatchBtnEl.hidden = false;
@@ -21230,6 +21808,18 @@
                         if (!this.slowMoShouldZoom) { this.sound.playShortCheerBurst(0.75); }
                         this.syncPlayButtonHud();
                 }
+                format2v2Breakdown() {
+                        const sb = this.onlineScoreboard || {};
+                        const fmt = (sl) => `${sb[sl] ? sb[sl].name : this.getSlotShortCode(sl)}: ${(sb[sl] && sb[sl].kills) || 0}`;
+                        const bList = ['blue', 'cyan'].filter((sl) => sb[sl]).map(fmt);
+                        const rList = ['red', 'orange'].filter((sl) => sb[sl]).map(fmt);
+                        return `${bList.join(' | ') || 'P1: 0'} vs ${rList.join(' | ') || 'P3: 0'}`;
+                }
+                formatFfaBreakdown() {
+                        return this.getFfaStandings()
+                                .map((row, idx) => `#${idx + 1} ${row.name}: ${row.kills || 0}K`)
+                                .join(' · ');
+                }
                 showWinnerBanner(winnerId = 'tie', blueScore = this.blueScore, redScore = this.redScore, customTitle = '', customSub = '') {
                         try {
                                 const el = this.winnerBannerEl || (typeof document !== 'undefined' ? document.getElementById('winner-banner') : null);
@@ -21241,16 +21831,11 @@
                                 const b = Number.isFinite(blueScore) ? blueScore : 0;
                                 const r = Number.isFinite(redScore) ? redScore : 0;
                                 const target = this.getEffectiveTargetScore();
-                                el.classList.remove('is-blue', 'is-red', 'is-tie');
-                                if (winnerId === 'blue') {
-                                        el.classList.add('is-blue');
+                                el.classList.remove('is-blue', 'is-cyan', 'is-green', 'is-red', 'is-orange', 'is-yellow', 'is-tie');
+                                if (winnerId === 'blue' || winnerId === 'cyan' || winnerId === 'green' || winnerId === 'red' || winnerId === 'orange' || winnerId === 'yellow') {
+                                        el.classList.add(`is-${winnerId}`);
                                         if (kEl) kEl.textContent = 'WINNER';
-                                        if (tEl) tEl.textContent = customTitle || 'BLUE WINS';
-                                        if (sEl) sEl.textContent = customSub || `${Math.max(b, r)} \u2013 ${Math.min(b, r)} \u00b7 FT${target}`;
-                                } else if (winnerId === 'red') {
-                                        el.classList.add('is-red');
-                                        if (kEl) kEl.textContent = 'WINNER';
-                                        if (tEl) tEl.textContent = customTitle || 'RED WINS';
+                                        if (tEl) tEl.textContent = customTitle || `${winnerId.toUpperCase()} WINS`;
                                         if (sEl) sEl.textContent = customSub || `${Math.max(b, r)} \u2013 ${Math.min(b, r)} \u00b7 FT${target}`;
                                 } else {
                                         el.classList.add('is-tie');
@@ -21270,7 +21855,7 @@
                                 const el = this.winnerBannerEl || (typeof document !== 'undefined' ? document.getElementById('winner-banner') : null);
                                 if (!el) return;
                                 this.winnerBannerEl = el;
-                                el.classList.remove('is-blue', 'is-red', 'is-tie');
+                                el.classList.remove('is-blue', 'is-cyan', 'is-green', 'is-red', 'is-orange', 'is-yellow', 'is-tie');
                                 el.hidden = true;
                         } catch (_) { }
                 }
@@ -21299,9 +21884,17 @@
                                 const vh = Math.max(240, cv.clientHeight || (typeof window !== 'undefined' && window.innerHeight) || 720);
                                 const palette = winnerId === 'blue'
                                         ? ['#eef3f8', '#58a6ff', '#d8a44a', '#34b392']
-                                        : winnerId === 'red'
-                                                ? ['#eef3f8', '#e5484d', '#d8a44a', '#c9d1d9']
-                                                : ['#eef3f8', '#d8a44a', '#58a6ff', '#e5484d'];
+                                        : winnerId === 'cyan'
+                                                ? ['#eef3f8', '#22d3ee', '#58a6ff', '#d8a44a']
+                                                : winnerId === 'green'
+                                                        ? ['#eef3f8', '#4ade80', '#22c55e', '#d8a44a']
+                                                        : winnerId === 'orange'
+                                                                ? ['#eef3f8', '#ff9f1c', '#f97316', '#ffd166']
+                                                                : winnerId === 'yellow'
+                                                                        ? ['#eef3f8', '#fde047', '#eab308', '#d8a44a']
+                                                                        : winnerId === 'red'
+                                                                                ? ['#eef3f8', '#e5484d', '#d8a44a', '#c9d1d9']
+                                                                                : ['#eef3f8', '#d8a44a', '#58a6ff', '#e5484d'];
                                 if (!Array.isArray(this._vfxParticles)) this._vfxParticles = [];
                                 const count = Math.min(48, Math.max(8, burstCount));
                                 const cannons = [
@@ -21480,8 +22073,12 @@
                         }
                         this.hideCelebrationBanner();
                         this.hideRoundOverOverlay();
-                        const wBannerId = this.isMatchTied ? 'tie' : (this.blueScore >= this.redScore ? 'blue' : 'red');
-                        this.showWinnerBanner(wBannerId, this.blueScore, this.redScore);
+                        const wBannerId = (outcome && outcome.bannerColor)
+                                ? outcome.bannerColor
+                                : (this.isMatchTied ? 'tie' : (this.blueScore >= this.redScore ? 'blue' : 'red'));
+                        const wCustomTitle = (outcome && outcome.isMulti && outcome.title) ? outcome.title : '';
+                        const wCustomSub = (outcome && outcome.isMulti && outcome.subtitle) ? outcome.subtitle : '';
+                        this.showWinnerBanner(wBannerId, this.blueScore, this.redScore, wCustomTitle, wCustomSub);
                         this.syncPlayButtonHud();
                 }
                 getCelebrationRedSteer() {
@@ -21508,16 +22105,25 @@
                         this.pendingOutcome = null;
                         this.showRoundOverOverlay(outcome);
                         if ((this.isMatchOver || this.isMatchTied) && !this._vfxLedgerPlayed) {
-                                const wId = this.isMatchTied ? 'tie' : (this.blueScore >= this.redScore ? 'blue' : 'red');
+                                const wId = (outcome && outcome.bannerColor)
+                                        ? outcome.bannerColor
+                                        : (this.isMatchTied ? 'tie' : (this.blueScore >= this.redScore ? 'blue' : 'red'));
                                 this._vfxLedgerPlayed = true;
                                 this._vfxTriggeredForMatch = true;
                                 const isForfeit = Boolean(outcome && outcome.forfeit);
+                                const isMulti = Boolean(outcome && outcome.isMulti);
+                                const customTitle = isMulti
+                                        ? (outcome.title || '')
+                                        : (isForfeit ? 'OPPONENT LEFT — YOU WIN' : '');
+                                const customSub = isMulti
+                                        ? (outcome.subtitle || '')
+                                        : (isForfeit ? `${wId.toUpperCase()} WINS BY FORFEIT` : '');
                                 this.showWinnerBanner(
                                         wId,
                                         this.blueScore,
                                         this.redScore,
-                                        isForfeit ? 'OPPONENT LEFT — YOU WIN' : '',
-                                        isForfeit ? `${wId.toUpperCase()} WINS BY FORFEIT` : ''
+                                        customTitle,
+                                        customSub
                                 );
                                 this.triggerVictoryPopper(wId, true, 42);
                                 try { this.sound.playPartyPopper(); } catch (_) { }
@@ -21527,22 +22133,32 @@
                 }
                 syncScoreHud() {
                         const maxR = this.getEffectiveMaxRounds();
-                        const scoreSig = `${this.blueScore}|${this.redScore}|${this.currentRound}|${this.isSuddenDeath ? 1 : 0}|${maxR}`;
-                        if (scoreSig === this._lastScoreSig) return;
-                        this._lastScoreSig = scoreSig;
-                        this.blueScoreEl.textContent = String(this.blueScore);
-                        this.redScoreEl.textContent = String(this.redScore);
-                        for (let i = 0; i < this.blueDotEls.length; i++) {
-                                this.blueDotEls[i].classList.toggle('is-lit', i < this.blueScore);
+                        const isMulti = this.isMultiOnlineMode();
+                        const modeStr = isMulti ? this.onlineMatchMode : 'std';
+                        const scoreSig = `${modeStr}|${this.blueScore}|${this.redScore}|${this.teamBlueScore}|${this.teamRedScore}|${this.currentRound}|${this.isSuddenDeath ? 1 : 0}|${maxR}`;
+                        if (scoreSig !== this._lastScoreSig) {
+                                this._lastScoreSig = scoreSig;
+                                this.blueScoreEl.textContent = String(isMulti && this.onlineMatchMode === '2v2' ? this.teamBlueScore : this.blueScore);
+                                this.redScoreEl.textContent = String(isMulti && this.onlineMatchMode === '2v2' ? this.teamRedScore : this.redScore);
+                                for (let i = 0; i < this.blueDotEls.length; i++) {
+                                        this.blueDotEls[i].classList.toggle('is-lit', !isMulti && i < this.blueScore);
+                                }
+                                for (let i = 0; i < this.redDotEls.length; i++) {
+                                        this.redDotEls[i].classList.toggle('is-lit', !isMulti && i < this.redScore);
+                                }
+                                if (this.roundLabelEl) {
+                                        if (isMulti) {
+                                                this.roundLabelEl.textContent = this.onlineMatchMode === '2v2'
+                                                        ? `2V2 TEAM · FT${this.getMultiTargetKills()}`
+                                                        : `FFA SOLO · FT${this.getMultiTargetKills()}`;
+                                        } else {
+                                                this.roundLabelEl.textContent = this.isSuddenDeath
+                                                        ? 'SUDDEN DEATH'
+                                                        : `ROUND ${Math.min(this.currentRound, maxR)} / ${maxR}`;
+                                        }
+                                }
                         }
-                        for (let i = 0; i < this.redDotEls.length; i++) {
-                                this.redDotEls[i].classList.toggle('is-lit', i < this.redScore);
-                        }
-                        if (this.roundLabelEl) {
-                                this.roundLabelEl.textContent = this.isSuddenDeath
-                                        ? 'SUDDEN DEATH'
-                                        : `ROUND ${Math.min(this.currentRound, maxR)} / ${maxR}`;
-                        }
+                        this.renderMultiHudBoard();
                 }
                 syncStreakHud() {
                         this.winStreakEl.textContent = String(this.winStreak);
@@ -21556,9 +22172,10 @@
                 }
                 renderArsenalContainer(el, car) {
                         const cards = [];
-                        const isBlue = car.palette.id === 'blue';
+                        const isBlue = this.getSlotTeam(car.palette.id) === 'blue';
                         const is2P = this.redControlMode === RED_CONTROLLER.LOCAL_2P;
-                        const keyTag = isBlue ? 'SPACE' : is2P ? 'SHIFT' : 'AI';
+                        const isLocal = this.isLocalPlayerCar(car);
+                        const keyTag = isLocal ? 'SPACE' : isBlue ? 'SPACE' : is2P ? 'SHIFT' : 'AI';
                         const orbEl = isBlue ? this.blueSkillOrbEl : this.redSkillOrbEl;
                         const makeCard = (mod, icoSvg, name, countTxt, keycap, extraCls = '') => {
                                 const cntHtml = countTxt ? `<span class="skill-card-count">${countTxt}</span>` : '';
@@ -21592,7 +22209,6 @@
                                 cards.push(makeCard('empty', SKILL_ICON_SVG.empty, 'EMPTY', '', keyTag));
                         }
                         if (car.stunTimer > 0) { cards.push(makeCard('emp', SKILL_ICON_SVG.emp, 'STUNNED', '', '', ' skill-card--status is-live')); }
-                        const isLocal = this.isLocalPlayerCar(car);
                         el.classList.toggle('is-passive', !isLocal);
                         el.classList.toggle('is-ready', isLocal && hasActiveSlot);
                         if (!isLocal) { el.classList.remove('is-collected'); el.classList.remove('is-firing'); }
@@ -21610,15 +22226,18 @@
                         }
                 }
                 syncArsenalHud(force = false) {
-                        const blueSig = this.buildArsenalSignature(this.blueCar);
+                        const localSlot = this.redControlMode === RED_CONTROLLER.ONLINE_1V1 ? this.getLocalOnlineSlot() : 'blue';
+                        const leftCar = (this.isMultiOnlineMode() && localSlot === 'cyan') ? this.cyanCar : this.blueCar;
+                        const rightCar = (this.isMultiOnlineMode() && localSlot === 'orange') ? this.orangeCar : this.redCar;
+                        const blueSig = this.buildArsenalSignature(leftCar);
                         if (force || blueSig !== this.lastBlueArsenalSig) {
                                 this.lastBlueArsenalSig = blueSig;
-                                this.renderArsenalContainer(this.blueArsenalEl, this.blueCar);
+                                this.renderArsenalContainer(this.blueArsenalEl, leftCar);
                         }
-                        const redSig = this.buildArsenalSignature(this.redCar);
+                        const redSig = this.buildArsenalSignature(rightCar);
                         if (force || redSig !== this.lastRedArsenalSig) {
                                 this.lastRedArsenalSig = redSig;
-                                this.renderArsenalContainer(this.redArsenalEl, this.redCar);
+                                this.renderArsenalContainer(this.redArsenalEl, rightCar);
                         }
                 }
                 syncTimerHud() {
@@ -21762,10 +22381,10 @@
                 handlePowerUpPickups() {
                         const isOnline = this.redControlMode === RED_CONTROLLER.ONLINE_1V1;
                         const localSlot = isOnline ? this.getLocalOnlineSlot() : 'blue';
-                        // In Online 1v1, each player checks pickups for their OWN local kart (identical for Host & Joiner!)
-                        // and broadcasts a discrete powerup_pickup event so both clients remove it atomically.
+                        // In Online modes (1v1 / 2v2 / FFA), each player checks pickups for their OWN local kart
+                        // and broadcasts a discrete powerup_pickup event so all peers remove it atomically.
                         const carsToCheck = isOnline
-                                ? [localSlot === 'red' ? this.redCar : this.blueCar]
+                                ? [this.getCarBySlot(localSlot)].filter(Boolean)
                                 : [this.blueCar, this.redCar];
                         for (const car of carsToCheck) {
                                 const picked = this.powerUps.consumeForCar(car, this.arena.bounds.minDim, this.effects);
@@ -21776,7 +22395,7 @@
                                         if (this.net1v1 && this.net1v1.isConnected()) {
                                                 this.net1v1.sendMatchEvent('powerup_pickup', {
                                                         id: picked.id,
-                                                        by: localSlot === 'blue' ? 'host' : 'joiner',
+                                                        by: this.isOnlineHost() ? 'host' : 'joiner',
                                                         slot: localSlot,
                                                         type: picked.type,
                                                         variant: picked.rocketVariant || '',
@@ -21985,11 +22604,13 @@
                         const maxY = bounds.bottom - wallMargin;
                         const stepDt = clamp(Number.isFinite(dt) && dt > 0 ? dt : 1 / 60, 0.004, 0.05);
                         const quietMode = isCelebration || isLobbyIdle;
-                        const remoteOnlineCar = (!isCelebration && !isLobbyIdle && this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this._remoteSyncBuffer && this._remoteSyncBuffer.car)
-                                ? (this.getLocalOnlineSlot() === 'red' ? this.blueCar : this.redCar)
-                                : null;
-                        for (const car of [this.blueCar, this.redCar]) {
-                                if (car === remoteOnlineCar) continue; // owner client resolves remote kart's obstacle/wall physics
+                        const isOnlineActive = !isCelebration && !isLobbyIdle && this.redControlMode === RED_CONTROLLER.ONLINE_1V1;
+                        const localOnlineCar = isOnlineActive ? this.getLocalPlayerCar() : null;
+                        const activeCars = this.getActiveCars();
+                        for (const car of activeCars) {
+                                if (isOnlineActive && car !== localOnlineCar && this._remoteSyncBuffers && this._remoteSyncBuffers[car.palette.id] && this._remoteSyncBuffers[car.palette.id].car) {
+                                        continue; // owner client resolves remote kart's obstacle/wall physics
+                                }
                                 if (!car || !car.alive) {
                                         if (car) { car._pinchTimer = 0; car._pinchRefX = undefined; car._pinchRefY = undefined; }
                                         continue;
@@ -22270,8 +22891,8 @@
                 resolveRoundElimination({
                         winner, outcome, impactX, impactY, eliminatedCars = [], onCommit = null, }) {
                         if (this.state !== 'active' || this.roundResolved) { return false; }
-                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected() && this.getLocalOnlineSlot() === 'red') {
-                                return false; // Host (blue) is authoritative for round elimination & match end
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected() && !this.isOnlineHost()) {
+                                return false; // Host is authoritative for round elimination & match end
                         }
                         this.roundResolved = true;
                         for (const car of eliminatedCars) {
@@ -22279,7 +22900,7 @@
                         }
                         if (onCommit) { onCommit(); }
                         this.awardRoundPoint(winner);
-                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected() && this.getLocalOnlineSlot() === 'blue') {
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected() && this.isOnlineHost()) {
                                 const b = this.arena && this.arena.bounds;
                                 const impactU = b && b.width > 0 ? Math.round(clamp((impactX - b.left) / b.width, 0, 1) * 10000) / 10000 : 0.5;
                                 const impactV = b && b.height > 0 ? Math.round(clamp((impactY - b.top) / b.height, 0, 1) * 10000) / 10000 : 0.5;
@@ -22301,17 +22922,227 @@
                         this.triggerSlowMoFinish(outcome, impactX, impactY);
                         return true;
                 }
+                handleMultiPlayerElimination(victimSlot, killerSlot, cause, impactX, impactY, onCommit = null) {
+                        if (!this.isMultiOnlineMode() || this.state !== 'active' || this.roundResolved) return false;
+                        if (!this.isOnlineHost()) return false;
+                        const victimCar = this.getCarBySlot(victimSlot);
+                        if (!victimCar || !victimCar.alive) return false;
+                        victimCar.alive = false;
+                        if (onCommit) onCommit();
+                        if (!this.onlineScoreboard[victimSlot]) {
+                                this.onlineScoreboard[victimSlot] = { slot: victimSlot, name: this.getSlotLabel(victimSlot), kills: 0, deaths: 0, connected: true };
+                        }
+                        this.onlineScoreboard[victimSlot].deaths = (this.onlineScoreboard[victimSlot].deaths || 0) + 1;
+                        let validKiller = null;
+                        if (killerSlot && ALL_ONLINE_SLOTS.includes(killerSlot) && !this.areFriendly(killerSlot, victimSlot)) {
+                                validKiller = killerSlot;
+                                if (!this.onlineScoreboard[validKiller]) {
+                                        this.onlineScoreboard[validKiller] = { slot: validKiller, name: this.getSlotLabel(validKiller), kills: 0, deaths: 0, connected: true };
+                                }
+                                this.onlineScoreboard[validKiller].kills = (this.onlineScoreboard[validKiller].kills || 0) + 1;
+                        }
+                        this.recomputeTeamScores();
+                        const respawnDelay = 1.6;
+                        if (!this._carRespawnTimers) this._carRespawnTimers = {};
+                        this._carRespawnTimers[victimSlot] = respawnDelay;
+                        const vName = this.getSlotLabel(victimSlot);
+                        const kName = validKiller ? this.getSlotLabel(validKiller) : '';
+                        this.effects.pushActionFeed(kName ? `${kName} ELIMINATED ${vName}` : `${vName} ELIMINATED`, victimCar.palette.neon);
+                        this.syncScoreHud();
+
+                        const compactScores = {};
+                        for (const [sl, entry] of Object.entries(this.onlineScoreboard || {})) {
+                                compactScores[sl] = { k: entry.kills || 0, d: entry.deaths || 0 };
+                        }
+                        const b = this.arena && this.arena.bounds;
+                        const impactU = b && b.width > 0 ? Math.round(clamp((impactX - b.left) / b.width, 0, 1) * 10000) / 10000 : 0.5;
+                        const impactV = b && b.height > 0 ? Math.round(clamp((impactY - b.top) / b.height, 0, 1) * 10000) / 10000 : 0.5;
+                        if (this.net1v1 && this.net1v1.isConnected()) {
+                                this.net1v1.sendMatchEvent('player_elim', {
+                                        victim: victimSlot,
+                                        killer: validKiller || '',
+                                        cause: cause || 'elim',
+                                        impactU,
+                                        impactV,
+                                        respawnDelay,
+                                        teamBlueScore: this.teamBlueScore,
+                                        teamRedScore: this.teamRedScore,
+                                        scores: compactScores,
+                                });
+                        }
+                        const targetKills = this.getMultiTargetKills();
+                        if (this.onlineMatchMode === '2v2') {
+                                if (this.teamBlueScore >= targetKills || this.teamRedScore >= targetKills) {
+                                        return this.finishMultiMatch(impactX, impactY);
+                                }
+                        } else if (validKiller && (this.onlineScoreboard[validKiller].kills || 0) >= targetKills) {
+                                return this.finishMultiMatch(impactX, impactY);
+                        }
+                        return false;
+                }
+                tickMultiRespawns(dt) {
+                        if (!this.isMultiOnlineMode() || this.state !== 'active' || !this._carRespawnTimers) return;
+                        const slots = Object.keys(this._carRespawnTimers);
+                        if (slots.length === 0) return;
+                        for (const slot of slots) {
+                                if (!this.onlineActiveSlots || !this.onlineActiveSlots.has(slot)) {
+                                        delete this._carRespawnTimers[slot];
+                                        continue;
+                                }
+                                this._carRespawnTimers[slot] -= dt;
+                                if (this._carRespawnTimers[slot] > 0) continue;
+                                delete this._carRespawnTimers[slot];
+                                const car = this.getCarBySlot(slot);
+                                if (!car) continue;
+                                const corner = (this._multiCornerSpawns && this._multiCornerSpawns[slot]) || {
+                                        x: this.arena.bounds.centerX,
+                                        y: this.arena.bounds.centerY,
+                                        angle: 0,
+                                };
+                                const safe = typeof this._resolveSafeSpawnPoint === 'function' ? this._resolveSafeSpawnPoint(corner) : corner;
+                                car.reset(safe.x, safe.y, safe.angle);
+                                car.shieldInvulnTimer = 1.5;
+                                car.hazardImmunityTimer = 1.5;
+                                car.beginTrail();
+                                this.effects.spawnPickupBurst(car.x, car.y, car.palette.neon);
+                                if (slot === this.getLocalOnlineSlot()) {
+                                        this._onlineForceSyncNow = true;
+                                }
+                        }
+                }
+                finishMultiMatch(impactX, impactY) {
+                        if (!this.isMultiOnlineMode() || this.roundResolved) return true;
+                        if (this.net1v1 && this.net1v1.isConnected() && !this.isOnlineHost()) return false;
+                        this.roundResolved = true;
+                        this.recomputeTeamScores();
+                        const b = this.arena && this.arena.bounds;
+                        const ix = Number.isFinite(impactX) ? impactX : (b ? b.centerX : 0);
+                        const iy = Number.isFinite(impactY) ? impactY : (b ? b.centerY : 0);
+                        const localSlot = this.getLocalOnlineSlot();
+                        let winnerId = 'tie';
+                        let bannerColor = 'tie';
+                        let title = 'MATCH TIED';
+                        let subtitle = '';
+                        let badge = this.onlineMatchMode === '2v2' ? '2V2 TEAM · FINAL' : 'FFA SOLO · FINAL';
+                        let isLocalWin = false;
+
+                        if (this.onlineMatchMode === '2v2') {
+                                this.blueScore = this.teamBlueScore;
+                                this.redScore = this.teamRedScore;
+                                if (this.teamBlueScore > this.teamRedScore) {
+                                        winnerId = 'blue';
+                                        bannerColor = 'blue';
+                                        title = 'BLUE TEAM WINS';
+                                        isLocalWin = this.getSlotTeam(localSlot) === 'blue';
+                                } else if (this.teamRedScore > this.teamBlueScore) {
+                                        winnerId = 'red';
+                                        bannerColor = 'red';
+                                        title = 'RED TEAM WINS';
+                                        isLocalWin = this.getSlotTeam(localSlot) === 'red';
+                                } else {
+                                        winnerId = 'tie';
+                                        bannerColor = 'tie';
+                                        title = '2V2 MATCH TIED';
+                                }
+                                subtitle = `${this.teamBlueScore} – ${this.teamRedScore} · ${this.format2v2Breakdown()}`;
+                                this.isMatchOver = winnerId !== 'tie';
+                                this.isMatchTied = winnerId === 'tie';
+                        } else {
+                                const standings = this.getFfaStandings();
+                                const top = standings[0] || null;
+                                const second = standings[1] || null;
+                                const tied = Boolean(top && second && (top.kills || 0) === (second.kills || 0));
+                                if (top && !tied) {
+                                        winnerId = top.slot;
+                                        bannerColor = this.getSlotPaintKey(top.slot);
+                                        title = `${top.name} WINS`;
+                                        isLocalWin = top.slot === localSlot;
+                                        this.isMatchOver = true;
+                                        this.isMatchTied = false;
+                                } else {
+                                        winnerId = 'tie';
+                                        bannerColor = 'tie';
+                                        title = 'FFA MATCH TIED';
+                                        this.isMatchOver = false;
+                                        this.isMatchTied = true;
+                                }
+                                subtitle = this.formatFfaBreakdown();
+                        }
+
+                        this.syncScoreHud();
+                        if (!this.matchOutcomeRecorded) {
+                                this.recordMatchOutcome(winnerId === 'tie' ? 'tie' : (isLocalWin ? 'blue' : 'red'));
+                        }
+                        if (!this.matchCoinsAwarded) {
+                                this.matchCoinsAwarded = true;
+                                const total = CONFIG.REWARDS.matchCompleteCoins + (isLocalWin ? CONFIG.REWARDS.matchWinBonusCoins : 0);
+                                const detail = isLocalWin
+                                        ? `MATCH WIN +${CONFIG.REWARDS.matchWinBonusCoins} • FINISH +${CONFIG.REWARDS.matchCompleteCoins}`
+                                        : `MATCH COMPLETE +${CONFIG.REWARDS.matchCompleteCoins}`;
+                                this.lastRoundCoinReward = { amount: total, detail };
+                                this.lastMatchCoinReward = { amount: total, detail };
+                                this.awardCoins(total, detail);
+                        }
+
+                        const outcome = {
+                                winner: winnerId,
+                                bannerColor,
+                                isMulti: true,
+                                badge,
+                                title,
+                                subtitle,
+                        };
+                        const compactScores = {};
+                        for (const [sl, entry] of Object.entries(this.onlineScoreboard || {})) {
+                                compactScores[sl] = { k: entry.kills || 0, d: entry.deaths || 0 };
+                        }
+                        if (this.net1v1 && this.net1v1.isConnected() && this.isOnlineHost()) {
+                                const impactU = b && b.width > 0 ? Math.round(clamp((ix - b.left) / b.width, 0, 1) * 10000) / 10000 : 0.5;
+                                const impactV = b && b.height > 0 ? Math.round(clamp((iy - b.top) / b.height, 0, 1) * 10000) / 10000 : 0.5;
+                                this.net1v1.sendMatchEvent('round_over', {
+                                        winner: winnerId,
+                                        outcome,
+                                        blueScore: this.blueScore,
+                                        redScore: this.redScore,
+                                        teamBlueScore: this.teamBlueScore,
+                                        teamRedScore: this.teamRedScore,
+                                        scores: compactScores,
+                                        currentRound: this.currentRound,
+                                        isMatchOver: this.isMatchOver,
+                                        isMatchTied: this.isMatchTied,
+                                        impactU,
+                                        impactV,
+                                        impactX: ix,
+                                        impactY: iy,
+                                });
+                        }
+                        this.hideOnlineNetDiag();
+                        this.triggerSlowMoFinish(outcome, ix, iy);
+                        return true;
+                }
                 evaluateWeaponHits() {
                         if (this.state !== 'active' || this.roundResolved) return true;
                         const { length: L, width: W } = Car.getDimensions(this.arena.bounds.minDim);
                         const forgivingMineCarRad = W * (0.44 * CONFIG.COLLISION.hitboxScale);
+                        const isMulti = this.isMultiOnlineMode();
+                        const activeCars = this.getActiveCars();
                         for (let i = this.weapons.rockets.length - 1; i >= 0; i--) {
                                 const r = this.weapons.rockets[i];
-                                const target = r.owner === 'blue' ? this.redCar : this.blueCar;
-                                if (!this.checkRocketVsCar(r, target)) continue;
+                                let hitTarget = null;
+                                if (isMulti) {
+                                        for (const cand of activeCars) {
+                                                if (!cand || !cand.alive || this.areFriendly(r.owner, cand.palette.id)) continue;
+                                                if (this.checkRocketVsCar(r, cand)) { hitTarget = cand; break; }
+                                        }
+                                } else {
+                                        const target = r.owner === 'blue' ? this.redCar : this.blueCar;
+                                        if (this.checkRocketVsCar(r, target)) hitTarget = target;
+                                }
+                                if (!hitTarget) continue;
+                                const target = hitTarget;
                                 this.weapons.rockets.splice(i, 1);
                                 if (target.hasShield) {
-                                        this.matchStats[r.owner].rocketsHit += 1;
+                                        if (this.matchStats[r.owner]) this.matchStats[r.owner].rocketsHit += 1;
                                         this.effects.spawnScorchMark(r.x, r.y, 26, '#ffb703');
                                         this.effects.spawnRocketImpact(r.x, r.y, r.palette);
                                         this.sound.playRocketImpact(false, this.getSpatialInfo(r.x, r.y));
@@ -22329,6 +23160,20 @@
                                 }
                                 const impactX = target.x;
                                 const impactY = target.y;
+                                const onRocketKill = () => {
+                                        if (this.matchStats[r.owner]) this.matchStats[r.owner].rocketsHit += 1;
+                                        this.effects.spawnScorchMark(impactX, impactY, 30, '#ffb703');
+                                        this.effects.spawnDangerBlast(impactX, impactY, target.palette);
+                                        if (typeof this.sound.stopRocketFlightAudio === 'function') { this.sound.stopRocketFlightAudio(true); }
+                                        this.sound.playRocketImpact(true, this.getSpatialInfo(impactX, impactY));
+                                        this.sound.playDangerExplosion();
+                                };
+                                if (isMulti) {
+                                        if (this.handleMultiPlayerElimination(target.palette.id, r.owner, 'rocket', impactX, impactY, onRocketKill)) {
+                                                return true;
+                                        }
+                                        continue;
+                                }
                                 const winner = r.owner;
                                 return this.resolveRoundElimination({
                                         winner, outcome: {
@@ -22338,24 +23183,16 @@
                                                         ? 'BLUE WINS — ROCKET DESTROYED RED!'
                                                         : 'RED WINS — ROCKET DESTROYED BLUE!',
                                                 subtitle: `${winner.toUpperCase()} +1 POINT`,
-                                        }, impactX, impactY, eliminatedCars: [target], onCommit: () => {
-                                                this.matchStats[r.owner].rocketsHit += 1;
-                                                this.effects.spawnScorchMark(impactX, impactY, 30, '#ffb703');
-                                                this.effects.spawnDangerBlast(impactX, impactY, target.palette);
-                                                if (typeof this.sound.stopRocketFlightAudio === 'function') { this.sound.stopRocketFlightAudio(true); }
-                                                this.sound.playRocketImpact(true, this.getSpatialInfo(impactX, impactY));
-                                                this.sound.playDangerExplosion();
-                                        },
+                                        }, impactX, impactY, eliminatedCars: [target], onCommit: onRocketKill,
                                 });
                         }
                         for (let i = this.weapons.mines.length - 1; i >= 0; i--) {
                                 const m = this.weapons.mines[i];
                                 const hitDist = m.radius + forgivingMineCarRad;
                                 const triggeredCars = [];
-                                for (const car of [this.blueCar, this.redCar]) {
+                                for (const car of activeCars) {
                                         if (!car.alive || car.ghostTimer > 0 || this.roundResolved) continue;
-                                        const isOwner = car.palette.id === m.owner;
-                                        if (isOwner) continue; // owner is completely immune to own bomb (no damage/knockback/death)
+                                        if (this.areFriendly(m.owner, car.palette.id)) continue; // owner & 2v2 teammates are completely immune
                                         if (m.age < 0.08) continue;
                                         let hitMine = false;
                                         const hullCircles = car.getHullCircles(this.arena.bounds.minDim);
@@ -22381,7 +23218,7 @@
                                 for (const car of triggeredCars) {
                                         const isOwner = car.palette.id === m.owner;
                                         if (car.hasShield) {
-                                                if (!isOwner) { this.matchStats[m.owner].bombsLanded += 1; }
+                                                if (!isOwner && this.matchStats[m.owner]) { this.matchStats[m.owner].bombsLanded += 1; }
                                                 this.applyMinorBombKnockback(car, m.x, m.y, bombNudge);
                                                 this.shatterCarShield(car, car.x, car.y, {
                                                         invulnDuration: CONFIG.POWERUPS.shieldInvulnDuration,
@@ -22390,13 +23227,24 @@
                                                 this.effects.spawnShieldDeflect(m.x, m.y, car.palette);
                                                 this.sound.playShieldDeflect();
                                         } else {
-                                                if (!isOwner) { this.matchStats[m.owner].bombsLanded += 1; }
+                                                if (!isOwner && this.matchStats[m.owner]) { this.matchStats[m.owner].bombsLanded += 1; }
                                                 vulnerableVictims.push(car);
                                         }
                                 }
                                 if (vulnerableVictims.length === 0) {
                                         this.effects.spawnBombBlast(m.x, m.y, m.radius, m.palette, false);
                                         this.sound.playBombDetonate(false, this.getSpatialInfo(m.x, m.y));
+                                        continue;
+                                }
+                                if (isMulti) {
+                                        for (const victim of vulnerableVictims) {
+                                                if (this.handleMultiPlayerElimination(victim.palette.id, m.owner, 'bomb', m.x, m.y, () => {
+                                                        this.effects.spawnBombBlast(m.x, m.y, m.radius, victim.palette, true);
+                                                        this.sound.playBombDetonate(true, this.getSpatialInfo(m.x, m.y));
+                                                })) {
+                                                        return true;
+                                                }
+                                        }
                                         continue;
                                 }
                                 if (vulnerableVictims.length >= 2) {
@@ -22431,7 +23279,7 @@
                         const { width: W } = Car.getDimensions(bounds.minDim);
                         const carRadius = W * 0.42;
                         const dangerShape = this.dangerBox.shape || this.arena.mapConfig.dangerShape;
-                        for (const car of [this.blueCar, this.redCar]) {
+                        for (const car of this.getActiveCars()) {
                                 if (!car.alive || car.nearMissCooldown > 0) continue;
                                 let closeShave = false;
                                 const hullCircles = car.getHullCircles(bounds.minDim);
@@ -22445,7 +23293,7 @@
                                 }
                                 if (!closeShave) {
                                         for (const r of this.weapons.rockets) {
-                                                if (r.owner === car.palette.id) continue;
+                                                if (this.areFriendly(r.owner, car.palette.id)) continue;
                                                 const clearance = Math.hypot(car.x - r.x, car.y - r.y) - (carRadius + CONFIG.WEAPONS.rocketRadius);
                                                 if (clearance > 0 && clearance <= band) {
                                                         closeShave = true;
@@ -22455,8 +23303,7 @@
                                 }
                                 if (!closeShave) {
                                         for (const m of this.weapons.mines) {
-                                                const isOwner = m.owner === car.palette.id;
-                                                if (isOwner) continue; // owner is immune to own mine
+                                                if (this.areFriendly(m.owner, car.palette.id)) continue;
                                                 if (m.age < 0.08) continue;
                                                 const clearance = Math.hypot(car.x - m.x, car.y - m.y) - (carRadius + m.radius);
                                                 if (clearance > 0 && clearance <= band) {
@@ -22468,7 +23315,7 @@
                                 if (closeShave) {
                                         car.nearMissCooldown = CONFIG.NEAR_MISS.cooldown;
                                         car.nearMissBoostTimer = CONFIG.NEAR_MISS.boostDuration;
-                                        this.matchStats[car.palette.id].closeCalls += 1;
+                                        if (this.matchStats[car.palette.id]) this.matchStats[car.palette.id].closeCalls += 1;
                                         this.effects.spawnFloatingBadge(car.x, car.y, 'CLOSE!', '#fff3b0');
                                         this.effects.spawnNearMissSparks(car.x, car.y, car.palette);
                                         this.effects.pushActionFeed(`${car.palette.label} CLOSE CALL!`, '#fff3b0');
@@ -22477,10 +23324,8 @@
                                 }
                         }
                 }
-                resolveCarToCarCollision(isQuiet = false) {
-                        const bCar = this.blueCar;
-                        const rCar = this.redCar;
-                        if (!bCar.alive || !rCar.alive) return false;
+                resolveCarPairCollision(bCar, rCar, isQuiet = false) {
+                        if (!bCar || !rCar || !bCar.alive || !rCar.alive) return false;
                         const bounds = this.arena.bounds;
                         const { length: L } = Car.getDimensions(bounds.minDim);
                         const bCircles = bCar.getHullCircles(bounds.minDim);
@@ -22521,9 +23366,12 @@
                         }
                         const wallMargin = L * 0.5;
                         const pushEach = maxOverlap * 0.5 + 1.8;
-                        const isOnlineSynced = this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && Boolean(this._remoteSyncBuffer && this._remoteSyncBuffer.car);
-                        const moveBlue = !isOnlineSynced || this.getLocalOnlineSlot() !== 'red';
-                        const moveRed = !isOnlineSynced || this.getLocalOnlineSlot() === 'red';
+                        const isOnline = this.redControlMode === RED_CONTROLLER.ONLINE_1V1;
+                        const localCar = isOnline ? this.getLocalPlayerCar() : null;
+                        const bSyncedRemote = Boolean(isOnline && bCar !== localCar && this._remoteSyncBuffers && this._remoteSyncBuffers[bCar.palette.id] && this._remoteSyncBuffers[bCar.palette.id].car);
+                        const rSyncedRemote = Boolean(isOnline && rCar !== localCar && this._remoteSyncBuffers && this._remoteSyncBuffers[rCar.palette.id] && this._remoteSyncBuffers[rCar.palette.id].car);
+                        const moveBlue = !bSyncedRemote;
+                        const moveRed = !rSyncedRemote;
                         if (moveBlue) {
                                 bCar.x = clamp(bCar.x - nx * pushEach, bounds.left + wallMargin, bounds.right - wallMargin);
                                 bCar.y = clamp(bCar.y - ny * pushEach, bounds.top + wallMargin, bounds.bottom - wallMargin);
@@ -22569,7 +23417,7 @@
                         rCar.trailCutGraceTimer = Math.max(rCar.trailCutGraceTimer, bumpGrace);
                         if (moveBlue) bCar.pushTrailPoint(true);
                         if (moveRed) rCar.pushTrailPoint(true);
-                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) {
+                        if (isOnline && (bCar === localCar || rCar === localCar)) {
                                 this._onlineForceSyncNow = true;
                         }
                         if (!isQuiet && bCar.carBumpCooldown <= 0 && rCar.carBumpCooldown <= 0) {
@@ -22583,9 +23431,72 @@
                         }
                         return true;
                 }
+                resolveCarToCarCollision(isQuiet = false) {
+                        const cars = this.getActiveCars();
+                        let collided = false;
+                        for (let i = 0; i < cars.length; i++) {
+                                for (let j = i + 1; j < cars.length; j++) {
+                                        if (this.resolveCarPairCollision(cars[i], cars[j], isQuiet)) {
+                                                collided = true;
+                                        }
+                                }
+                        }
+                        return collided;
+                }
                 evaluateCollisions() {
                         if (this.state !== 'active' || this.roundResolved) { return true; }
                         if (this.roundElapsed < CONFIG.COLLISION.gracePeriod) { return false; }
+                        if (this.isMultiOnlineMode()) {
+                                if (!this.isOnlineHost()) return false;
+                                const activeCars = this.getActiveCars();
+                                // Trail crossings (friendly fire disabled in 2v2!)
+                                for (const attacker of activeCars) {
+                                        if (!attacker || !attacker.alive) continue;
+                                        for (const victim of activeCars) {
+                                                if (!victim || !victim.alive) continue;
+                                                if (this.areFriendly(attacker.palette.id, victim.palette.id)) continue;
+                                                const cross = this.findFirstTrailCrossing(attacker, victim);
+                                                if (!cross) continue;
+                                                if (victim.hasShield) {
+                                                        if (victim.trailDeflectCooldown <= 0) {
+                                                                victim.trailDeflectCooldown = CONFIG.POWERUPS.deflectFxCooldown;
+                                                                this.effects.spawnShieldDeflect(cross.x, cross.y, victim.palette);
+                                                                this.sound.playShieldDeflect();
+                                                        }
+                                                        continue;
+                                                }
+                                                if (victim.shieldInvulnTimer > 0 || victim.trailCutGraceTimer > 0 || attacker.trailCutGraceTimer > 0) continue;
+                                                if (this.handleMultiPlayerElimination(victim.palette.id, attacker.palette.id, 'trail', cross.x, cross.y, () => {
+                                                        this.effects.spawnLineCrossFlash(cross.x, cross.y, attacker.palette, victim.palette);
+                                                        this.sound.playLineCross();
+                                                })) {
+                                                        return true;
+                                                }
+                                        }
+                                }
+                                if (this.evaluateWeaponHits()) { return true; }
+                                for (const car of activeCars) {
+                                        if (!car || !car.alive) continue;
+                                        let hit = this.checkDangerBoxHit(car);
+                                        if (hit && car.hasShield) {
+                                                this.bounceCarOffDangerZone(car);
+                                                this.shatterCarShield(car, hit.x, hit.y, {
+                                                        hazardImmunity: CONFIG.POWERUPS.dangerHazardImmunityDuration, invulnDuration: 0,
+                                                });
+                                                hit = null;
+                                        }
+                                        if (hit) {
+                                                if (this.handleMultiPlayerElimination(car.palette.id, null, 'danger', hit.x, hit.y, () => {
+                                                        this.effects.spawnDangerBlast(hit.x, hit.y, car.palette);
+                                                        this.sound.playDangerExplosion();
+                                                        this.sound.playCrowdOohGasp();
+                                                })) {
+                                                        return true;
+                                                }
+                                        }
+                                }
+                                return false;
+                        }
                         const blueCross = this.findFirstTrailCrossing(this.blueCar, this.redCar);
                         const redCross = this.findFirstTrailCrossing(this.redCar, this.blueCar);
                         let effectiveBlueCross = null;
@@ -23076,6 +23987,10 @@
                                 this.syncTimerHud();
                                 if (this.roundTimeRemaining <= 0) {
                                         const bounds = this.arena.bounds;
+                                        if (this.isMultiOnlineMode()) {
+                                                this.finishMultiMatch(bounds.centerX, bounds.centerY);
+                                                return;
+                                        }
                                         this.resolveRoundElimination({
                                                 winner: 'draw',
                                                 outcome: {
@@ -23102,9 +24017,11 @@
                                         }
                                 }
                                 const isOnline = this.redControlMode === RED_CONTROLLER.ONLINE_1V1;
+                                const isMultiOnline = this.isMultiOnlineMode();
                                 const localOnlineSlot = isOnline ? this.getLocalOnlineSlot() : 'blue';
+                                const isOnlineNonHost = isOnline && !this.isOnlineHost();
                                 const isOnlineJoiner = isOnline && localOnlineSlot === 'red';
-                                if (isOnlineJoiner) {
+                                if (isOnlineNonHost) {
                                         if (this.activeEvent) {
                                                 this.activeEvent.remaining -= dt;
                                                 if (this.activeEvent.remaining <= 0) { this.activeEvent = null; }
@@ -23116,7 +24033,7 @@
                                 const isSurge = this.activeEvent && this.activeEvent.type === 'surge';
                                 this.arena.update(dt, true, this.dangerBox.growthProgress, this.blueCar, this.redCar, this.effects);
                                 this.dangerBox.update(dt, true, this.arena.bounds.minDim, this.isOvertime);
-                                this.powerUps.update(dt, true, this.arena.bounds, this.dangerBox, this.blueCar, this.redCar, isSurge, this.arena, !isOnlineJoiner);
+                                this.powerUps.update(dt, true, this.arena.bounds, this.dangerBox, this.blueCar, this.redCar, isSurge, this.arena, !isOnlineNonHost);
                                 const isLocal2p = this.redControlMode === RED_CONTROLLER.LOCAL_2P;
                                 const isChase = this.cameraMode === CAMERA_MODES.CHASE;
                                 const localSens = this.getEffectiveSteerMultiplier();
@@ -23124,57 +24041,80 @@
                                 const dead = (v) => (isChase && Math.abs(v) < 0.06 ? 0 : v);
                                 let blueSteer = this.getBlueSteerInput();
                                 const redDecision = this.getRedDecision(dt);
-                                if (isOnlineJoiner) {
-                                        redDecision.steer = clamp(dead(redDecision.steer), -steerMax, steerMax);
+                                let localOnlineSteer = 0;
+                                const localOnlineRev = this.pressedKeys.has('KeyS') || this.pressedKeys.has('ArrowDown');
+                                if (isOnline) {
+                                        localOnlineSteer = clamp(dead(this.getRawLocalSteerInput() * localSens), -steerMax, steerMax);
+                                        if (isOnlineJoiner) redDecision.steer = localOnlineSteer;
+                                        else if (localOnlineSlot === 'blue') blueSteer = localOnlineSteer;
                                 } else {
-                                        blueSteer = clamp(dead(blueSteer) * (isOnline ? 1 : localSens), -steerMax, steerMax);
+                                        blueSteer = clamp(dead(blueSteer) * localSens, -steerMax, steerMax);
                                         if (isLocal2p) {
                                                 redDecision.steer = clamp(dead(redDecision.steer) * localSens, -steerMax, steerMax);
                                         }
                                 }
                                 if (isOnline && this.net1v1) {
-                                        const localSteer = isOnlineJoiner ? redDecision.steer : blueSteer;
-                                        const localRev = this.pressedKeys.has('KeyS') || this.pressedKeys.has('ArrowDown');
-                                        const steerBucket = Math.abs(localSteer) < 0.06 ? 0 : (localSteer > 0 ? 1 : -1);
-                                        if (steerBucket !== this._lastOnlineSteerBucket || localRev !== this._lastOnlineRevState) {
+                                        const steerBucket = Math.abs(localOnlineSteer) < 0.06 ? 0 : (localOnlineSteer > 0 ? 1 : -1);
+                                        if (steerBucket !== this._lastOnlineSteerBucket || localOnlineRev !== this._lastOnlineRevState) {
                                                 this._lastOnlineSteerBucket = steerBucket;
-                                                this._lastOnlineRevState = localRev;
+                                                this._lastOnlineRevState = localOnlineRev;
                                                 this._onlineForceSyncNow = true;
                                         }
-                                        this.net1v1.sendInput(localSteer, false, localRev);
+                                        this.net1v1.sendInput(localOnlineSteer, false, localOnlineRev);
                                         this.net1v1.consumeRemoteSkill(); // drained; skills/projectiles arrive via discrete projectile_fired / skill_used events
                                 }
                                 // Eliminate remote kart physics-vs-network tug-of-war: local kart runs full physics,
-                                // synced remote kart runs visual-only timers and is driven cleanly by interpolateOnlineState!
+                                // synced remote karts run visual-only timers and are driven cleanly by interpolateOnlineState!
                                 if (isOnline) { this.consumePendingOnlineSnapshot(); }
-                                const hasRemoteSync = Boolean(isOnline && this._remoteSyncBuffer && this._remoteSyncBuffer.car);
-                                if (isOnline && hasRemoteSync) {
-                                        if (isOnlineJoiner) {
-                                                this.blueCar.updateRemoteVisuals(dt, isOverdrive);
-                                                this.redCar.update(dt, redDecision.steer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getRedReverseInput());
-                                        } else {
-                                                this.blueCar.update(dt, blueSteer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getBlueReverseInput());
-                                                this.redCar.updateRemoteVisuals(dt, isOverdrive);
+                                if (isMultiOnline) {
+                                        const localCar = this.getCarBySlot(localOnlineSlot);
+                                        for (const slot of this.getActiveSlots()) {
+                                                const car = this.getCarBySlot(slot);
+                                                if (!car) continue;
+                                                if (car === localCar) {
+                                                        car.update(dt, localOnlineSteer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, localOnlineRev);
+                                                } else if (this._remoteSyncBuffers && this._remoteSyncBuffers[slot] && this._remoteSyncBuffers[slot].car) {
+                                                        car.updateRemoteVisuals(dt, isOverdrive);
+                                                } else {
+                                                        const rSteer = (this.net1v1 && typeof this.net1v1.getRemoteSteer === 'function') ? this.net1v1.getRemoteSteer(slot) : 0;
+                                                        const rRev = (this.net1v1 && typeof this.net1v1.getRemoteReversing === 'function') ? this.net1v1.getRemoteReversing(slot) : false;
+                                                        car.update(dt, rSteer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, rRev);
+                                                }
                                         }
                                         this.interpolateOnlineState(dt);
+                                        this.tickMultiRespawns(dt);
                                 } else {
-                                        this.blueCar.update(dt, blueSteer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getBlueReverseInput());
-                                        this.redCar.update(dt, redDecision.steer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getRedReverseInput());
-                                        if (isOnline) { this.interpolateOnlineState(dt); }
+                                        const hasRemoteSync = Boolean(isOnline && this._remoteSyncBuffer && this._remoteSyncBuffer.car);
+                                        if (isOnline && hasRemoteSync) {
+                                                if (isOnlineJoiner) {
+                                                        this.blueCar.updateRemoteVisuals(dt, isOverdrive);
+                                                        this.redCar.update(dt, redDecision.steer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getRedReverseInput());
+                                                } else {
+                                                        this.blueCar.update(dt, blueSteer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getBlueReverseInput());
+                                                        this.redCar.updateRemoteVisuals(dt, isOverdrive);
+                                                }
+                                                this.interpolateOnlineState(dt);
+                                        } else {
+                                                this.blueCar.update(dt, blueSteer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getBlueReverseInput());
+                                                this.redCar.update(dt, redDecision.steer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getRedReverseInput());
+                                                if (isOnline) { this.interpolateOnlineState(dt); }
+                                        }
                                 }
                                 this.resolveCarToCarCollision(false);
                                 this.handleArenaInteractions(false, false, dt);
-                                if (redDecision.fireRocket) { this.tryFireRocketFor(this.redCar); }
-                                if (redDecision.dropBomb) { this.tryDropBombFor(this.redCar); }
-                                if (redDecision.useTactical) { this.tryUseTacticalFor(this.redCar); }
-                                this.weapons.update(dt, this.arena.bounds, this.dangerBox, this.blueCar, this.redCar, this.effects, this.arena.pillars, this.arena.barriers, this.arena.angledPillars, this.sound);
+                                if (!isMultiOnline) {
+                                        if (redDecision.fireRocket) { this.tryFireRocketFor(this.redCar); }
+                                        if (redDecision.dropBomb) { this.tryDropBombFor(this.redCar); }
+                                        if (redDecision.useTactical) { this.tryUseTacticalFor(this.redCar); }
+                                }
+                                this.weapons.update(dt, this.arena.bounds, this.dangerBox, this.blueCar, this.redCar, this.effects, this.arena.pillars, this.arena.barriers, this.arena.angledPillars, this.sound, this.getActiveCars(), (a, b) => this.areFriendly(a, b));
                                 this.tactical.update(dt, this);
                                 this.handlePowerUpPickups();
                                 this.syncArsenalHud();
                                 const ended = this.evaluateCollisions();
                                 if (!ended) { this.evaluateNearMisses(); }
                                 if (isOnline && this.net1v1 && this.net1v1.isConnected()) {
-                                        const localCarForSync = isOnlineJoiner ? this.redCar : this.blueCar;
+                                        const localCarForSync = this.getCarBySlot(localOnlineSlot);
                                         if (localCarForSync && localCarForSync._hadWallBounce) {
                                                 this._onlineForceSyncNow = true;
                                                 localCarForSync._hadWallBounce = false;
@@ -23285,16 +24225,19 @@
                                         this.dangerBox.draw(ctx, bounds.centerX, bounds.centerY, false, this.arena.mapConfig.dangerShape, this.arena.mapConfig.dangerStyle || 'lava');
                                         ctx.restore();
                                 } else { this.dangerBox.draw(ctx, bounds.centerX, bounds.centerY, isActive, this.arena.mapConfig.dangerShape, this.arena.mapConfig.dangerStyle || 'lava'); }
-                                this.tactical.draw(ctx, [this.blueCar, this.redCar]);
+                                const activeCars = this.getActiveCars();
+                                const isFfaMode = this.onlineMatchMode === 'ffa';
+                                this.tactical.draw(ctx, activeCars, isFfaMode);
                                 this.powerUps.draw(ctx, bounds.minDim);
-                                this.weapons.draw(ctx);
+                                this.weapons.draw(ctx, isFfaMode);
                                 this.effects.drawDriftMarks(ctx, this.arena.mapId);
-                                this.blueCar.drawTrail(ctx);
-                                this.redCar.drawTrail(ctx);
+                                for (const car of activeCars) {
+                                        if (car) car.drawTrail(ctx);
+                                }
                                 if (isCelebration) {
                                         const { length: L } = Car.getDimensions(bounds.minDim);
                                         const ringPulse = 0.5 + 0.5 * Math.sin(this.celebrationElapsed * 6.5);
-                                        for (const car of [this.blueCar, this.redCar]) {
+                                        for (const car of activeCars) {
                                                 if (!car.alive) continue;
                                                 ctx.save(); ctx.strokeStyle = car.palette.neon; ctx.shadowColor = car.palette.neon; ctx.shadowBlur = 20; ctx.lineWidth = 3.0;
                                                 ctx.beginPath(); ctx.arc(car.x, car.y, L * (0.9 + 0.16 * ringPulse), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -23305,7 +24248,7 @@
                                 if (isCutscene && cutP >= revStart && cutP <= revEnd) {
                                         const rev = Math.sin(this.cutsceneElapsed * 70) * 2.4;
                                         const rT = clamp((cutP - revStart) / (revEnd - revStart), 0, 1);
-                                        for (const car of [this.blueCar, this.redCar]) {
+                                        for (const car of activeCars) {
                                                 const bx = -Math.cos(car.headingAngle), by = -Math.sin(car.headingAngle);
                                                 ctx.save(); ctx.translate(car.x + rev * (car === this.blueCar ? 1 : -1), car.y);
                                                 ctx.strokeStyle = car.palette.neon; ctx.globalAlpha = (1 - rT) * 0.85; ctx.lineWidth = 2.6;
@@ -23324,26 +24267,23 @@
                                 if (isCelebration && this.celebrationElapsed < 1.5) {
                                         const rT = (this.celebrationElapsed * 1.4) % 1;
                                         const rev = Math.sin(this.celebrationElapsed * 62) * 2.0;
-                                        for (const car of [this.blueCar, this.redCar]) {
+                                        for (const car of activeCars) {
                                                 if (!car.alive) continue;
                                                 ctx.save(); ctx.translate(car.x + rev, car.y);
                                                 ctx.strokeStyle = car.palette.neon; ctx.globalAlpha = (1 - rT) * 0.72; ctx.lineWidth = 2.4;
                                                 ctx.beginPath(); ctx.arc(0, 0, 18 + rT * 48, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
                                         }
                                 }
-                                ctx.save();
-                                ctx.globalAlpha = 1;
-                                ctx.globalCompositeOperation = 'source-over';
-                                ctx.shadowBlur = 0;
-                                this.blueCar.draw(ctx, bounds, isActive, this.dangerBox, is2P, this.arena);
-                                ctx.restore();
-                                ctx.save();
-                                ctx.globalAlpha = 1;
-                                ctx.globalCompositeOperation = 'source-over';
-                                ctx.shadowBlur = 0;
-                                this.redCar.draw(ctx, bounds, isActive, this.dangerBox, is2P, this.arena);
-                                ctx.restore();
-                                this.tactical.drawOverlay(ctx, [this.blueCar, this.redCar]);
+                                for (const car of activeCars) {
+                                        if (!car) continue;
+                                        ctx.save();
+                                        ctx.globalAlpha = 1;
+                                        ctx.globalCompositeOperation = 'source-over';
+                                        ctx.shadowBlur = 0;
+                                        car.draw(ctx, bounds, isActive, this.dangerBox, is2P, this.arena);
+                                        ctx.restore();
+                                }
+                                this.tactical.drawOverlay(ctx, activeCars);
                                 if (isCutscene) { this.drawCutsceneActors(ctx, bounds, cutP, splitB, inColdOpen ? this.cutsceneElapsed : -1); }
                                 if (isCelebration && this.celebrationElapsed >= 1.5 && this.celebrationElapsed < 7.6) { this.drawCelebrationExitActors(ctx, bounds); }
                                 this.effects.draw(ctx);

@@ -41,12 +41,72 @@ const VALID_MAP_IDS = new Set([
   'void_reactor',
 ]);
 const VALID_ARENA_THEMES = new Set(['day_turf']);
+const VALID_MATCH_MODES = new Set(['1v1', '2v2', 'ffa']);
+const VALID_SLOTS = new Set(['blue', 'cyan', 'red', 'orange']);
 const VALID_BEST_OF = new Set([3, 5, 7]);
 const STALE_ROOM_MS = 10 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 60 * 1000;
 const HEARTBEAT_INTERVAL_MS = 30 * 1000;
 const MAX_PAYLOAD_BYTES = 16384;
 const MAX_WS_BUFFERED_BYTES = 16384; // drop intermediate state relays if a slow client backs up
+
+function sanitizeMatchMode(raw) {
+  const m = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return VALID_MATCH_MODES.has(m) ? m : '1v1';
+}
+
+function getMaxPlayersForMode(matchMode) {
+  return matchMode === '1v1' ? 2 : 4;
+}
+
+function getSlotOrderForMode(matchMode) {
+  if (matchMode === '2v2') return ['blue', 'red', 'cyan', 'orange'];
+  if (matchMode === 'ffa') return ['blue', 'cyan', 'red', 'orange'];
+  return ['blue', 'red'];
+}
+
+function getSlotMeta(slot, matchMode = '1v1') {
+  if (matchMode === '1v1') {
+    if (slot === 'red') return { slot: 'red', slotIndex: 1, label: 'P2', team: 'red' };
+    return { slot: 'blue', slotIndex: 0, label: 'P1', team: 'blue' };
+  }
+  const map = {
+    blue: { slot: 'blue', slotIndex: 0, label: 'P1', team: matchMode === 'ffa' ? 'blue' : 'blue' },
+    cyan: { slot: 'cyan', slotIndex: 1, label: 'P2', team: matchMode === 'ffa' ? 'cyan' : 'blue' },
+    red: { slot: 'red', slotIndex: 2, label: 'P3', team: matchMode === 'ffa' ? 'red' : 'red' },
+    orange: { slot: 'orange', slotIndex: 3, label: 'P4', team: matchMode === 'ffa' ? 'orange' : 'red' },
+  };
+  return map[slot] || map.blue;
+}
+
+function pickNextSlot(room) {
+  const order = getSlotOrderForMode(room.matchMode || '1v1');
+  for (const s of order) {
+    if (!room.players.has(s)) return s;
+  }
+  return null;
+}
+
+function buildRoomRoster(room) {
+  const mode = room.matchMode || '1v1';
+  const hostSlot = room.hostSlot || 'blue';
+  const list = [];
+  for (const [slot, entry] of room.players.entries()) {
+    const meta = getSlotMeta(slot, mode);
+    list.push({
+      slot,
+      slotIndex: meta.slotIndex,
+      label: meta.label,
+      team: meta.team,
+      playerName: entry.playerName || meta.label,
+      kartId: entry.kartId || 'default',
+      ready: Boolean(entry.ready),
+      isHost: slot === hostSlot,
+    });
+  }
+  list.sort((a, b) => a.slotIndex - b.slotIndex);
+  return list;
+}
 
 function round2(n) {
   return Math.round(n * 100) / 100;
@@ -243,27 +303,41 @@ function broadcastRoomState(room, eventType = 'room_state', extraBySlot = null) 
   touchRoom(room);
   const playerCount = room.players.size;
   const readyCount = getReadyCount(room);
+  const matchMode = room.matchMode || '1v1';
+  const maxPlayers = room.maxPlayers || getMaxPlayersForMode(matchMode);
+  const hostSlot = room.hostSlot || (room.players.has('blue') ? 'blue' : (room.players.keys().next().value || 'blue'));
+  room.hostSlot = hostSlot;
+  const roster = buildRoomRoster(room);
+  const hostEntry = room.players.get(hostSlot);
   for (const [slot, entry] of room.players.entries()) {
-    const otherSlot = slot === 'blue' ? 'red' : 'blue';
-    const other = room.players.get(otherSlot) || null;
+    let other = null;
+    for (const [oSlot, oEntry] of room.players.entries()) {
+      if (oSlot !== slot) { other = oEntry; break; }
+    }
     const type = (extraBySlot && extraBySlot[slot]) || eventType;
+    const allOthersReady = playerCount >= 2 && readyCount >= (entry.ready ? playerCount : playerCount - 1);
     safeSend(entry.ws, {
       type,
       roomCode: room.code,
       roomMode: room.roomMode || 'custom',
+      matchMode,
+      maxPlayers,
+      hostSlot,
       slot,
+      slotIndex: getSlotMeta(slot, matchMode).slotIndex,
       players: playerCount,
       readyCount,
       localReady: Boolean(entry.ready),
-      remoteReady: Boolean(other && other.ready),
+      remoteReady: Boolean(matchMode === '1v1' ? (other && other.ready) : allOthersReady),
       started: Boolean(room.started),
       mapId: room.mapId,
       arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
       rules: room.rules,
       roundEndsAt: Number.isFinite(room.roundEndsAt) ? room.roundEndsAt : 0,
-      hostName: room.players.has('blue') ? room.players.get('blue').playerName : '',
+      hostName: hostEntry ? hostEntry.playerName : '',
       opponentName: other ? other.playerName : '',
       opponentKartId: other ? other.kartId : '',
+      roster,
     });
   }
 }
@@ -272,6 +346,14 @@ function broadcastAll(room, payload) {
   touchRoom(room);
   for (const entry of room.players.values()) {
     safeSend(entry.ws, payload);
+  }
+}
+
+function broadcastToOthers(room, senderWs, payload, dropIfBusy = false) {
+  touchRoom(room);
+  for (const entry of room.players.values()) {
+    if (!entry || !entry.ws || entry.ws === senderWs) continue;
+    safeSend(entry.ws, payload, dropIfBusy);
   }
 }
 
@@ -286,29 +368,132 @@ function leaveCurrentRoom(ws, notifyOpponent = true, reason = 'disconnect') {
   if (!room) return;
   const wasActiveMatch = Boolean(room.started);
   const current = room.players.get(slot);
+  const leftName = current ? current.playerName : slot.toUpperCase();
   if (current && current.ws === ws) {
     room.players.delete(slot);
-  }
-  room.started = false;
-  room.roundEndsAt = 0;
-  room.roundStartedAt = 0;
-  for (const entry of room.players.values()) {
-    entry.ready = false;
   }
   if (room.players.size === 0) {
     rooms.delete(code);
     return;
   }
+  // Migrate hostSlot if Host disconnected so remaining players can keep fighting cleanly
+  if (room.hostSlot === slot || !room.players.has(room.hostSlot)) {
+    const order = getSlotOrderForMode(room.matchMode || '1v1');
+    let nextHost = '';
+    for (const s of order) {
+      if (room.players.has(s)) { nextHost = s; break; }
+    }
+    room.hostSlot = nextHost || room.players.keys().next().value;
+  }
   touchRoom(room);
+  const matchMode = room.matchMode || '1v1';
+  const roster = buildRoomRoster(room);
+
+  // During active 2v2 / FFA matches, continue seamlessly if opponents remain; forfeit only if opposing team or all rivals left
+  if (wasActiveMatch && matchMode !== '1v1') {
+    let shouldForfeit = false;
+    let forfeitWinner = null;
+    if (matchMode === '2v2') {
+      let blueLeft = 0;
+      let redLeft = 0;
+      for (const s of room.players.keys()) {
+        if (s === 'blue' || s === 'cyan') blueLeft += 1;
+        else redLeft += 1;
+      }
+      if (blueLeft === 0 || redLeft === 0) {
+        shouldForfeit = true;
+        forfeitWinner = blueLeft > 0 ? 'blue' : 'red';
+      }
+    } else if (matchMode === 'ffa') {
+      if (room.players.size <= 1) {
+        shouldForfeit = true;
+        forfeitWinner = room.players.keys().next().value || 'blue';
+      }
+    }
+    if (!shouldForfeit) {
+      if (notifyOpponent) {
+        for (const [remainingSlot, entry] of room.players.entries()) {
+          safeSend(entry.ws, {
+            type: 'player_left',
+            leftSlot: slot,
+            leftName,
+            reason: String(reason || 'disconnect').slice(0, 20),
+            roomCode: room.code,
+            matchMode,
+            maxPlayers: room.maxPlayers || 4,
+            hostSlot: room.hostSlot,
+            slot: remainingSlot,
+            players: room.players.size,
+            roster,
+          });
+        }
+      }
+      return;
+    }
+    room.started = false;
+    room.roundEndsAt = 0;
+    room.roundStartedAt = 0;
+    if (notifyOpponent) {
+      for (const [remainingSlot, entry] of room.players.entries()) {
+        safeSend(entry.ws, {
+          type: 'opponent_left',
+          forfeitWin: true,
+          winner: forfeitWinner,
+          leftSlot: slot,
+          leftName,
+          reason: String(reason || 'disconnect').slice(0, 20),
+          roomCode: room.code,
+          roomMode: room.roomMode || 'custom',
+          matchMode,
+          maxPlayers: room.maxPlayers || 4,
+          hostSlot: room.hostSlot,
+          slot: remainingSlot,
+          players: 0,
+          readyCount: 0,
+          localReady: false,
+          remoteReady: false,
+          mapId: room.mapId,
+          arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
+          rules: room.rules,
+          roster,
+        });
+        if (entry && entry.ws) {
+          entry.ws._dangerRoomCode = '';
+          entry.ws._dangerSlot = null;
+        }
+      }
+    }
+    rooms.delete(code);
+    return;
+  }
+
+  // Standard 1v1 or pre-match lobby leave
+  room.started = false;
+  room.roundEndsAt = 0;
+  room.roundStartedAt = 0;
+  for (const entry of room.players.values()) {
+    if (wasActiveMatch) entry.ready = false;
+  }
+  if (!wasActiveMatch && matchMode !== '1v1') {
+    if (notifyOpponent) {
+      broadcastRoomState(room, 'room_state');
+    }
+    return;
+  }
   if (notifyOpponent) {
     for (const [remainingSlot, entry] of room.players.entries()) {
       safeSend(entry.ws, {
         type: 'opponent_left',
         forfeitWin: wasActiveMatch,
         winner: wasActiveMatch ? remainingSlot : null,
+        leftSlot: slot,
+        leftName,
         reason: String(reason || 'disconnect').slice(0, 20),
         roomCode: room.code,
         roomMode: room.roomMode || 'custom',
+        matchMode,
+        maxPlayers: room.maxPlayers || getMaxPlayersForMode(matchMode),
+        hostSlot: room.hostSlot,
         slot: remainingSlot,
         players: wasActiveMatch ? 0 : room.players.size,
         readyCount: 0,
@@ -317,6 +502,7 @@ function leaveCurrentRoom(ws, notifyOpponent = true, reason = 'disconnect') {
         mapId: room.mapId,
         arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
         rules: room.rules,
+        roster,
       });
       if (wasActiveMatch && entry && entry.ws) {
         entry.ws._dangerRoomCode = '';
@@ -356,7 +542,7 @@ function cleanupStaleRooms() {
   }
 }
 
-function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
+function sanitizeStateSnapshot(raw, fromSlot = 'blue', isHost = false) {
   if (!raw || typeof raw !== 'object') return null;
   const snapCar = (c) => {
     if (!c || typeof c !== 'object') return null;
@@ -407,19 +593,33 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
     if (typeof c.ts === 'string' && c.ts) outCar.ts = c.ts.slice(0, 16);
     return outCar;
   };
-  const ownerCar = snapCar(raw.car || (fromSlot === 'red' ? raw.red : raw.blue));
+  const ownerCar = snapCar(raw.car || raw[fromSlot]);
   if (!ownerCar) return null;
   const out = { car: ownerCar };
   if (Number(raw.n) === 1 || ownerCar.n === 1) out.n = 1;
-  // Only Host ('blue') is authoritative for arena hazard, round clock, scores, events, and pickups
-  if (fromSlot === 'blue') {
+  // Only current room Host is authoritative for arena hazard, round clock, scores, events, and pickups
+  if (isHost) {
     if (Number.isFinite(Number(raw.ds))) out.ds = round4(clampNum(raw.ds, 0, 2, 0));
     if (Number.isFinite(Number(raw.dangerSize))) out.dangerSize = round2(clampNum(raw.dangerSize, 0, 6000, 0));
     if (Number.isFinite(Number(raw.dangerProgress))) out.dangerProgress = round2(clampNum(raw.dangerProgress, 0, 1, 0));
     if (Number.isFinite(Number(raw.roundTime))) out.roundTime = round2(clampNum(raw.roundTime, 0, 600, 90));
     if (Number.isFinite(Number(raw.currentRound))) out.currentRound = Math.max(1, Math.min(9, Math.floor(Number(raw.currentRound) || 1)));
-    if (Number.isFinite(Number(raw.blueScore))) out.blueScore = Math.max(0, Math.min(9, Math.floor(Number(raw.blueScore) || 0)));
-    if (Number.isFinite(Number(raw.redScore))) out.redScore = Math.max(0, Math.min(9, Math.floor(Number(raw.redScore) || 0)));
+    if (Number.isFinite(Number(raw.blueScore))) out.blueScore = Math.max(0, Math.min(99, Math.floor(Number(raw.blueScore) || 0)));
+    if (Number.isFinite(Number(raw.redScore))) out.redScore = Math.max(0, Math.min(99, Math.floor(Number(raw.redScore) || 0)));
+    if (Number.isFinite(Number(raw.teamBlueScore))) out.teamBlueScore = Math.max(0, Math.min(99, Math.floor(Number(raw.teamBlueScore) || 0)));
+    if (Number.isFinite(Number(raw.teamRedScore))) out.teamRedScore = Math.max(0, Math.min(99, Math.floor(Number(raw.teamRedScore) || 0)));
+    if (raw.scores && typeof raw.scores === 'object') {
+      const cleanScores = {};
+      for (const s of VALID_SLOTS) {
+        if (raw.scores[s] && typeof raw.scores[s] === 'object') {
+          cleanScores[s] = {
+            k: Math.max(0, Math.min(99, Math.floor(Number(raw.scores[s].k) || 0))),
+            d: Math.max(0, Math.min(99, Math.floor(Number(raw.scores[s].d) || 0))),
+          };
+        }
+      }
+      out.scores = cleanScores;
+    }
     if (raw.isOvertime) out.isOvertime = 1;
     if (raw.isSuddenDeath) out.isSuddenDeath = 1;
     if (Number.isFinite(Number(raw.roundEndsAt)) && Number(raw.roundEndsAt) > 0) out.roundEndsAt = Math.floor(Number(raw.roundEndsAt));
@@ -490,14 +690,68 @@ function handleWsMessage(ws, raw) {
     const kartId = typeof msg.kartId === 'string' ? msg.kartId.slice(0, 24) : 'default';
     const mapId = sanitizeMapId(msg.mapId);
     const arenaTheme = sanitizeArenaTheme(msg.arenaTheme);
+    const matchMode = sanitizeMatchMode(msg.matchMode);
+    const maxPlayers = getMaxPlayersForMode(matchMode);
     const rules = sanitizeRules(msg.rules);
 
-    // Pair immediately with the oldest waiting live socket
+    // For 4-player modes (2v2 / ffa), first check if an open non-started quick room has a free slot
+    if (maxPlayers > 2) {
+      let openRoom = null;
+      for (const candidateRoom of rooms.values()) {
+        if (
+          candidateRoom.roomMode === 'quick' &&
+          candidateRoom.matchMode === matchMode &&
+          !candidateRoom.started &&
+          candidateRoom.players.size > 0 &&
+          candidateRoom.players.size < candidateRoom.maxPlayers
+        ) {
+          openRoom = candidateRoom;
+          break;
+        }
+      }
+      if (openRoom) {
+        const slot = pickNextSlot(openRoom);
+        if (slot) {
+          openRoom.players.set(slot, { ws, playerName, kartId, ready: true });
+          ws._dangerRoomCode = openRoom.code;
+          ws._dangerSlot = slot;
+          broadcastRoomState(openRoom, 'room_state', { [slot]: 'joined' });
+          if (openRoom.players.size >= openRoom.maxPlayers) {
+            openRoom.started = true;
+            if (openRoom.pickedPowerUps) openRoom.pickedPowerUps.clear();
+            openRoom.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
+            broadcastAll(openRoom, {
+              type: 'start',
+              roomCode: openRoom.code,
+              roomMode: 'quick',
+              matchMode: openRoom.matchMode,
+              maxPlayers: openRoom.maxPlayers,
+              hostSlot: openRoom.hostSlot,
+              mapId: openRoom.mapId,
+              arenaTheme: openRoom.arenaTheme,
+              rules: openRoom.rules,
+              roundEndsAt: openRoom.roundEndsAt,
+              roundDuration: DEFAULT_ROUND_DURATION_SEC,
+              roster: buildRoomRoster(openRoom),
+            });
+          }
+          return;
+        }
+      }
+    }
+
+    // Pair immediately with the oldest waiting live socket matching the same matchMode
     let partner = null;
-    while (quickMatchQueue.length > 0) {
-      const candidate = quickMatchQueue.shift();
-      if (candidate && candidate.ws && candidate.ws !== ws && candidate.ws.readyState === 1) {
-        partner = candidate;
+    for (let i = 0; i < quickMatchQueue.length; i += 1) {
+      const candidate = quickMatchQueue[i];
+      if (
+        candidate &&
+        candidate.ws &&
+        candidate.ws !== ws &&
+        candidate.ws.readyState === 1 &&
+        (candidate.matchMode || '1v1') === matchMode
+      ) {
+        partner = quickMatchQueue.splice(i, 1)[0];
         break;
       }
     }
@@ -505,27 +759,32 @@ function handleWsMessage(ws, raw) {
     if (partner) {
       const code = generateRoomCode();
       const now = Date.now();
-      const roundEndsAt = now + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
+      const autoStartNow = maxPlayers === 2;
+      const roundEndsAt = autoStartNow ? (now + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000) : 0;
       const room = {
         code,
         roomMode: 'quick',
+        matchMode,
+        maxPlayers,
+        hostSlot: 'blue',
         mapId: partner.mapId || mapId || DEFAULT_MAP_ID,
         arenaTheme: partner.arenaTheme || arenaTheme || DEFAULT_ARENA_THEME,
         rules: partner.rules || rules,
         roundEndsAt,
-        started: true,
+        started: autoStartNow,
         pickedPowerUps: new Set(),
         createdAt: now,
         lastActivityAt: now,
         players: new Map(),
       };
+      const secondSlot = matchMode === 'ffa' ? 'cyan' : 'red';
       room.players.set('blue', {
         ws: partner.ws,
         playerName: partner.playerName,
         kartId: partner.kartId,
         ready: true,
       });
-      room.players.set('red', {
+      room.players.set(secondSlot, {
         ws,
         playerName,
         kartId,
@@ -535,25 +794,33 @@ function handleWsMessage(ws, raw) {
       partner.ws._dangerRoomCode = code;
       partner.ws._dangerSlot = 'blue';
       ws._dangerRoomCode = code;
-      ws._dangerSlot = 'red';
+      ws._dangerSlot = secondSlot;
       broadcastRoomState(room, 'matched');
-      broadcastAll(room, {
-        type: 'start',
-        roomCode: room.code,
-        roomMode: 'quick',
-        mapId: room.mapId,
-        arenaTheme: room.arenaTheme,
-        rules: room.rules,
-        roundEndsAt,
-        roundDuration: DEFAULT_ROUND_DURATION_SEC,
-      });
+      if (autoStartNow) {
+        broadcastAll(room, {
+          type: 'start',
+          roomCode: room.code,
+          roomMode: 'quick',
+          matchMode,
+          maxPlayers,
+          hostSlot: room.hostSlot,
+          mapId: room.mapId,
+          arenaTheme: room.arenaTheme,
+          rules: room.rules,
+          roundEndsAt,
+          roundDuration: DEFAULT_ROUND_DURATION_SEC,
+          roster: buildRoomRoster(room),
+        });
+      }
       return;
     }
 
-    quickMatchQueue.push({ ws, playerName, kartId, mapId, arenaTheme, rules, joinedAt: Date.now() });
+    quickMatchQueue.push({ ws, playerName, kartId, mapId, arenaTheme, matchMode, rules, joinedAt: Date.now() });
     safeSend(ws, {
       type: 'queued',
       roomMode: 'quick',
+      matchMode,
+      maxPlayers,
       position: quickMatchQueue.length,
       queueSize: quickMatchQueue.length,
       mapId,
@@ -577,9 +844,14 @@ function handleWsMessage(ws, raw) {
       return;
     }
     const now = Date.now();
+    const matchMode = sanitizeMatchMode(msg.matchMode);
+    const maxPlayers = getMaxPlayersForMode(matchMode);
     const room = {
       code,
       roomMode: 'custom',
+      matchMode,
+      maxPlayers,
+      hostSlot: 'blue',
       mapId: sanitizeMapId(msg.mapId),
       arenaTheme: sanitizeArenaTheme(msg.arenaTheme),
       rules: sanitizeRules(msg.rules),
@@ -615,11 +887,20 @@ function handleWsMessage(ws, raw) {
       safeSend(ws, { type: 'error', message: 'ROOM NOT FOUND' });
       return;
     }
-    if (room.players.size >= 2) {
-      safeSend(ws, { type: 'error', message: 'ROOM FULL 2/2' });
+    const maxP = room.maxPlayers || getMaxPlayersForMode(room.matchMode || '1v1');
+    if (room.started) {
+      safeSend(ws, { type: 'error', message: 'MATCH IN PROGRESS' });
       return;
     }
-    const slot = room.players.has('blue') ? 'red' : 'blue';
+    if (room.players.size >= maxP) {
+      safeSend(ws, { type: 'error', message: `ROOM FULL ${maxP}/${maxP}` });
+      return;
+    }
+    const slot = pickNextSlot(room);
+    if (!slot) {
+      safeSend(ws, { type: 'error', message: `ROOM FULL ${maxP}/${maxP}` });
+      return;
+    }
     room.started = false;
     room.players.set(slot, {
       ws,
@@ -641,7 +922,7 @@ function handleWsMessage(ws, raw) {
       safeSend(ws, { type: 'error', message: 'NOT IN ROOM' });
       return;
     }
-    if (slot !== 'blue') {
+    if (slot !== (room.hostSlot || 'blue')) {
       safeSend(ws, { type: 'error', message: 'HOST ONLY' });
       return;
     }
@@ -650,6 +931,14 @@ function handleWsMessage(ws, raw) {
     }
     if (typeof msg.arenaTheme === 'string') {
       room.arenaTheme = sanitizeArenaTheme(msg.arenaTheme);
+    }
+    if (typeof msg.matchMode === 'string' && !room.started) {
+      const nextMode = sanitizeMatchMode(msg.matchMode);
+      const nextMax = getMaxPlayersForMode(nextMode);
+      if (room.players.size <= nextMax) {
+        room.matchMode = nextMode;
+        room.maxPlayers = nextMax;
+      }
     }
     if (msg.rules && typeof msg.rules === 'object') {
       room.rules = sanitizeRules(msg.rules);
@@ -672,7 +961,9 @@ function handleWsMessage(ws, raw) {
       room.started = false;
     }
     broadcastRoomState(room, 'room_state');
-    if (room.players.size === 2 && getReadyCount(room) === 2 && !room.started) {
+    const maxP = room.maxPlayers || getMaxPlayersForMode(room.matchMode || '1v1');
+    const shouldAutoStart = room.players.size === maxP && getReadyCount(room) === maxP && !room.started;
+    if (shouldAutoStart) {
       room.started = true;
       if (room.pickedPowerUps) room.pickedPowerUps.clear();
       room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
@@ -680,11 +971,15 @@ function handleWsMessage(ws, raw) {
         type: 'start',
         roomCode: room.code,
         roomMode: room.roomMode || 'custom',
+        matchMode: room.matchMode || '1v1',
+        maxPlayers: maxP,
+        hostSlot: room.hostSlot || 'blue',
         mapId: room.mapId,
         arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
         rules: room.rules,
         roundEndsAt: room.roundEndsAt,
         roundDuration: DEFAULT_ROUND_DURATION_SEC,
+        roster: buildRoomRoster(room),
       });
     }
     return;
@@ -698,8 +993,18 @@ function handleWsMessage(ws, raw) {
       safeSend(ws, { type: 'error', message: 'NOT IN ROOM' });
       return;
     }
-    if (room.players.size < 2 || getReadyCount(room) < 2) {
+    const matchMode = room.matchMode || '1v1';
+    const maxP = room.maxPlayers || getMaxPlayersForMode(matchMode);
+    if (room.players.size < 2) {
+      safeSend(ws, { type: 'error', message: 'NEED AT LEAST 2 PLAYERS' });
+      return;
+    }
+    if (matchMode === '1v1' && getReadyCount(room) < 2) {
       safeSend(ws, { type: 'error', message: 'WAIT FOR 2/2 READY' });
+      return;
+    }
+    if (matchMode !== '1v1' && slot !== (room.hostSlot || 'blue') && getReadyCount(room) < room.players.size) {
+      safeSend(ws, { type: 'error', message: 'HOST STARTS MATCH' });
       return;
     }
     room.started = true;
@@ -709,11 +1014,15 @@ function handleWsMessage(ws, raw) {
       type: 'start',
       roomCode: room.code,
       roomMode: room.roomMode || 'custom',
+      matchMode,
+      maxPlayers: maxP,
+      hostSlot: room.hostSlot || 'blue',
       mapId: room.mapId,
       arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
       rules: room.rules,
       roundEndsAt: room.roundEndsAt,
       roundDuration: DEFAULT_ROUND_DURATION_SEC,
+      roster: buildRoomRoster(room),
     });
     return;
   }
@@ -722,7 +1031,7 @@ function handleWsMessage(ws, raw) {
     const code = ws._dangerRoomCode || normalizeRoomCode(msg.roomCode);
     const slot = ws._dangerSlot;
     const room = code ? rooms.get(code) : null;
-    if (!room || !slot) return;
+    if (!room || !slot || !VALID_SLOTS.has(slot)) return;
     touchRoom(room);
     const sender = room.players.get(slot);
     const seq = Number.isFinite(Number(msg.seq)) ? Math.floor(Number(msg.seq)) : 0;
@@ -733,11 +1042,9 @@ function handleWsMessage(ws, raw) {
       sender.lastInputSeq = seq;
     }
     const clampedSteer = round2(clampNum(msg.steer, -2, 2, 0));
-    const otherSlot = slot === 'blue' ? 'red' : 'blue';
-    const other = room.players.get(otherSlot);
-    if (!other || other.ws === ws) return;
-    safeSend(other.ws, {
+    broadcastToOthers(room, ws, {
       type: 'input',
+      slot,
       fromSlot: slot,
       seq,
       steer: clampedSteer,
@@ -752,7 +1059,7 @@ function handleWsMessage(ws, raw) {
     const code = ws._dangerRoomCode || normalizeRoomCode(msg.roomCode);
     const slot = ws._dangerSlot;
     const room = code ? rooms.get(code) : null;
-    if (!room || (slot !== 'blue' && slot !== 'red')) return;
+    if (!room || !slot || !VALID_SLOTS.has(slot)) return;
     touchRoom(room);
     const sender = room.players.get(slot);
     const seq = Number.isFinite(Number(msg.seq)) ? Math.floor(Number(msg.seq)) : 0;
@@ -760,13 +1067,12 @@ function handleWsMessage(ws, raw) {
       if (seq <= (sender.lastStateSeq || 0)) return; // drop out-of-order/stale state packet
       sender.lastStateSeq = seq;
     }
-    const snapshot = sanitizeStateSnapshot(msg.snapshot, slot);
+    const isHost = slot === (room.hostSlot || 'blue');
+    const snapshot = sanitizeStateSnapshot(msg.snapshot, slot, isHost);
     if (!snapshot) return;
-    const otherSlot = slot === 'blue' ? 'red' : 'blue';
-    const other = room.players.get(otherSlot);
-    if (!other || other.ws === ws) return; // strictly relay to OTHER player only (never echo back)
     const relayPayload = {
       type: 'state_sync',
+      slot,
       fromSlot: slot,
       seq,
       t: Number.isFinite(Number(msg.t)) ? Math.floor(Number(msg.t)) : Date.now(),
@@ -774,7 +1080,7 @@ function handleWsMessage(ws, raw) {
     };
     const hr = Math.round(clampNum(msg.hr, 0, 120, 0));
     if (hr > 0) relayPayload.hr = hr;
-    safeSend(other.ws, relayPayload, true);
+    broadcastToOthers(room, ws, relayPayload, true); // strictly relay to ALL OTHER players (never echo back)
     return;
   }
 
@@ -782,8 +1088,10 @@ function handleWsMessage(ws, raw) {
     const code = ws._dangerRoomCode || normalizeRoomCode(msg.roomCode);
     const slot = ws._dangerSlot;
     const room = code ? rooms.get(code) : null;
-    if (!room || !slot) return;
+    if (!room || !slot || !VALID_SLOTS.has(slot)) return;
     touchRoom(room);
+    const hostSlot = room.hostSlot || 'blue';
+    const isHost = slot === hostSlot;
     const eventName = typeof msg.event === 'string' ? msg.event.toLowerCase().slice(0, 24) : '';
     const allowedEvents = new Set([
       'round_over',
@@ -796,11 +1104,12 @@ function handleWsMessage(ws, raw) {
       'powerup_pickup',
       'skill_used',
       'projectile_fired',
+      'player_elim',
     ]);
     if (!allowedEvents.has(eventName)) return;
     const rawPayload = msg.payload && typeof msg.payload === 'object' ? { ...msg.payload } : {};
     if (eventName === 'powerup_spawn') {
-      if (slot !== 'blue') return; // Host ('blue') is single authority for powerup spawns
+      if (!isHost) return; // Host is single authority for powerup spawns
       const id = typeof rawPayload.id === 'string' ? rawPayload.id.slice(0, 24) : '';
       const pType = typeof rawPayload.type === 'string' ? rawPayload.type.slice(0, 20) : '';
       if (!id || !pType) return;
@@ -815,10 +1124,7 @@ function handleWsMessage(ws, raw) {
         z: round2(clampNum(rawPayload.z, -5000, 10000, 0)),
         createdAt: Number.isFinite(Number(rawPayload.createdAt)) ? Math.floor(Number(rawPayload.createdAt)) : Date.now(),
       };
-      const other = room.players.get('red');
-      if (other && other.ws !== ws) {
-        safeSend(other.ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanSpawn });
-      }
+      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanSpawn });
       return;
     }
     if (eventName === 'powerup_pickup') {
@@ -834,16 +1140,12 @@ function handleWsMessage(ws, raw) {
       }
       const cleanPickup = {
         id,
-        by: slot === 'blue' ? 'host' : 'joiner',
+        by: isHost ? 'host' : 'joiner',
         slot,
         type: pType,
         variant: typeof rawPayload.variant === 'string' ? rawPayload.variant.slice(0, 16) : '',
       };
-      const otherSlot = slot === 'blue' ? 'red' : 'blue';
-      const other = room.players.get(otherSlot);
-      if (other && other.ws !== ws) {
-        safeSend(other.ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanPickup });
-      }
+      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanPickup });
       return;
     }
     if (eventName === 'skill_used' || eventName === 'projectile_fired') {
@@ -860,17 +1162,41 @@ function handleWsMessage(ws, raw) {
         z: round2(clampNum(rawPayload.z, -5000, 10000, 0)),
         angle: round2(clampNum(rawPayload.angle, -Math.PI * 4, Math.PI * 4, 0)),
       };
-      const otherSlot = slot === 'blue' ? 'red' : 'blue';
-      const other = room.players.get(otherSlot);
-      if (other && other.ws !== ws) {
-        safeSend(other.ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanSkill });
+      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanSkill });
+      return;
+    }
+    if (eventName === 'player_elim') {
+      if (!isHost) return; // Host-authoritative kill/death ledger for 2v2 / FFA
+      const victim = VALID_SLOTS.has(rawPayload.victim) ? rawPayload.victim : '';
+      const killer = VALID_SLOTS.has(rawPayload.killer) ? rawPayload.killer : '';
+      if (!victim) return;
+      const cleanScores = {};
+      if (rawPayload.scores && typeof rawPayload.scores === 'object') {
+        for (const s of VALID_SLOTS) {
+          if (rawPayload.scores[s] && typeof rawPayload.scores[s] === 'object') {
+            cleanScores[s] = {
+              k: Math.max(0, Math.min(99, Math.floor(Number(rawPayload.scores[s].k) || 0))),
+              d: Math.max(0, Math.min(99, Math.floor(Number(rawPayload.scores[s].d) || 0))),
+            };
+          }
+        }
       }
+      const cleanElim = {
+        victim,
+        killer,
+        cause: typeof rawPayload.cause === 'string' ? rawPayload.cause.slice(0, 24) : 'hit',
+        scores: cleanScores,
+        teamBlueScore: Math.max(0, Math.min(99, Math.floor(Number(rawPayload.teamBlueScore) || 0))),
+        teamRedScore: Math.max(0, Math.min(99, Math.floor(Number(rawPayload.teamRedScore) || 0))),
+        impactU: round4(clampNum(rawPayload.impactU, 0, 1, 0.5)),
+        impactV: round4(clampNum(rawPayload.impactV, 0, 1, 0.5)),
+      };
+      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanElim });
       return;
     }
     if (eventName === 'round_started') {
-      if (slot !== 'blue') return; // host-authoritative round clock anchor
+      if (!isHost) return; // host-authoritative round clock anchor
       const nowMs = Date.now();
-      // Guard against duplicate round_started packets inside the same second
       if (room.roundStartedAt && nowMs - room.roundStartedAt < 1000) return;
       room.roundStartedAt = nowMs;
       if (room.pickedPowerUps) room.pickedPowerUps.clear();
@@ -895,19 +1221,16 @@ function handleWsMessage(ws, raw) {
       rawPayload.roundEndsAt = room.roundEndsAt;
       rawPayload.mapId = room.mapId;
       rawPayload.arenaTheme = room.arenaTheme || DEFAULT_ARENA_THEME;
+      rawPayload.matchMode = room.matchMode || '1v1';
+      rawPayload.roster = buildRoomRoster(room);
     }
-    const payload = {
+    broadcastToOthers(room, ws, {
       type: 'match_event',
       roomCode: room.code,
       fromSlot: slot,
       event: eventName,
       payload: rawPayload,
-    };
-    const otherSlot = slot === 'blue' ? 'red' : 'blue';
-    const other = room.players.get(otherSlot);
-    if (other && other.ws !== ws) {
-      safeSend(other.ws, payload);
-    }
+    });
     return;
   }
 

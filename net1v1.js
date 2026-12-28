@@ -21,6 +21,14 @@
   const MAX_CLIENT_BUFFERED_BYTES = 16384; // drop stale intermediate frames instead of queueing
   const CONNECT_RETRY_DELAYS_MS = [2500, 4500, 7000]; // Render free-tier cold-start retries
 
+  const VALID_MATCH_MODES = new Set(['1v1', '2v2', 'ffa']);
+  const VALID_SLOTS = new Set(['blue', 'cyan', 'red', 'orange']);
+
+  function sanitizeMatchMode(raw) {
+    const m = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+    return VALID_MATCH_MODES.has(m) ? m : '1v1';
+  }
+
   function round2(n) {
     return Math.round((Number(n) || 0) * 100) / 100;
   }
@@ -109,9 +117,14 @@
       this.onStateSync = typeof options.onStateSync === 'function' ? options.onStateSync : null;
       this.onMatchEvent = typeof options.onMatchEvent === 'function' ? options.onMatchEvent : null;
       this.onOpponentLeft = typeof options.onOpponentLeft === 'function' ? options.onOpponentLeft : null;
+      this.onPlayerLeft = typeof options.onPlayerLeft === 'function' ? options.onPlayerLeft : null;
       this.ws = null;
       this.status = 'idle'; // idle | connecting | queueing | waiting | ready | playing | offline | error
       this.roomMode = 'custom'; // 'quick' | 'custom'
+      this.matchMode = '1v1'; // '1v1' | '2v2' | 'ffa'
+      this.maxPlayers = 2;
+      this.hostSlot = 'blue';
+      this.roster = [];
       this.roomCode = '';
       this.mapId = DEFAULT_MAP_ID;
       this.arenaTheme = DEFAULT_ARENA_THEME;
@@ -128,13 +141,17 @@
       this.pendingAction = null;
       this.remoteSteer = 0;
       this.remoteReversing = false;
+      this.remoteSteers = {};
+      this.remoteRevs = {};
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
       this.localSkillSeq = 0;
       this.localInputSeq = 0;
       this.lastRemoteInputSeq = 0;
+      this.lastRemoteInputSeqBySlot = {};
       this.localStateSeq = 0;
       this.lastRemoteStateSeq = 0;
+      this.lastRemoteStateSeqBySlot = {};
       this.lastSentSteer = 0;
       this.lastSentReversing = false;
       this.lastSentAt = 0;
@@ -232,38 +249,56 @@
       return Boolean(this.ws && this.ws.readyState === 1);
     }
 
+    isHost() {
+      return Boolean(this.slot && this.slot === (this.hostSlot || 'blue'));
+    }
+
     isReadyToStart() {
-      return this.players >= 2 && (this.readyCount >= 2 || (this.localReady && this.remoteReady) || this.status === 'playing');
+      if (this.status === 'playing') return true;
+      if (this.players < 2) return false;
+      if (this.matchMode !== '1v1') {
+        return this.isHost() || this.readyCount >= this.players;
+      }
+      return this.readyCount >= 2 || (this.localReady && this.remoteReady);
     }
 
     getStatusText() {
+      const cap = this.maxPlayers || (this.matchMode === '1v1' ? 2 : 4);
+      const modeTag = this.matchMode === '2v2' ? '2V2' : this.matchMode === 'ffa' ? 'FFA' : '1V1';
       if (this.status === 'connecting') {
         return this.message ? this.message.toUpperCase().slice(0, 28) : 'CONNECTING...';
       }
-      if (this.status === 'queueing') return 'FINDING MATCH...';
+      if (this.status === 'queueing') return `FINDING ${modeTag}...`;
       if (this.status === 'offline') {
         if (this.isPlaceholderUrl()) return 'SET PROD_BACKEND_URL';
         return this.message ? this.message.toUpperCase().slice(0, 26) : 'SERVER OFFLINE';
       }
       if (this.status === 'error') return this.message ? this.message.toUpperCase().slice(0, 28) : 'ROOM ERROR';
-      if (this.players >= 2 && (this.readyCount >= 2 || this.status === 'playing')) {
-        return this.roomMode === 'quick' ? 'MATCHED · 2/2' : 'READY 2/2';
+      if (this.players >= 2 && (this.readyCount >= this.players || this.status === 'playing')) {
+        return this.roomMode === 'quick' ? `MATCHED · ${this.players}/${cap}` : `READY ${this.players}/${cap}`;
       }
       if (this.players >= 2) {
-        const slotText = this.slot ? `SLOT: ${this.slot.toUpperCase()}` : 'CONNECTED';
-        return this.localReady ? `${slotText} · WAIT P2` : `${slotText} · 2/2`;
+        const slotText = this.slot ? `${this.slot.toUpperCase()}` : 'CONNECTED';
+        return this.matchMode !== '1v1'
+          ? `${modeTag} · ${this.players}/${cap} (${slotText})`
+          : (this.localReady ? `SLOT: ${slotText} · WAIT P2` : `SLOT: ${slotText} · 2/2`);
       }
       if (this.status === 'waiting') {
         const codeTag = this.roomCode ? ` ${this.roomCode}` : '';
-        return `WAITING${codeTag} · 1/2`;
+        return `WAITING${codeTag} · 1/${cap}`;
       }
-      return 'OFFLINE · 0/2';
+      return `OFFLINE · 0/${cap}`;
     }
 
     getState() {
       return {
         status: this.status,
         roomMode: this.roomMode,
+        matchMode: this.matchMode,
+        maxPlayers: this.maxPlayers,
+        hostSlot: this.hostSlot,
+        isHost: this.isHost(),
+        roster: this.roster.slice(),
         wsUrl: this.getWsUrl(),
         isPlaceholder: this.isPlaceholderUrl(),
         roomCode: this.roomCode,
@@ -449,6 +484,10 @@
 
     quickMatch(meta = {}) {
       this.roomMode = 'quick';
+      this.matchMode = sanitizeMatchMode(meta.matchMode || this.matchMode);
+      this.maxPlayers = this.matchMode === '1v1' ? 2 : 4;
+      this.hostSlot = 'blue';
+      this.roster = [];
       this.roomCode = '';
       this.slot = null;
       this.players = 0;
@@ -459,6 +498,8 @@
       this.opponentKartId = '';
       this.remoteSteer = 0;
       this.remoteReversing = false;
+      this.remoteSteers = {};
+      this.remoteRevs = {};
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
       this.mapId = meta.mapId || DEFAULT_MAP_ID;
@@ -466,6 +507,7 @@
       this.rules = meta.rules || { bestOf: 5, maxRounds: 5, targetScore: 3 };
       return this.connectAndRun({
         type: 'quick_match',
+        matchMode: this.matchMode,
         playerName: meta.playerName || 'XYZ',
         kartId: meta.kartId || 'default',
         mapId: this.mapId,
@@ -488,6 +530,10 @@
     createRoom(rawCode, meta = {}) {
       const code = normalizeRoomCode(rawCode) || generateRoomCode();
       this.roomMode = 'custom';
+      this.matchMode = sanitizeMatchMode(meta.matchMode || this.matchMode);
+      this.maxPlayers = this.matchMode === '1v1' ? 2 : 4;
+      this.hostSlot = 'blue';
+      this.roster = [];
       this.roomCode = code;
       this.slot = 'blue';
       this.players = 0;
@@ -498,6 +544,8 @@
       this.opponentKartId = '';
       this.remoteSteer = 0;
       this.remoteReversing = false;
+      this.remoteSteers = {};
+      this.remoteRevs = {};
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
       this.mapId = meta.mapId || DEFAULT_MAP_ID;
@@ -506,6 +554,7 @@
       this.connectAndRun({
         type: 'create',
         roomCode: code,
+        matchMode: this.matchMode,
         playerName: meta.playerName || 'XYZ',
         kartId: meta.kartId || 'default',
         mapId: this.mapId,
@@ -525,6 +574,7 @@
         return '';
       }
       this.roomMode = 'custom';
+      this.roster = [];
       this.roomCode = code;
       this.slot = null;
       this.players = 0;
@@ -535,6 +585,8 @@
       this.opponentKartId = '';
       this.remoteSteer = 0;
       this.remoteReversing = false;
+      this.remoteSteers = {};
+      this.remoteRevs = {};
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
       this.connectAndRun({
@@ -548,13 +600,18 @@
     }
 
     updateRoom(meta = {}) {
-      if (!this.isConnected() || !this.roomCode || this.slot !== 'blue') return false;
+      if (!this.isConnected() || !this.roomCode || !this.isHost()) return false;
       if (typeof meta.mapId === 'string') this.mapId = meta.mapId;
       if (typeof meta.arenaTheme === 'string') this.arenaTheme = meta.arenaTheme;
+      if (typeof meta.matchMode === 'string') {
+        this.matchMode = sanitizeMatchMode(meta.matchMode);
+        this.maxPlayers = this.matchMode === '1v1' ? 2 : 4;
+      }
       if (meta.rules && typeof meta.rules === 'object') this.rules = meta.rules;
       return this.safeSend({
         type: 'update_room',
         roomCode: this.roomCode,
+        matchMode: this.matchMode,
         mapId: this.mapId,
         arenaTheme: this.arenaTheme,
         rules: this.rules,
@@ -616,7 +673,7 @@
     }
 
     sendStateSync(snapshot, force = false) {
-      if (!this.isConnected() || !this.roomCode || (this.slot !== 'blue' && this.slot !== 'red') || !snapshot) return false;
+      if (!this.isConnected() || !this.roomCode || !VALID_SLOTS.has(this.slot) || !snapshot) return false;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const elapsed = now - this.lastStateSyncAt;
       const minGap = force ? STATE_FORCE_MIN_INTERVAL_MS : STATE_SYNC_INTERVAL_MS;
@@ -650,8 +707,10 @@
       if (fullReset) {
         this.localInputSeq = 0;
         this.lastRemoteInputSeq = 0;
+        this.lastRemoteInputSeqBySlot = {};
         this.localStateSeq = 0;
         this.lastRemoteStateSeq = 0;
+        this.lastRemoteStateSeqBySlot = {};
       }
       this.lastStateSig = '';
       this.lastStateSyncAt = 0;
@@ -661,7 +720,7 @@
       if (!this.isConnected() || !this.roomCode) return false;
       const evName = String(eventName || '');
       const cleanPayload = payload && typeof payload === 'object' ? { ...payload } : {};
-      if ((evName === 'projectile_fired' || evName === 'skill_used') && !cleanPayload.owner && (this.slot === 'blue' || this.slot === 'red')) {
+      if ((evName === 'projectile_fired' || evName === 'skill_used') && !cleanPayload.owner && VALID_SLOTS.has(this.slot)) {
         cleanPayload.owner = this.slot;
       }
       if (evName === 'powerup_spawn' && !Number.isFinite(Number(cleanPayload.createdAt))) {
@@ -677,11 +736,17 @@
       return sent;
     }
 
-    getRemoteSteer() {
+    getRemoteSteer(slot = '') {
+      if (slot && Object.prototype.hasOwnProperty.call(this.remoteSteers, slot)) {
+        return this.remoteSteers[slot];
+      }
       return this.remoteSteer;
     }
 
-    getRemoteReversing() {
+    getRemoteReversing(slot = '') {
+      if (slot && Object.prototype.hasOwnProperty.call(this.remoteRevs, slot)) {
+        return Boolean(this.remoteRevs[slot]);
+      }
       return Boolean(this.remoteReversing);
     }
 
@@ -763,6 +828,16 @@
         if (data.roomMode === 'quick' || data.roomMode === 'custom') {
           this.roomMode = data.roomMode;
         }
+        if (typeof data.matchMode === 'string') {
+          this.matchMode = sanitizeMatchMode(data.matchMode);
+          this.maxPlayers = Number.isFinite(Number(data.maxPlayers)) ? Math.max(2, Math.min(4, Math.floor(Number(data.maxPlayers)))) : (this.matchMode === '1v1' ? 2 : 4);
+        }
+        if (VALID_SLOTS.has(data.hostSlot)) {
+          this.hostSlot = data.hostSlot;
+        }
+        if (Array.isArray(data.roster)) {
+          this.roster = data.roster;
+        }
         if (typeof data.mapId === 'string' && data.mapId) {
           this.mapId = data.mapId;
         }
@@ -781,7 +856,7 @@
         if (typeof data.opponentKartId === 'string') {
           this.opponentKartId = data.opponentKartId;
         }
-        if (data.slot === 'blue' || data.slot === 'red') {
+        if (VALID_SLOTS.has(data.slot)) {
           this.slot = data.slot;
         } else if (type === 'created' && !this.slot) {
           this.slot = 'blue';
@@ -789,16 +864,16 @@
           this.slot = 'red';
         }
         if (typeof data.players === 'number') {
-          this.players = Math.max(0, Math.min(2, Math.floor(data.players)));
+          this.players = Math.max(0, Math.min(4, Math.floor(data.players)));
         } else if (type === 'created') {
           this.players = Math.max(this.players, 1);
         } else if (type === 'joined' || type === 'matched' || type === 'player_joined') {
-          this.players = 2;
+          this.players = Math.max(this.players, 2);
         }
         if (typeof data.readyCount === 'number') {
-          this.readyCount = Math.max(0, Math.min(2, Math.floor(data.readyCount)));
+          this.readyCount = Math.max(0, Math.min(4, Math.floor(data.readyCount)));
         } else if (typeof data.ready === 'boolean' && data.ready && this.players >= 2) {
-          this.readyCount = 2;
+          this.readyCount = this.players;
         }
         if (typeof data.localReady === 'boolean') {
           this.localReady = data.localReady;
@@ -822,8 +897,20 @@
       }
 
       if (type === 'start') {
-        this.players = 2;
-        this.readyCount = 2;
+        if (typeof data.matchMode === 'string') {
+          this.matchMode = sanitizeMatchMode(data.matchMode);
+          this.maxPlayers = Number.isFinite(Number(data.maxPlayers)) ? Math.max(2, Math.min(4, Math.floor(Number(data.maxPlayers)))) : (this.matchMode === '1v1' ? 2 : 4);
+        }
+        if (VALID_SLOTS.has(data.hostSlot)) {
+          this.hostSlot = data.hostSlot;
+        }
+        if (Array.isArray(data.roster)) {
+          this.roster = data.roster;
+          this.players = Math.max(2, Math.min(4, data.roster.length));
+        } else {
+          this.players = Math.max(2, this.players);
+        }
+        this.readyCount = this.players;
         this.localReady = true;
         this.remoteReady = true;
         if (data.roomCode) {
@@ -850,7 +937,7 @@
         this.resetDiagnostics();
         this.startPingLoop();
         this.emitState();
-        const startKey = `${this.roomCode}|${this.roundEndsAt || 0}|${this.mapId}`;
+        const startKey = `${this.roomCode}|${this.roundEndsAt || 0}|${this.mapId}|${this.matchMode}`;
         if (this._lastStartedKey !== startKey) {
           this._lastStartedKey = startKey;
           if (this.onMatchStart) {
@@ -861,20 +948,28 @@
       }
 
       if (type === 'input') {
-        if (data.fromSlot && this.slot && data.fromSlot === this.slot) return;
+        const fromSlot = data.fromSlot || data.slot || '';
+        if (fromSlot && this.slot && fromSlot === this.slot) return;
         this._diagRx += 1;
         const inSeq = Number.isFinite(Number(data.seq)) ? Math.floor(Number(data.seq)) : 0;
-        if (inSeq > 0 && !data.fireSkill && inSeq <= this.lastRemoteInputSeq) {
+        const prevInSeq = fromSlot ? (this.lastRemoteInputSeqBySlot[fromSlot] || 0) : this.lastRemoteInputSeq;
+        if (inSeq > 0 && !data.fireSkill && inSeq <= prevInSeq) {
           this._diagDroppedWindow += 1;
           this._diagDroppedTotal += 1;
           return; // drop stale input
         }
-        if (inSeq > this.lastRemoteInputSeq) this.lastRemoteInputSeq = inSeq;
+        if (inSeq > prevInSeq) {
+          if (fromSlot) this.lastRemoteInputSeqBySlot[fromSlot] = inSeq;
+          if (inSeq > this.lastRemoteInputSeq) this.lastRemoteInputSeq = inSeq;
+        }
         const steer = Number(data.steer);
         if (Number.isFinite(steer)) {
-          this.remoteSteer = Math.max(-2, Math.min(2, steer));
+          const clampedSteer = Math.max(-2, Math.min(2, steer));
+          this.remoteSteer = clampedSteer;
+          if (fromSlot) this.remoteSteers[fromSlot] = clampedSteer;
         }
         this.remoteReversing = Boolean(data.reversing);
+        if (fromSlot) this.remoteRevs[fromSlot] = Boolean(data.reversing);
         const seq = Number(data.skillSeq) || 0;
         if (data.fireSkill || (seq > 0 && seq > this.lastRemoteSkillSeq)) {
           this.lastRemoteSkillSeq = Math.max(this.lastRemoteSkillSeq, seq);
@@ -884,18 +979,40 @@
       }
 
       if (type === 'state_sync') {
-        if (data.fromSlot && this.slot && data.fromSlot === this.slot) return; // never apply own echo
+        const fromSlot = data.fromSlot || data.slot || '';
+        if (fromSlot && this.slot && fromSlot === this.slot) return; // never apply own echo
         this._diagRx += 1;
         const stSeq = Number.isFinite(Number(data.seq)) ? Math.floor(Number(data.seq)) : 0;
-        if (stSeq > 0 && stSeq <= this.lastRemoteStateSeq) {
+        const prevStSeq = fromSlot ? (this.lastRemoteStateSeqBySlot[fromSlot] || 0) : this.lastRemoteStateSeq;
+        if (stSeq > 0 && stSeq <= prevStSeq) {
           this._diagDroppedWindow += 1;
           this._diagDroppedTotal += 1;
-          return; // drop stale/out-of-order snapshot
+          return; // drop stale/out-of-order snapshot for this peer slot
         }
-        if (stSeq > this.lastRemoteStateSeq) this.lastRemoteStateSeq = stSeq;
+        if (stSeq > prevStSeq) {
+          if (fromSlot) this.lastRemoteStateSeqBySlot[fromSlot] = stSeq;
+          if (stSeq > this.lastRemoteStateSeq) this.lastRemoteStateSeq = stSeq;
+        }
         if (this.onStateSync && data.snapshot) {
           const senderHalfRtt = Number.isFinite(Number(data.hr)) ? Math.min(120, Math.max(0, Math.round(Number(data.hr)))) : 0;
-          try { this.onStateSync(data.snapshot, data.fromSlot || '', Number(data.t) || 0, senderHalfRtt); } catch (_) {}
+          try { this.onStateSync(data.snapshot, fromSlot, Number(data.t) || 0, senderHalfRtt); } catch (_) {}
+        }
+        return;
+      }
+
+      if (type === 'player_left') {
+        if (VALID_SLOTS.has(data.hostSlot)) this.hostSlot = data.hostSlot;
+        if (Array.isArray(data.roster)) this.roster = data.roster;
+        if (typeof data.players === 'number') this.players = Math.max(0, Math.min(4, Math.floor(data.players)));
+        if (data.leftSlot) {
+          delete this.remoteSteers[data.leftSlot];
+          delete this.remoteRevs[data.leftSlot];
+          delete this.lastRemoteStateSeqBySlot[data.leftSlot];
+          delete this.lastRemoteInputSeqBySlot[data.leftSlot];
+        }
+        this.emitState();
+        if (this.onPlayerLeft) {
+          try { this.onPlayerLeft(data); } catch (_) {}
         }
         return;
       }
@@ -919,9 +1036,9 @@
           const evPayload = data.payload && typeof data.payload === 'object' ? { ...data.payload } : {};
           if (data.event === 'projectile_fired' || data.event === 'skill_used') {
             const rawOwner = typeof evPayload.owner === 'string' ? evPayload.owner.toLowerCase() : '';
-            if (rawOwner === 'host') evPayload.owner = 'blue';
+            if (rawOwner === 'host') evPayload.owner = this.hostSlot || 'blue';
             else if (rawOwner === 'joiner') evPayload.owner = 'red';
-            else if (rawOwner !== 'blue' && rawOwner !== 'red' && (data.fromSlot === 'blue' || data.fromSlot === 'red')) {
+            else if (!VALID_SLOTS.has(rawOwner) && VALID_SLOTS.has(data.fromSlot)) {
               evPayload.owner = data.fromSlot;
             }
           }
@@ -932,10 +1049,12 @@
 
       if (type === 'opponent_left' || type === 'forfeit_win' || type === 'left') {
         const isForfeitWin = Boolean(data.forfeitWin || type === 'forfeit_win' || this.status === 'playing');
-        const winnerSlot = (data.winner === 'blue' || data.winner === 'red')
+        const winnerSlot = (VALID_SLOTS.has(data.winner) || data.winner === 'blue' || data.winner === 'red')
           ? data.winner
-          : (this.slot === 'red' ? 'red' : 'blue');
+          : (this.slot || 'blue');
         const reason = typeof data.reason === 'string' ? data.reason : 'disconnect';
+        const matchMode = typeof data.matchMode === 'string' ? sanitizeMatchMode(data.matchMode) : this.matchMode;
+        const roster = Array.isArray(data.roster) ? data.roster : this.roster.slice();
         this.readyCount = 0;
         this.localReady = false;
         this.remoteReady = false;
@@ -943,6 +1062,8 @@
         this.opponentKartId = '';
         this.remoteSteer = 0;
         this.remoteReversing = false;
+        this.remoteSteers = {};
+        this.remoteRevs = {};
         this.remoteSkillPending = false;
         this.roundEndsAt = 0;
         this._lastStartedKey = '';
@@ -951,11 +1072,13 @@
           this.stopPingLoop();
           this.roomCode = '';
           this.players = 0;
+          this.roster = [];
           this.status = 'idle';
           this.message = 'Opponent left';
         } else {
           this.stopPingLoop();
-          this.players = 1;
+          this.players = Math.max(1, roster.length || 1);
+          this.roster = roster;
           this.status = 'waiting';
           this.message = 'Opponent left';
         }
@@ -965,6 +1088,8 @@
             this.onOpponentLeft({
               forfeitWin: isForfeitWin,
               winner: winnerSlot,
+              matchMode,
+              roster,
               reason,
               roomCode: data.roomCode || '',
             });
@@ -1016,6 +1141,8 @@
       this.pendingAction = null;
       this.status = 'idle';
       this.roomMode = 'custom';
+      this.hostSlot = 'blue';
+      this.roster = [];
       this.roomCode = '';
       this.slot = null;
       this.players = 0;
@@ -1026,6 +1153,8 @@
       this.opponentKartId = '';
       this.remoteSteer = 0;
       this.remoteReversing = false;
+      this.remoteSteers = {};
+      this.remoteRevs = {};
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
       this.resetSyncSeqs(true);

@@ -113,6 +113,83 @@
 
   const KART_DIMENSIONS_FALLBACK = { length: 46, width: 28 };
 
+  const ALL_KART_SLOTS = Object.freeze(['blue', 'cyan', 'red', 'orange']);
+
+  const KART_PAINT_TABLE = Object.freeze({
+    blue: Object.freeze({
+      primary: 0x0066ff, mid: 0x003bb8, dark: 0x041333, neon: 0x00aaff, edge: 0x99ddff,
+      canopy: 0x051428, under: 0x0077ff, helm: 0xeaf2fa, crest: 0x00e5ff, flame: 0x00d8ff,
+      glow: 0x00c8ff, shield: 0x00e5ff, shieldEq: 0xa5f3fc, ghost: 0x0077ff,
+    }),
+    cyan: Object.freeze({
+      primary: 0x06b6d4, mid: 0x0e7490, dark: 0x062834, neon: 0x38f2ff, edge: 0xa5f3fc,
+      canopy: 0x041f29, under: 0x06b6d4, helm: 0xcffafe, crest: 0x22d3ee, flame: 0x38f2ff,
+      glow: 0x22d3ee, shield: 0x38f2ff, shieldEq: 0xcffafe, ghost: 0x06b6d4,
+    }),
+    green: Object.freeze({
+      primary: 0x16a34a, mid: 0x15803d, dark: 0x052e16, neon: 0x4ade80, edge: 0xbbf7d0,
+      canopy: 0x052010, under: 0x22c55e, helm: 0xdcfce7, crest: 0x4ade80, flame: 0x4ade80,
+      glow: 0x22c55e, shield: 0x4ade80, shieldEq: 0xbbf7d0, ghost: 0x16a34a,
+    }),
+    red: Object.freeze({
+      primary: 0xdc143c, mid: 0x8f0820, dark: 0x2a030c, neon: 0xffa81c, edge: 0xff9aa8,
+      canopy: 0x1e0610, under: 0xe00d30, helm: 0xd91834, crest: 0xffb830, flame: 0xff7b1c,
+      glow: 0xff8c1a, shield: 0xff4d72, shieldEq: 0xffa6b8, ghost: 0xe61c3d,
+    }),
+    orange: Object.freeze({
+      primary: 0xea580c, mid: 0x9a3412, dark: 0x331105, neon: 0xff9f1c, edge: 0xfed7aa,
+      canopy: 0x240c04, under: 0xf97316, helm: 0xffedd5, crest: 0xff9f1c, flame: 0xff9f1c,
+      glow: 0xf97316, shield: 0xff9f1c, shieldEq: 0xfed7aa, ghost: 0xea580c,
+    }),
+    yellow: Object.freeze({
+      primary: 0xca8a04, mid: 0x854d0e, dark: 0x2e1a03, neon: 0xfde047, edge: 0xfef08a,
+      canopy: 0x221403, under: 0xeab308, helm: 0xfef9c3, crest: 0xfacc15, flame: 0xfde047,
+      glow: 0xfacc15, shield: 0xfde047, shieldEq: 0xfef08a, ghost: 0xeab308,
+    }),
+  });
+
+  function resolveOwnerHazardColors(owner, isFfa) {
+    const raw = String(owner || 'blue').toLowerCase();
+    if (raw === 'cyan') {
+      return isFfa
+        ? {
+          bombDome: 0x22c55e, bombRing: 0x4ade80, bombStud: 0x86efac, bombStudEm: 0x15803d, bombSpark: 0xbbf7d0,
+          oilBase: 0x062313, oilRim: 0x4ade80, oilSheen: 0x22c55e,
+          rocketAccent: 0x4ade80, rocketEm: 0x16a34a, rocketFlame: 0x86efac, rocketHalo: 0x22c55e,
+        }
+        : {
+          bombDome: 0x06b6d4, bombRing: 0x38f2ff, bombStud: 0x67e8f9, bombStudEm: 0x0e7490, bombSpark: 0xa5f3fc,
+          oilBase: 0x06202b, oilRim: 0x38f2ff, oilSheen: 0x06b6d4,
+          rocketAccent: 0x38f2ff, rocketEm: 0x06b6d4, rocketFlame: 0x67e8f9, rocketHalo: 0x22d3ee,
+        };
+    }
+    if (raw === 'orange') {
+      return isFfa
+        ? {
+          bombDome: 0xeab308, bombRing: 0xfde047, bombStud: 0xfef08a, bombStudEm: 0xa16207, bombSpark: 0xfef9c3,
+          oilBase: 0x261d06, oilRim: 0xfde047, oilSheen: 0xeab308,
+          rocketAccent: 0xfde047, rocketEm: 0xca8a04, rocketFlame: 0xfef08a, rocketHalo: 0xeab308,
+        }
+        : {
+          bombDome: 0xf97316, bombRing: 0xff9f1c, bombStud: 0xfdba74, bombStudEm: 0xc2410c, bombSpark: 0xfed7aa,
+          oilBase: 0x261306, oilRim: 0xff9f1c, oilSheen: 0xf97316,
+          rocketAccent: 0xff9f1c, rocketEm: 0xea580c, rocketFlame: 0xfdba74, rocketHalo: 0xf97316,
+        };
+    }
+    if (raw === 'red' || raw === 'joiner') {
+      return {
+        bombDome: 0xff2e3b, bombRing: 0xff4522, bombStud: 0xff8c1a, bombStudEm: 0xff3b1f, bombSpark: 0xffa62b,
+        oilBase: 0x260c09, oilRim: 0xff4d24, oilSheen: 0xff8c1a,
+        rocketAccent: 0xff3b1f, rocketEm: 0xff2200, rocketFlame: 0xff5a1f, rocketHalo: 0xff4500,
+      };
+    }
+    return {
+      bombDome: 0x00d8ff, bombRing: 0x00e5ff, bombStud: 0x38bdf8, bombStudEm: 0x0077ff, bombSpark: 0x45f3ff,
+      oilBase: 0x071a30, oilRim: 0x00e5ff, oilSheen: 0x2f81f7,
+      rocketAccent: 0xffb703, rocketEm: 0xff9f1c, rocketFlame: 0xffd166, rocketHalo: 0xffb703,
+    };
+  }
+
   class DangerRenderer3D {
     constructor(canvas, opts = {}) {
       this.canvas = canvas || null;
@@ -148,7 +225,7 @@
       this.crowdData = null;
       this._crowdAnimAccum = 0;
       this.karts = {};
-      this.ghostClones = { blue: [], red: [] };
+      this.ghostClones = { blue: [], cyan: [], red: [], orange: [] };
       this.pickupPool = [];
       this.rocketPool = [];
       this.bombPool = [];
@@ -1345,7 +1422,7 @@
       const oilGeo = new THREE.CylinderGeometry(1, 1, 1.0, 24);
       const oilRimGeo = new THREE.TorusGeometry(1, 0.085, 6, 30);
       const OilMatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 14; i++) {
         const g = new THREE.Group();
         const oilParams = { color: 0x0b1626, roughness: 0.06, metalness: 0.85, transparent: true, opacity: 0.95 };
         if (OilMatCls === THREE.MeshPhysicalMaterial) { oilParams.clearcoat = 1.0; oilParams.clearcoatRoughness = 0.05; }
@@ -1460,15 +1537,19 @@
       }
     }
 
-    static buildKartModel(THREE, spec, isRed, sharedTex, isGhostClone = false, envMap = null) {
+    static buildKartModel(THREE, spec, paintOrIsRed, sharedTex, isGhostClone = false, envMap = null) {
       const g = new THREE.Group();
-      // Unified toy-clearcoat arcade paint standard: vivid electric blue (P1) & punchy crimson (P2)
-      const primary = isRed ? 0xdc143c : 0x0066ff;
-      const midCol = isRed ? 0x8f0820 : 0x003bb8;
-      const darkCol = isRed ? 0x2a030c : 0x041333;
+      // Unified toy-clearcoat arcade paint standard across all 4 slots (blue, cyan/green, red, orange/yellow)
+      const paintKey = typeof paintOrIsRed === 'string' && KART_PAINT_TABLE[paintOrIsRed]
+        ? paintOrIsRed
+        : (paintOrIsRed ? 'red' : 'blue');
+      const paint = KART_PAINT_TABLE[paintKey] || KART_PAINT_TABLE.blue;
+      const primary = paint.primary;
+      const midCol = paint.mid;
+      const darkCol = paint.dark;
       const cavityCol = 0x090d14;
-      const neonCol = isRed ? 0xffa81c : 0x00aaff;
-      const edgeCol = isRed ? 0xff9aa8 : 0x99ddff;
+      const neonCol = paint.neon;
+      const edgeCol = paint.edge;
       const secCol = 0xf4f8fc;
 
       const MatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
@@ -1503,7 +1584,7 @@
       const cavityMat = mkMat(cavityCol, { roughness: 0.90, metalness: 0.10, envMapIntensity: 0 });
       const trimMat = mkMat(neonCol, { roughness: 0.18, metalness: 0.28, emissive: neonCol, emissiveIntensity: isGhostClone ? 0.55 : 0.42, envMapIntensity: 1.05 });
       const secMat = mkMat(secCol, { roughness: 0.16, metalness: 0.20, clearcoat: 0.95, clearcoatRoughness: 0.07, envMapIntensity: 1.20 });
-      const canopyMat = mkMat(isRed ? 0x1e0610 : 0x051428, { roughness: 0.06, metalness: 0.9, envMapIntensity: 1.45 });
+      const canopyMat = mkMat(paint.canopy, { roughness: 0.06, metalness: 0.9, envMapIntensity: 1.45 });
       const tireMat = mkMat(0x11151d, { roughness: 0.92, metalness: 0.04, envMapIntensity: 0 });
       const rimMat = mkMat(neonCol, { roughness: 0.20, metalness: 0.72, emissive: neonCol, emissiveIntensity: 0.26, envMapIntensity: 1.22 });
       const alloyMat = mkMat(0xe2ebf5, { roughness: 0.16, metalness: 0.92, envMapIntensity: 1.45 });
@@ -1527,7 +1608,7 @@
           new THREE.PlaneGeometry(36, 20),
           new THREE.MeshBasicMaterial({
             map: sharedTex.rocketGlow,
-            color: isRed ? 0xe00d30 : 0x0077ff,
+            color: paint.under,
             transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false,
           })
         );
@@ -1635,7 +1716,7 @@
 
       const helmetGroup = new THREE.Group();
       helmetGroup.position.set(-1.5, 15.6, 0);
-      const helmMat = mkMat(isRed ? 0xd91834 : 0xeaf2fa, { roughness: 0.14, metalness: 0.25, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.15 });
+      const helmMat = mkMat(paint.helm, { roughness: 0.14, metalness: 0.25, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.15 });
       const helm = new THREE.Mesh(
         new THREE.SphereGeometry(4.8, 18, 14),
         helmMat
@@ -1659,7 +1740,7 @@
       );
       visorBrow.position.set(2.55, 1.95, 0);
       helmetGroup.add(visorBrow);
-      const crestMat = mkMat(isRed ? 0xffb830 : 0x00e5ff, { roughness: 0.18, metalness: 0.45, clearcoat: 0.9, envMapIntensity: 1.2 });
+      const crestMat = mkMat(paint.crest, { roughness: 0.18, metalness: 0.45, clearcoat: 0.9, envMapIntensity: 1.2 });
       const crest = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.72, 0.85), crestMat);
       crest.position.set(-0.6, 4.55, 0);
       crest.rotation.z = -0.18;
@@ -1712,7 +1793,7 @@
           const fGroup = new THREE.Group();
           fGroup.position.set(-22.8, 6.4, sgn * 5.0);
           const fMat = new THREE.MeshBasicMaterial({
-            color: isRed ? 0xff9f1c : 0x00d8ff,
+            color: paint.flame,
             transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false,
           });
           const fMesh = new THREE.Mesh(new THREE.ConeGeometry(2.6, 15.5, 10), fMat);
@@ -1733,7 +1814,7 @@
       if (!isGhostClone && sharedTex && sharedTex.rocketGlow) {
         const rgMat = new THREE.SpriteMaterial({
           map: sharedTex.rocketGlow,
-          color: isRed ? 0xff8c1a : 0x00c8ff,
+          color: paint.glow,
           transparent: true, opacity: 0.44, blending: THREE.AdditiveBlending, depthWrite: false,
         });
         rearGlow = new THREE.Sprite(rgMat);
@@ -1782,7 +1863,7 @@
         const dome = new THREE.Mesh(
           new THREE.SphereGeometry(28.5, 22, 16),
           new THREE.MeshBasicMaterial({
-            color: isRed ? 0xff4d72 : 0x00e5ff,
+            color: paint.shield,
             transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
           })
         );
@@ -1791,7 +1872,7 @@
         shieldGroup.add(dome);
         const eq = new THREE.Mesh(
           new THREE.TorusGeometry(30.5, 1.25, 8, 32),
-          new THREE.MeshBasicMaterial({ color: isRed ? 0xffa6b8 : 0xa5f3fc, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false })
+          new THREE.MeshBasicMaterial({ color: paint.shieldEq, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false })
         );
         eq.rotation.x = Math.PI * 0.5;
         eq.position.y = 10.5;
@@ -1832,29 +1913,33 @@
 
       return {
         group: g, bodyGroup, shadowMesh, materials, bodyMat, trimMat, helmMat, visorMat, browMat, crestMat, flames, rearGlow, frontPivots, spinWheels,
-        doorLeftPivot, doorRightPivot, canopyPivot, helmetGroup, shieldGroup, stunRing, skidArc, wheelAngle: 0, lastX: null, lastZ: null, kartId: spec.id || 'default', _driverSig: '',
+        doorLeftPivot, doorRightPivot, canopyPivot, helmetGroup, shieldGroup, stunRing, skidArc, wheelAngle: 0, lastX: null, lastZ: null,
+        kartId: spec.id || 'default', paintKey, paint, _driverSig: '',
       };
     }
 
-    _buildKartModel(spec, isRed, isGhostClone = false) {
-      return DangerRenderer3D.buildKartModel(this.THREE, spec, isRed, this.sharedTex, isGhostClone, this.studioEnvTex);
+    _buildKartModel(spec, paintOrIsRed, isGhostClone = false) {
+      return DangerRenderer3D.buildKartModel(this.THREE, spec, paintOrIsRed, this.sharedTex, isGhostClone, this.studioEnvTex);
     }
 
-    _ensureKart(slot, kartId, spec) {
+    _ensureKart(slot, kartId, spec, paintKeyOverride = null) {
       const existing = this.karts[slot];
       const nextId = kartId || 'default';
-      if (existing && existing.kartId === nextId) return existing;
+      const paintKey = (paintKeyOverride && KART_PAINT_TABLE[paintKeyOverride])
+        ? paintKeyOverride
+        : (KART_PAINT_TABLE[slot] ? slot : (slot === 'red' ? 'red' : 'blue'));
+      if (existing && existing.kartId === nextId && existing.paintKey === paintKey) return existing;
       if (existing) this.dynamicGroup.remove(existing.group);
-      const isRed = slot === 'red';
-      const built = this._buildKartModel(spec || { id: nextId }, isRed, false);
+      const built = this._buildKartModel(spec || { id: nextId }, paintKey, false);
       this.dynamicGroup.add(built.group);
       this.karts[slot] = built;
 
       // Refresh ghost afterimage clones for this kart
+      if (!this.ghostClones[slot]) this.ghostClones[slot] = [];
       for (const old of this.ghostClones[slot]) this.dynamicGroup.remove(old.group);
       this.ghostClones[slot] = [];
       for (let i = 0; i < 5; i++) {
-        const cl = this._buildKartModel(spec || { id: nextId }, isRed, true);
+        const cl = this._buildKartModel(spec || { id: nextId }, paintKey, true);
         cl.group.visible = false;
         this.dynamicGroup.add(cl.group);
         this.ghostClones[slot].push(cl);
@@ -1864,14 +1949,21 @@
 
     _ensureTrail(slot, colorHex) {
       const THREE = this.THREE;
-      if (this.trails[slot]) return this.trails[slot];
+      const resolvedHex = hexToInt(colorHex, slot === 'red' ? 0xff2a55 : slot === 'cyan' ? 0x38f2ff : slot === 'orange' ? 0xff9f1c : 0x00e5ff);
+      if (this.trails[slot]) {
+        if (colorHex && this.trails[slot].mat && this.trails[slot]._colorHex !== resolvedHex) {
+          this.trails[slot].mat.color.setHex(resolvedHex);
+          this.trails[slot]._colorHex = resolvedHex;
+        }
+        return this.trails[slot];
+      }
       const maxPts = 128;
       const positions = new Float32Array((maxPts - 1) * 6 * 3);
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       geo.setDrawRange(0, 0);
       const mat = new THREE.MeshBasicMaterial({
-        color: hexToInt(colorHex, slot === 'red' ? 0xff2a55 : 0x00e5ff),
+        color: resolvedHex,
         transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
       });
       const mesh = new THREE.Mesh(geo, mat);
@@ -1886,7 +1978,7 @@
       coreLine.frustumCulled = false;
       this.dynamicGroup.add(coreLine);
 
-      this.trails[slot] = { maxPts, positions, geo, mesh, mat, corePos, coreGeo, coreLine };
+      this.trails[slot] = { maxPts, positions, geo, mesh, mat, corePos, coreGeo, coreLine, _colorHex: resolvedHex };
       return this.trails[slot];
     }
 
@@ -3133,18 +3225,32 @@
         this.camState.settleTimer = Math.max(this.camState.settleTimer || 0, 0.45);
       }
 
-      // Sync Karts + Spinning/Steering Wheels + Thrusters + Ghost Clones + Trails
+      // Sync Karts + Spinning/Steering Wheels + Thrusters + Ghost Clones + Trails (supports 2P & 4P modes)
       const isOverdrive = Boolean(game.activeEvent && game.activeEvent.type === 'overdrive');
+      const isFfaMode = Boolean(game.onlineMatchMode === 'ffa');
       const getSpec = typeof this.opts.getKart3DSpec === 'function' ? this.opts.getKart3DSpec : (id) => ({ id });
-      for (const [slot, car] of [['blue', game.blueCar], ['red', game.redCar]]) {
+      const carEntries = (typeof game.getRenderCars === 'function')
+        ? game.getRenderCars()
+        : [['blue', game.blueCar], ['red', game.redCar]];
+      const activeRenderSlots = new Set();
+      const localDriverSlot = (typeof game.getLocalOnlineSlot === 'function' && game.redController === 'online1v1')
+        ? game.getLocalOnlineSlot()
+        : 'blue';
+
+      for (const [slot, car] of carEntries) {
+        if (!slot) continue;
+        activeRenderSlots.add(slot);
         const spec = getSpec(car && car.kartId);
-        const km = this._ensureKart(slot, car && car.kartId, spec);
+        const paintKey = (car && car.palette && car.palette.paintKey) || (KART_PAINT_TABLE[slot] ? slot : 'blue');
+        const km = this._ensureKart(slot, car && car.kartId, spec, paintKey);
+        const paint = km.paint || KART_PAINT_TABLE[paintKey] || KART_PAINT_TABLE.blue;
         const alive = Boolean(car && car.alive);
         km.group.visible = alive;
         if (alive) {
           const tx = car.x - b.centerX, tz = car.y - b.centerY;
           const isBoosted = car.turboTimer > 0 || car.boostPadTimer > 0 || car.nearMissBoostTimer > 0 || isOverdrive || (isVictoryLap && car.alive);
-          this._applyDriverToKart(km, slot === 'blue' ? this._getDriverMeta(car && car.driverId) : null, slot === 'red');
+          const useCustomDriver = slot === localDriverSlot;
+          this._applyDriverToKart(km, useCustomDriver ? this._getDriverMeta(car && car.driverId) : null, !useCustomDriver && slot === 'red', paint);
           const stunWobble = car.stunTimer > 0 ? Math.sin(time * 36) * 0.14 : 0;
           km.group.position.set(tx, 0, tz);
           km.group.rotation.y = -car.headingAngle + stunWobble;
@@ -3165,17 +3271,17 @@
           for (const fl of km.flames) {
             const len = isBoosted ? 1.55 + Math.sin(time * 42) * 0.30 : 0.72 + Math.sin(time * 24) * 0.14;
             fl.mesh.scale.set(len, 1, 1);
-            fl.mat.color.setHex(isBoosted ? 0xffd166 : (slot === 'red' ? 0xff7b1c : 0x00d8ff));
+            fl.mat.color.setHex(isBoosted ? 0xffd166 : paint.flame);
             fl.mat.opacity = isBoosted ? 0.96 : 0.78;
           }
           if (km.rearGlow) {
             const gs = isBoosted ? 27 + Math.sin(time * 36) * 4 : 19 + Math.sin(time * 22) * 2;
             km.rearGlow.scale.set(gs, gs * 0.72, 1);
-            km.rearGlow.material.color.setHex(isBoosted ? 0xffd166 : (slot === 'red' ? 0xff8c1a : 0x00c8ff));
+            km.rearGlow.material.color.setHex(isBoosted ? 0xffd166 : paint.glow);
             km.rearGlow.material.opacity = isBoosted ? 0.76 : 0.42;
           }
 
-          // Ghost phase transparency preserving vivid team color readability (electric blue-mint / crimson-mint)
+          // Ghost phase transparency preserving vivid team/slot color readability
           const isGhost = car.ghostTimer > 0;
           const gAlpha = isGhost ? 0.48 : 1;
           const gExpFlash = isGhost && car.ghostTimer < 0.55 && Math.sin(time * 42) > 0;
@@ -3183,7 +3289,7 @@
             mat.transparent = isGhost;
             mat.opacity = isGhost ? gAlpha : 1;
           }
-          km.bodyMat.emissive.setHex(isGhost ? (gExpFlash ? 0xffffff : (slot === 'red' ? 0xe61c3d : 0x0077ff)) : 0x000000);
+          km.bodyMat.emissive.setHex(isGhost ? (gExpFlash ? 0xffffff : paint.ghost) : 0x000000);
           km.bodyMat.emissiveIntensity = isGhost ? (gExpFlash ? 0.88 : 0.42) : 0;
           if (km.shadowMesh) km.shadowMesh.material.opacity = isGhost ? 0.34 : 0.94;
           if (km.canopyPivot) km.canopyPivot.rotation.x = 0;
@@ -3207,7 +3313,7 @@
 
         // Ghost afterimage clones
         const gTrail = (car && car.ghostTrail) || [];
-        const clones = this.ghostClones[slot];
+        const clones = this.ghostClones[slot] || [];
         for (let i = 0; i < clones.length; i++) {
           const cl = clones[i];
           const gi = gTrail[i];
@@ -3254,6 +3360,17 @@
         }
       }
 
+      // Hide any inactive kart slots (e.g. cyan/orange in 1v1 or disconnected players)
+      for (const slot of ALL_KART_SLOTS) {
+        if (activeRenderSlots.has(slot)) continue;
+        if (this.karts[slot] && this.karts[slot].group) this.karts[slot].group.visible = false;
+        for (const cl of this.ghostClones[slot] || []) cl.group.visible = false;
+        if (this.trails[slot]) {
+          this.trails[slot].mesh.visible = false;
+          this.trails[slot].coreLine.visible = false;
+        }
+      }
+
       // Sync floating rotating 3D pickup cubes on dark circular pads
       const pItems = (game.powerUps && game.powerUps.items) || [];
       for (let i = 0; i < this.pickupPool.length; i++) {
@@ -3289,11 +3406,11 @@
         slot.group.visible = true;
         slot.group.position.set(r.x - b.centerX, rocketY, r.y - b.centerY);
         slot.group.rotation.y = -r.angle;
-        const isRed = r.owner === 'red';
-        const accentHex = isRed ? 0xff3b1f : 0xffb703;
-        const emissiveHex = isRed ? 0xff2200 : 0xff9f1c;
-        const flameHex = isRed ? 0xff5a1f : 0xffd166;
-        const haloHex = isRed ? 0xff4500 : 0xffb703;
+        const rCols = resolveOwnerHazardColors(r.owner, isFfaMode);
+        const accentHex = rCols.rocketAccent;
+        const emissiveHex = rCols.rocketEm;
+        const flameHex = rCols.rocketFlame;
+        const haloHex = rCols.rocketHalo;
         if (slot.accentMat) {
           slot.accentMat.color.setHex(accentHex);
           slot.accentMat.emissive.setHex(emissiveHex);
@@ -3359,7 +3476,7 @@
         }
       }
 
-      // Sync bombs/mines (owner-coded cyan/blue vs red/orange danger ring + flickering fuse spark)
+      // Sync bombs/mines (owner-coded across all 4 slots for bright turf readability)
       const mines = (game.weapons && game.weapons.mines) || [];
       for (let i = 0; i < this.bombPool.length; i++) {
         const slot = this.bombPool[i];
@@ -3367,17 +3484,13 @@
         if (!m) { slot.group.visible = false; continue; }
         slot.group.visible = true;
         slot.group.position.set(m.x - b.centerX, 0, m.y - b.centerY);
-        const isBlue = m.owner === 'blue' || m.owner === 'host';
-        const domeHex = isBlue ? 0x00d8ff : 0xff2e3b;
-        const ringHex = isBlue ? 0x00e5ff : 0xff4522;
-        const studHex = isBlue ? 0x38bdf8 : 0xff8c1a;
-        const studEmissive = isBlue ? 0x0077ff : 0xff3b1f;
-        slot.domeMat.color.setHex(domeHex);
-        slot.domeMat.emissive.setHex(domeHex);
-        slot.ringMat.color.setHex(ringHex);
+        const mCols = resolveOwnerHazardColors(m.owner, isFfaMode);
+        slot.domeMat.color.setHex(mCols.bombDome);
+        slot.domeMat.emissive.setHex(mCols.bombDome);
+        slot.ringMat.color.setHex(mCols.bombRing);
         if (slot.studMat) {
-          slot.studMat.color.setHex(studHex);
-          slot.studMat.emissive.setHex(studEmissive);
+          slot.studMat.color.setHex(mCols.bombStud);
+          slot.studMat.emissive.setHex(mCols.bombStudEm);
         }
         const blink = 0.5 + 0.5 * Math.sin(time * (m.proxAlert > 0.2 ? 20 : 8) + i);
         slot.domeMat.emissiveIntensity = 0.72 + blink * 1.05;
@@ -3388,7 +3501,7 @@
           const spScale = 0.72 + Math.abs(Math.sin(time * 38 + i * 2.1)) * 0.85;
           slot.spark.scale.set(spScale, spScale, spScale);
           slot.spark.rotation.y = time * 16 + i;
-          slot.sparkMat.color.setHex(blink > 0.55 ? 0xffffff : (isBlue ? 0x45f3ff : 0xffa62b));
+          slot.sparkMat.color.setHex(blink > 0.55 ? 0xffffff : mCols.bombSpark);
         }
       }
 
@@ -3406,7 +3519,7 @@
         slot.mat.opacity = (1 - t) * 0.9;
       }
 
-      // Sync oil slicks (owner-coded cyan/blue vs red/orange rim & sheen for bright turf readability)
+      // Sync oil slicks (owner-coded across all 4 slots for bright turf readability)
       const oils = (game.tactical && game.tactical.oils) || [];
       for (let i = 0; i < this.oilPool.length; i++) {
         const slot = this.oilPool[i];
@@ -3416,10 +3529,10 @@
         slot.group.position.set(o.x - b.centerX, 0, o.y - b.centerY);
         const r = Math.max(10, o.radius || 32);
         slot.group.scale.set(r, 1, r * 0.88);
-        const isBlue = o.owner === 'blue' || o.owner === 'host';
-        if (slot.oilMat) slot.oilMat.color.setHex(isBlue ? 0x071a30 : 0x260c09);
-        slot.rimMat.color.setHex(isBlue ? 0x00e5ff : 0xff4d24);
-        if (slot.outerSheenMat) slot.outerSheenMat.color.setHex(isBlue ? 0x2f81f7 : 0xff8c1a);
+        const oCols = resolveOwnerHazardColors(o.owner, isFfaMode);
+        if (slot.oilMat) slot.oilMat.color.setHex(oCols.oilBase);
+        slot.rimMat.color.setHex(oCols.oilRim);
+        if (slot.outerSheenMat) slot.outerSheenMat.color.setHex(oCols.oilSheen);
         const fade = o.ttl - o.age < 1.2 ? clamp((o.ttl - o.age) / 1.2, 0, 1) : 1;
         slot.rimMat.opacity = (0.86 + 0.12 * Math.sin(time * 4 + i)) * fade;
         if (slot.outerSheenMat) slot.outerSheenMat.opacity = (0.56 + 0.16 * Math.cos(time * 3.2 + i)) * fade;
@@ -3617,9 +3730,10 @@
       }
     }
 
-    _applyDriverToKart(km, driverMeta, isRed) {
+    _applyDriverToKart(km, driverMeta, isRed, paint = null) {
       if (!km || !km.helmMat) return;
-      const sig = isRed ? 'red_stock' : `${driverMeta && driverMeta.id ? driverMeta.id : 'spark'}`;
+      const pKey = km.paintKey || (isRed ? 'red' : 'blue');
+      const sig = driverMeta ? `drv_${driverMeta.id || 'spark'}` : (isRed ? 'red_stock' : `slot_${pKey}`);
       if (km._driverSig === sig) return;
       km._driverSig = sig;
       if (isRed) {
@@ -3638,6 +3752,11 @@
         }
         if (km.browMat) km.browMat.color.setHex(driverMeta.id === 'spark' ? 0xf8fafc : hexToInt(driverMeta.helmHi, 0xf8fafc));
         if (km.crestMat) km.crestMat.color.setHex(hexToInt(driverMeta.accent, 0x00e5ff));
+      } else if (paint) {
+        km.helmMat.color.setHex(paint.helm);
+        if (km.visorMat) km.visorMat.color.setHex(0x050912);
+        if (km.browMat) km.browMat.color.setHex(0xf8fafc);
+        if (km.crestMat) km.crestMat.color.setHex(paint.crest);
       }
     }
 
