@@ -43,8 +43,26 @@ const CLEANUP_INTERVAL_MS = 60 * 1000;
 const HEARTBEAT_INTERVAL_MS = 30 * 1000;
 const MAX_PAYLOAD_BYTES = 16384;
 
+function normalizeOriginEntry(raw) {
+  let clean = String(raw || '').trim().replace(/^['"]+|['"]+$/g, '').trim();
+  if (!clean) return '';
+  if (clean === '*') return '*';
+  if (clean.startsWith('https://*.') || clean.startsWith('http://*.')) {
+    clean = clean.replace(/^https?:\/\//, '');
+  }
+  if (clean.startsWith('*.')) {
+    return clean.replace(/\/+.*$/, '').toLowerCase();
+  }
+  try {
+    const parsed = new URL(clean.includes('://') ? clean : `https://${clean}`);
+    return parsed.origin.toLowerCase();
+  } catch (_) {
+    return clean.replace(/\/+$/, '').toLowerCase();
+  }
+}
+
 const ALLOWED_ORIGINS = ALLOWED_ORIGIN_RAW
-  ? ALLOWED_ORIGIN_RAW.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean)
+  ? ALLOWED_ORIGIN_RAW.split(',').map(normalizeOriginEntry).filter(Boolean)
   : [];
 
 const MIME_TYPES = Object.freeze({
@@ -82,16 +100,20 @@ function isOriginAllowed(origin) {
   if (!clean || clean === 'null') return true; // file:// local testing
   if (ALLOWED_ORIGINS.length > 0) {
     if (ALLOWED_ORIGINS.includes('*')) return true;
+    let cleanOrigin = clean.toLowerCase();
+    let cleanHost = '';
+    try {
+      const parsed = new URL(clean);
+      cleanOrigin = parsed.origin.toLowerCase();
+      cleanHost = parsed.hostname.toLowerCase();
+    } catch (_) {
+      return false;
+    }
     return ALLOWED_ORIGINS.some((allowed) => {
-      if (allowed === clean) return true;
+      if (allowed === cleanOrigin) return true;
       if (allowed.startsWith('*.')) {
         const suffix = allowed.slice(1).toLowerCase();
-        try {
-          const parsed = new URL(clean);
-          return parsed.hostname.toLowerCase().endsWith(suffix);
-        } catch (_) {
-          return false;
-        }
+        return cleanHost.endsWith(suffix);
       }
       return false;
     });
@@ -740,6 +762,7 @@ const wss = new WebSocketServer({
       done(true);
       return;
     }
+    console.warn(`[DANGER Server] Rejected WS origin "${origin}" (ALLOWED_ORIGIN="${ALLOWED_ORIGINS.join(',')}")`);
     done(false, 403, 'Origin not allowed');
   },
 });

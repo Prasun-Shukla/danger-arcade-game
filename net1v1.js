@@ -13,6 +13,15 @@
   const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const INPUT_HEARTBEAT_MS = 55;
   const STATE_SYNC_INTERVAL_MS = 66; // ~15 Hz host state snapshot sync
+  const CONNECT_RETRY_DELAYS_MS = [2500, 4500, 7000]; // Render free-tier cold-start retries
+
+  function toHttpHealthUrl(wsUrl) {
+    const clean = String(wsUrl || '').trim().replace(/\/+$/, '');
+    if (clean.startsWith('wss://')) return `https://${clean.slice(6)}/health`;
+    if (clean.startsWith('ws://')) return `http://${clean.slice(5)}/health`;
+    if (clean.startsWith('https://') || clean.startsWith('http://')) return `${clean}/health`;
+    return '';
+  }
 
   function normalizeRoomCode(raw) {
     if (typeof raw !== 'string') return '';
@@ -74,11 +83,11 @@
         const localPort = port || (protocol === 'https:' ? '443' : '3000');
         return `${protocol === 'https:' ? 'wss' : 'ws'}://${hostname}:${localPort}`;
       }
-      if (protocol === 'file:') {
+      if (!isHttps && protocol === 'file:') {
         return LOCAL_FALLBACK_WS_URL;
       }
     }
-    return toWsUrl(PROD_BACKEND_URL, isHttps || true);
+    return toWsUrl(PROD_BACKEND_URL, true);
   }
 
   class DangerNet1v1 {
@@ -114,6 +123,26 @@
       this.lastSentAt = 0;
       this.lastStateSyncAt = 0;
       this.intentionallyClosing = false;
+      this.retryTimer = null;
+      this.retryCount = 0;
+      this.lastAttemptAction = null;
+      this.hasLoggedWsUrl = false;
+    }
+
+    clearRetryTimer() {
+      if (this.retryTimer) {
+        clearTimeout(this.retryTimer);
+        this.retryTimer = null;
+      }
+    }
+
+    wakeServerPing(wsUrl) {
+      if (typeof fetch !== 'function' || !wsUrl || !wsUrl.startsWith('wss://')) return;
+      const healthUrl = toHttpHealthUrl(wsUrl);
+      if (!healthUrl) return;
+      try {
+        fetch(healthUrl, { method: 'GET', mode: 'cors', cache: 'no-store' }).catch(() => {});
+      } catch (_) {}
     }
 
     getWsUrl() {
@@ -134,7 +163,9 @@
     }
 
     getStatusText() {
-      if (this.status === 'connecting') return 'CONNECTING...';
+      if (this.status === 'connecting') {
+        return this.message ? this.message.toUpperCase().slice(0, 28) : 'CONNECTING...';
+      }
       if (this.status === 'queueing') return 'FINDING MATCH...';
       if (this.status === 'offline') {
         if (this.isPlaceholderUrl()) return 'SET PROD_BACKEND_URL';
@@ -196,10 +227,20 @@
       }
     }
 
-    connectAndRun(action) {
+    connectAndRun(action, isRetry = false) {
+      if (!isRetry) {
+        this.clearRetryTimer();
+        this.retryCount = 0;
+      }
+      this.lastAttemptAction = action;
       this.pendingAction = action;
       const wsUrl = this.getWsUrl();
+      if (!this.hasLoggedWsUrl && typeof console !== 'undefined' && console.info) {
+        this.hasLoggedWsUrl = true;
+        console.info('[DANGER Net1v1] WebSocket endpoint:', wsUrl);
+      }
       if (/YOUR-RENDER-SERVICE/i.test(wsUrl)) {
+        this.clearRetryTimer();
         this.pendingAction = null;
         this.status = 'offline';
         this.message = 'Set PROD_BACKEND_URL in net1v1.js';
@@ -207,27 +248,71 @@
         return false;
       }
       if (this.isConnected()) {
+        this.clearRetryTimer();
+        this.retryCount = 0;
         const pending = this.pendingAction;
         this.pendingAction = null;
         if (pending) this.safeSend(pending);
         return true;
       }
-      this.closeSocketOnly();
+      this.closeSocketOnly(true);
       if (typeof WebSocket !== 'function') {
         this.status = 'offline';
         this.message = 'WebSocket unavailable';
         this.emitState();
         return false;
       }
+      const isSecureRemote = wsUrl.startsWith('wss://');
+      if (isSecureRemote) {
+        this.wakeServerPing(wsUrl);
+      }
       this.status = 'connecting';
-      this.message = '';
+      this.message = isRetry
+        ? `WAKING SERVER... (${this.retryCount}/${CONNECT_RETRY_DELAYS_MS.length})`
+        : (isSecureRemote ? 'WAKING SERVER...' : 'CONNECTING...');
       this.emitState();
+
+      const scheduleRetryOrFail = (failMessage) => {
+        if (isSecureRemote && this.lastAttemptAction && this.retryCount < CONNECT_RETRY_DELAYS_MS.length) {
+          const delayMs = CONNECT_RETRY_DELAYS_MS[this.retryCount];
+          this.retryCount += 1;
+          this.status = 'connecting';
+          this.message = `WAKING SERVER... (${this.retryCount}/${CONNECT_RETRY_DELAYS_MS.length})`;
+          this.emitState();
+          this.clearRetryTimer();
+          this.retryTimer = setTimeout(() => {
+            this.retryTimer = null;
+            if (!this.lastAttemptAction || this.isConnected()) return;
+            this.connectAndRun(this.lastAttemptAction, true);
+          }, delayMs);
+          return;
+        }
+        this.clearRetryTimer();
+        this.players = 0;
+        this.readyCount = 0;
+        this.slot = null;
+        this.localReady = false;
+        this.remoteReady = false;
+        this.remoteReversing = false;
+        this.status = 'offline';
+        this.message = failMessage || 'Server unreachable';
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[DANGER Net1v1] Connection failed for', wsUrl, '(' + this.message + ')');
+        }
+        this.emitState();
+      };
+
       try {
         const socket = new WebSocket(wsUrl);
+        let opened = false;
+        let retryScheduled = false;
         this.ws = socket;
         this.intentionallyClosing = false;
         socket.addEventListener('open', () => {
           if (this.ws !== socket) return;
+          opened = true;
+          this.clearRetryTimer();
+          this.retryCount = 0;
           const pending = this.pendingAction;
           this.pendingAction = null;
           if (pending) {
@@ -240,15 +325,12 @@
         });
         socket.addEventListener('error', () => {
           if (this.ws !== socket) return;
-          this.players = 0;
-          this.readyCount = 0;
-          this.slot = null;
-          this.localReady = false;
-          this.remoteReady = false;
-          this.remoteReversing = false;
-          this.status = 'offline';
-          this.message = 'Server unreachable';
-          this.emitState();
+          if (!opened) {
+            retryScheduled = true;
+            scheduleRetryOrFail('Server unreachable');
+            return;
+          }
+          scheduleRetryOrFail('Server unreachable');
         });
         socket.addEventListener('close', () => {
           if (this.ws !== socket) return;
@@ -257,7 +339,16 @@
           this.remoteSteer = 0;
           this.remoteReversing = false;
           this.remoteSkillPending = false;
-          if (!this.intentionallyClosing && this.status !== 'offline' && this.status !== 'error') {
+          if (this.intentionallyClosing) {
+            this.intentionallyClosing = false;
+            return;
+          }
+          if (retryScheduled) return;
+          if (!opened) {
+            scheduleRetryOrFail('Server unreachable');
+            return;
+          }
+          if (this.status !== 'offline' && this.status !== 'error') {
             this.players = 0;
             this.readyCount = 0;
             this.slot = null;
@@ -267,15 +358,12 @@
             this.message = 'Disconnected';
             this.emitState();
           }
-          this.intentionallyClosing = false;
         });
         return true;
       } catch (_) {
         this.ws = null;
         this.pendingAction = null;
-        this.status = 'offline';
-        this.message = 'Server unreachable';
-        this.emitState();
+        scheduleRetryOrFail('Server unreachable');
         return false;
       }
     }
@@ -661,7 +749,10 @@
       }
     }
 
-    closeSocketOnly() {
+    closeSocketOnly(keepRetry = false) {
+      if (!keepRetry) {
+        this.clearRetryTimer();
+      }
       const old = this.ws;
       this.ws = null;
       if (old) {
@@ -671,6 +762,9 @@
     }
 
     disconnect() {
+      this.clearRetryTimer();
+      this.lastAttemptAction = null;
+      this.retryCount = 0;
       if (this.isConnected()) {
         if (this.status === 'queueing') {
           this.safeSend({ type: 'cancel_match' });
