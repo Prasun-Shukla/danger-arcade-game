@@ -203,7 +203,7 @@
         }
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 2));
+        renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 1.5));
 
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x060b16);
@@ -219,7 +219,7 @@
         const keyLight = new THREE.DirectionalLight(0xfff5e8, 1.55);
         keyLight.position.set(-420, 760, -340);
         keyLight.castShadow = true;
-        keyLight.shadow.mapSize.set(2048, 2048);
+        keyLight.shadow.mapSize.set(1024, 1024);
         keyLight.shadow.camera.near = 100;
         keyLight.shadow.camera.far = 3400;
         keyLight.shadow.camera.left = -1050;
@@ -240,6 +240,8 @@
         this.lights = { hemi, keyLight, rimLight };
         this.camState.pos = new THREE.Vector3();
         this.camState.look = new THREE.Vector3();
+        this._scratchPos = new THREE.Vector3();
+        this._scratchLook = new THREE.Vector3();
 
         this.mapGroup = new THREE.Group();
         this.dangerGroup = new THREE.Group();
@@ -1121,7 +1123,7 @@
         const cubeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x162238, emissiveIntensity: 0.46, roughness: 0.24, metalness: 0.14 });
         const cube = new THREE.Mesh(cubeGeo, cubeMat);
         cube.position.y = 21;
-        cube.castShadow = true;
+        cube.castShadow = false; // small pooled pickup already has contact shadow
         const edgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.86 });
         cube.add(new THREE.LineSegments(edgeGeo, edgeMat));
         g.add(cube);
@@ -1146,7 +1148,7 @@
         const bMat = new THREE.MeshStandardMaterial({ color: 0x161c28, emissive: 0x0b101b, emissiveIntensity: 0.2, roughness: 0.26, metalness: 0.88 });
         const body = new THREE.Mesh(rBodyGeo, bMat);
         body.rotation.z = -Math.PI * 0.5;
-        body.castShadow = true;
+        body.castShadow = false; // fast small projectile skips shadow-pass bloat
         g.add(body);
         const accentMat = new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xff9f1c, emissiveIntensity: 1.15, roughness: 0.22, metalness: 0.35 });
         const band = new THREE.Mesh(rBandGeo, accentMat);
@@ -1223,7 +1225,7 @@
         sh.rotation.x = -Math.PI * 0.5; sh.position.y = 0.25;
         g.add(sh);
         const base = new THREE.Mesh(mBaseGeo, new THREE.MeshStandardMaterial({ color: 0x1a202c, roughness: 0.48, metalness: 0.65 }));
-        base.position.y = 3.1; base.castShadow = true;
+        base.position.y = 3.1; base.castShadow = false; // mine already has contact shadow blob
         g.add(base);
         for (let k = 0; k < 4; k++) {
           const a = (k / 4) * Math.PI * 2 + Math.PI * 0.25;
@@ -2036,7 +2038,7 @@
     _updateStadiumCrowd3D(time, force = false, cheerBoost = 1.0) {
       const cd = this.crowdData;
       if (!cd || !cd.group || !cd.group.visible) return;
-      if (!force && (this._crowdAnimAccum || 0) < 0.032) return;
+      if (!force && (this._crowdAnimAccum || 0) < 0.066) return;
       this._crowdAnimAccum = 0;
       const d = this._crowdDummy || new this.THREE.Object3D();
       const { spectators, stickFans, bannerFans, torsoInst, headInst, armLInst, armRInst, stickInst, bannerInst } = cd;
@@ -4103,8 +4105,8 @@
         }
 
         // Phase 1: Overhead stadium/crowd + referee whistle shot -> Phase 2: Smooth swoop to 3/4 handshake -> preserve user's selected cameraMode
-        const tPos = new THREE.Vector3();
-        const tLook = new THREE.Vector3();
+        const tPos = this._scratchPos || (this._scratchPos = new THREE.Vector3());
+        const tLook = this._scratchLook || (this._scratchLook = new THREE.Vector3());
         let tFov = 50;
         if (inRefTop) {
           const sweepU = ss(elapsed / Math.max(0.1, refSplit));
@@ -4330,8 +4332,8 @@
       }
 
       // Tight punchy CHASE hero camera across all 5 beats
-      const tPos = new THREE.Vector3();
-      const tLook = new THREE.Vector3();
+      const tPos = this._scratchPos || (this._scratchPos = new THREE.Vector3());
+      const tLook = this._scratchLook || (this._scratchLook = new THREE.Vector3());
       let tFov = 48;
       if (elapsed < beat2End) {
         tPos.set(standX + sX * 68 - fwdX * 52, 42, standZ + sZ * 68 - fwdZ * 52);
@@ -4463,8 +4465,8 @@
       const focusCar = typeof game.getFocusCarForCamera === 'function' ? game.getFocusCarForCamera() : game.blueCar;
       const focusSlot = focusCar === game.redCar ? 'red' : 'blue';
 
-      const tPos = new THREE.Vector3();
-      const tLook = new THREE.Vector3();
+      const tPos = this._scratchPos || (this._scratchPos = new THREE.Vector3());
+      const tLook = this._scratchLook || (this._scratchLook = new THREE.Vector3());
       let tFov = 48;
 
       if (!isQuick && (inColdOpen || p < 0.375)) {
@@ -4702,8 +4704,8 @@
       this.camState.prevFocusZ = fz;
       this.camState.settleTimer = Math.max(0, (this.camState.settleTimer || 0) - dt);
 
-      const tPos = new THREE.Vector3();
-      const tLook = new THREE.Vector3();
+      const tPos = this._scratchPos || (this._scratchPos = new THREE.Vector3());
+      const tLook = this._scratchLook || (this._scratchLook = new THREE.Vector3());
       let tFov = 50;
       let targetExtraY = 0;
 

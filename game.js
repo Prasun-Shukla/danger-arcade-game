@@ -16253,6 +16253,8 @@
                         this.activeMatchRules = null;
                         this.arenaTheme = 'day_turf';
                         this.onlineRoundEndsAt = 0;
+                        this._remoteSyncBuffer = null;
+                        this._lastSyncedPowerUpSig = '';
                         this.startPlayBtnEl = document.getElementById('start-play-btn');
                         this.playCustomBtnEl = document.getElementById('play-custom-btn');
                         this.profileModalEl = document.getElementById('profile-modal');
@@ -18586,6 +18588,14 @@
                                 }
                         }
                         if (document.fonts && document.fonts.ready) { document.fonts.ready.then(() => this.handleResize()).catch(() => { }); }
+                        this.ensureMainLoop();
+                }
+                ensureMainLoop() {
+                        if (this.rafId !== null && typeof cancelAnimationFrame === 'function') {
+                                cancelAnimationFrame(this.rafId);
+                                this.rafId = null;
+                        }
+                        this.lastTimestamp = null;
                         this.rafId = requestAnimationFrame(this.loop);
                 }
                 finishSplash() {
@@ -18933,49 +18943,52 @@
                         this.syncOnlineRoomUi();
                 }
                 buildOnlineStateSnapshot() {
+                        const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
                         const snapCar = (c) => ({
-                                x: c.x, y: c.y, h: c.headingAngle, t: c.travelAngle,
-                                av: c.angularVelocity, sf: Number.isFinite(c._speedFactor) ? c._speedFactor : 1,
+                                x: r2(c.x), y: r2(c.y), h: r2(c.headingAngle), t: r2(c.travelAngle),
+                                av: r2(c.angularVelocity), sf: r2(Number.isFinite(c._speedFactor) ? c._speedFactor : 1),
                                 rev: Boolean(c.isReversing), alive: Boolean(c.alive),
-                                sh: Boolean(c.hasShield), gh: c.ghostTimer || 0, st: c.stunTimer || 0,
-                                tb: c.turboTimer || 0, bp: c.boostPadTimer || 0,
+                                sh: Boolean(c.hasShield), gh: r2(c.ghostTimer || 0), st: r2(c.stunTimer || 0),
+                                tb: r2(c.turboTimer || 0), bp: r2(c.boostPadTimer || 0),
                                 rv: c.rocketVariant || '', bm: c.bombAmmo || 0, ts: c.tacticalSkill || '',
                         });
-                        return {
+                        const snap = {
                                 blue: snapCar(this.blueCar),
                                 red: snapCar(this.redCar),
-                                dangerSize: this.dangerBox.size,
-                                dangerProgress: this.dangerBox.growthProgress,
-                                roundTime: this.roundTimeRemaining,
+                                dangerSize: r2(this.dangerBox.size),
+                                dangerProgress: r2(this.dangerBox.growthProgress),
+                                roundTime: r2(this.roundTimeRemaining),
                                 roundEndsAt: this.onlineRoundEndsAt || 0,
-                                activeEvent: this.activeEvent ? { type: this.activeEvent.type, remaining: this.activeEvent.remaining } : null,
+                                activeEvent: this.activeEvent ? { type: this.activeEvent.type, remaining: r2(this.activeEvent.remaining) } : null,
                                 currentRound: this.currentRound,
                                 blueScore: this.blueScore,
                                 redScore: this.redScore,
                                 isOvertime: Boolean(this.isOvertime),
                                 isSuddenDeath: Boolean(this.isSuddenDeath),
-                                powerUps: this.powerUps && Array.isArray(this.powerUps.items)
-                                        ? this.powerUps.items.slice(0, 12).map((p) => ({
-                                                id: p.rocketVariant || '', k: p.type || '', x: p.x, y: p.y,
-                                        }))
-                                        : [],
                         };
+                        if (this.powerUps && Array.isArray(this.powerUps.items)) {
+                                const list = this.powerUps.items.slice(0, 12).map((p) => ({
+                                        id: p.rocketVariant || '', k: p.type || '', x: r2(p.x), y: r2(p.y),
+                                }));
+                                const pSig = JSON.stringify(list);
+                                if (pSig !== this._lastSyncedPowerUpSig) {
+                                        this._lastSyncedPowerUpSig = pSig;
+                                        snap.powerUps = list;
+                                }
+                        }
+                        return snap;
                 }
                 applyOnlineStateSnapshot(snapshot) {
                         if (!snapshot || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || this.getLocalOnlineSlot() !== 'red') return;
                         if (this.state !== 'active') return;
-                        const reconcileCar = (car, src) => {
+                        // Buffer latest target coordinates for smooth per-frame 60 FPS interpolation (no WS-jitter snaps)
+                        this._remoteSyncBuffer = {
+                                blue: snapshot.blue || null,
+                                red: snapshot.red || null,
+                                dangerSize: Number.isFinite(snapshot.dangerSize) ? snapshot.dangerSize : null,
+                        };
+                        const applyFlags = (car, src) => {
                                 if (!car || !src) return;
-                                if (Math.hypot(src.x - car.x, src.y - car.y) > 90) {
-                                        car.x = src.x; car.y = src.y;
-                                } else {
-                                        car.x = lerp(car.x, src.x, 0.38);
-                                        car.y = lerp(car.y, src.y, 0.38);
-                                }
-                                car.headingAngle = lerpAngleExp(car.headingAngle, src.h, 1, 0.35);
-                                car.travelAngle = lerpAngleExp(car.travelAngle, src.t, 1, 0.35);
-                                car._speedFactor = lerp(Number.isFinite(car._speedFactor) ? car._speedFactor : 1, src.sf, 0.45);
-                                car.isReversing = Boolean(src.rev);
                                 car.alive = Boolean(src.alive);
                                 car.hasShield = Boolean(src.sh);
                                 car.ghostTimer = src.gh;
@@ -18986,9 +18999,8 @@
                                 car.bombAmmo = src.bm || 0;
                                 car.tacticalSkill = src.ts || null;
                         };
-                        reconcileCar(this.blueCar, snapshot.blue);
-                        reconcileCar(this.redCar, snapshot.red);
-                        if (Number.isFinite(snapshot.dangerSize)) this.dangerBox.size = lerp(this.dangerBox.size, snapshot.dangerSize, 0.45);
+                        applyFlags(this.blueCar, snapshot.blue);
+                        applyFlags(this.redCar, snapshot.red);
                         if (Number.isFinite(snapshot.dangerProgress)) this.dangerBox.growthProgress = snapshot.dangerProgress;
                         if (Number.isFinite(snapshot.roundEndsAt) && snapshot.roundEndsAt > 0) {
                                 this.onlineRoundEndsAt = snapshot.roundEndsAt;
@@ -19017,6 +19029,46 @@
                                         if (p.k === 'rocket' && p.id) it.rocketVariant = p.id;
                                         return it;
                                 });
+                        }
+                }
+                interpolateOnlineState(dt) {
+                        const buf = this._remoteSyncBuffer;
+                        if (!buf || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || this.getLocalOnlineSlot() !== 'red') return;
+                        const safeDt = Math.min(Math.max(dt, 0), 0.05);
+                        // Remote opponent (blue): smooth 60 FPS exponential interpolation toward buffered target
+                        if (buf.blue && this.blueCar) {
+                                const dist = Math.hypot(buf.blue.x - this.blueCar.x, buf.blue.y - this.blueCar.y);
+                                if (dist > 140) {
+                                        this.blueCar.x = buf.blue.x;
+                                        this.blueCar.y = buf.blue.y;
+                                        this.blueCar.headingAngle = buf.blue.h;
+                                        this.blueCar.travelAngle = buf.blue.t;
+                                } else {
+                                        const pa = 1 - Math.exp(-14 * safeDt);
+                                        this.blueCar.x = lerp(this.blueCar.x, buf.blue.x, pa);
+                                        this.blueCar.y = lerp(this.blueCar.y, buf.blue.y, pa);
+                                        this.blueCar.headingAngle = lerpAngleExp(this.blueCar.headingAngle, buf.blue.h, 15, safeDt);
+                                        this.blueCar.travelAngle = lerpAngleExp(this.blueCar.travelAngle, buf.blue.t, 15, safeDt);
+                                }
+                                this.blueCar._speedFactor = lerp(Number.isFinite(this.blueCar._speedFactor) ? this.blueCar._speedFactor : 1, buf.blue.sf, 1 - Math.exp(-12 * safeDt));
+                                this.blueCar.isReversing = Boolean(buf.blue.rev);
+                        }
+                        // Local kart (red): keep 100% immediate prediction; only soft-correct drift > 18px, snap > 140px
+                        if (buf.red && this.redCar) {
+                                const dist = Math.hypot(buf.red.x - this.redCar.x, buf.red.y - this.redCar.y);
+                                if (dist > 140) {
+                                        this.redCar.x = buf.red.x;
+                                        this.redCar.y = buf.red.y;
+                                        this.redCar.headingAngle = buf.red.h;
+                                        this.redCar.travelAngle = buf.red.t;
+                                } else if (dist > 18) {
+                                        const ca = 1 - Math.exp(-3.2 * safeDt);
+                                        this.redCar.x = lerp(this.redCar.x, buf.red.x, ca);
+                                        this.redCar.y = lerp(this.redCar.y, buf.red.y, ca);
+                                }
+                        }
+                        if (Number.isFinite(buf.dangerSize)) {
+                                this.dangerBox.size = lerp(this.dangerBox.size, buf.dangerSize, 1 - Math.exp(-10 * safeDt));
                         }
                 }
                 handleOnlineMatchEvent(eventName, payload = {}) {
@@ -19809,32 +19861,65 @@
                                 }
                                 const active = buffs.length > 0;
                                 const isLocal = this.isLocalPlayerCar(car);
-                                subEl.hidden = !active;
-                                subEl.classList.toggle('is-passive', !isLocal);
-                                if (wrapEl) wrapEl.classList.toggle('has-boost', active);
+                                if (subEl.hidden !== !active) subEl.hidden = !active;
+                                const passiveKey = `${sigKey}_passive`;
+                                if (this[passiveKey] !== !isLocal) {
+                                        this[passiveKey] = !isLocal;
+                                        subEl.classList.toggle('is-passive', !isLocal);
+                                }
+                                const wrapKey = `${sigKey}_wrap`;
+                                if (wrapEl && this[wrapKey] !== active) {
+                                        this[wrapKey] = active;
+                                        wrapEl.classList.toggle('has-boost', active);
+                                }
                                 const sig = `${isLocal ? 'L' : 'O'}|${buffs.map((bf) => bf.key).join('|')}`;
+                                const cacheKey = `${sigKey}_nodes`;
                                 if (!active) {
-                                        if (this[sigKey]) { this[sigKey] = ''; subEl.innerHTML = ''; }
+                                        if (this[sigKey]) { this[sigKey] = ''; this[cacheKey] = null; subEl.innerHTML = ''; }
                                         continue;
                                 }
                                 if (sig !== this[sigKey]) {
                                         const prevSet = new Set((this[sigKey] || '').split('|').filter(Boolean));
                                         this[sigKey] = sig;
                                         subEl.innerHTML = buffs.map((bf) => {
-                                                const pct = clamp((bf.rem / Math.max(0.05, bf.max)) * 100, 0, 100).toFixed(1);
+                                                const pct = clamp((bf.rem / Math.max(0.05, bf.max)) * 100, 0, 100).toFixed(0);
                                                 const popCls = (isLocal && !prevSet.has(bf.key)) ? ' is-buff-pop' : '';
                                                 return `<div class="auto-buff-card auto-buff-card--${bf.key}${popCls}" data-buff="${bf.key}"><span class="auto-buff-ico">${bf.ico}</span><span class="auto-buff-label">${bf.label}</span><span class="auto-buff-bar"><span class="auto-buff-bar-fill" style="width:${pct}%"></span></span><span class="auto-buff-time">${bf.rem.toFixed(1)}s</span></div>`;
                                         }).join('');
-                                } else if (typeof subEl.querySelector === 'function') {
+                                        const nodeMap = {};
+                                        if (typeof subEl.querySelector === 'function') {
+                                                for (const bf of buffs) {
+                                                        const card = subEl.querySelector(`[data-buff="${bf.key}"]`);
+                                                        if (card) {
+                                                                nodeMap[bf.key] = {
+                                                                        fill: card.querySelector('.auto-buff-bar-fill'),
+                                                                        tm: card.querySelector('.auto-buff-time'),
+                                                                        lastPct: '',
+                                                                        lastTxt: '',
+                                                                };
+                                                        }
+                                                }
+                                        }
+                                        this[cacheKey] = nodeMap;
+                                } else {
+                                        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+                                        const tsKey = `${sigKey}_ts`;
+                                        if (nowMs - (this[tsKey] || 0) < 95) continue; // ~10 Hz throttled DOM bar/timer updates
+                                        this[tsKey] = nowMs;
+                                        const nodeMap = this[cacheKey] || {};
                                         for (const bf of buffs) {
-                                                const card = subEl.querySelector(`[data-buff="${bf.key}"]`);
-                                                if (!card) continue;
-                                                const fill = card.querySelector('.auto-buff-bar-fill');
-                                                const tm = card.querySelector('.auto-buff-time');
-                                                const pct = `${clamp((bf.rem / Math.max(0.05, bf.max)) * 100, 0, 100).toFixed(1)}%`;
+                                                const entry = nodeMap[bf.key];
+                                                if (!entry) continue;
+                                                const pct = `${clamp((bf.rem / Math.max(0.05, bf.max)) * 100, 0, 100).toFixed(0)}%`;
                                                 const txt = `${bf.rem.toFixed(1)}s`;
-                                                if (fill && fill.style) fill.style.width = pct;
-                                                if (tm && tm.textContent !== txt) tm.textContent = txt;
+                                                if (entry.fill && entry.fill.style && entry.lastPct !== pct) {
+                                                        entry.lastPct = pct;
+                                                        entry.fill.style.width = pct;
+                                                }
+                                                if (entry.tm && entry.lastTxt !== txt) {
+                                                        entry.lastTxt = txt;
+                                                        entry.tm.textContent = txt;
+                                                }
                                         }
                                 }
                         }
@@ -19984,6 +20069,8 @@
                         this.customSession = null;
                         this.activeMatchRules = null;
                         this.onlineRoundEndsAt = 0;
+                        this._remoteSyncBuffer = null;
+                        this._lastSyncedPowerUpSig = '';
                         this.matchStats = this.createEmptyMatchStats();
                         if (this.net1v1 && this.redControlMode === RED_CONTROLLER.ONLINE_1V1) { this.net1v1.setPlaying(false); }
                         this.resetToReady();
@@ -20063,6 +20150,8 @@
                         }
                         this.dangerBox.reset();
                         this.dangerBox.size = this.dangerBox.computeTargetSize(this.arena.bounds.minDim);
+                        this._remoteSyncBuffer = null;
+                        this._lastSyncedPowerUpSig = '';
                         this.redAI.reset();
                         this.pendingOutcome = null;
                         this.roundResolved = false;
@@ -20877,6 +20966,10 @@
                         this.syncPlayButtonHud();
                 }
                 syncScoreHud() {
+                        const maxR = this.getEffectiveMaxRounds();
+                        const scoreSig = `${this.blueScore}|${this.redScore}|${this.currentRound}|${this.isSuddenDeath ? 1 : 0}|${maxR}`;
+                        if (scoreSig === this._lastScoreSig) return;
+                        this._lastScoreSig = scoreSig;
                         this.blueScoreEl.textContent = String(this.blueScore);
                         this.redScoreEl.textContent = String(this.redScore);
                         for (let i = 0; i < this.blueDotEls.length; i++) {
@@ -20886,7 +20979,6 @@
                                 this.redDotEls[i].classList.toggle('is-lit', i < this.redScore);
                         }
                         if (this.roundLabelEl) {
-                                const maxR = this.getEffectiveMaxRounds();
                                 this.roundLabelEl.textContent = this.isSuddenDeath
                                         ? 'SUDDEN DEATH'
                                         : `ROUND ${Math.min(this.currentRound, maxR)} / ${maxR}`;
@@ -20976,8 +21068,11 @@
                                 this.lastDisplayedTimer = formatted;
                         }
                         const isWarning = this.state === 'active' && this.isOvertime;
-                        this.timerEl.classList.toggle('is-warning', isWarning);
-                        if (this.timerWrapEl) { this.timerWrapEl.classList.toggle('is-overtime', isWarning); }
+                        if (isWarning !== this._lastTimerWarning) {
+                                this._lastTimerWarning = isWarning;
+                                this.timerEl.classList.toggle('is-warning', isWarning);
+                                if (this.timerWrapEl) { this.timerWrapEl.classList.toggle('is-overtime', isWarning); }
+                        }
                 }
                 syncPlayButtonHud() {
                         const isRunning = this.state === 'active' || this.state === 'cutscene' || this.state === 'intro' || this.state === 'slow_mo' || this.state === 'celebration';
@@ -22415,6 +22510,7 @@
                                 }
                                 this.blueCar.update(dt, blueSteer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getBlueReverseInput());
                                 this.redCar.update(dt, redDecision.steer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getRedReverseInput());
+                                if (isOnline) { this.interpolateOnlineState(dt); }
                                 this.resolveCarToCarCollision(false);
                                 this.handleArenaInteractions(false, false, dt);
                                 if (redDecision.fireRocket) { this.tryFireRocketFor(this.redCar); }

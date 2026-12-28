@@ -12,9 +12,15 @@
   const DEFAULT_MAP_ID = 'emerald_turf';
   const DEFAULT_ARENA_THEME = 'day_turf';
   const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const INPUT_HEARTBEAT_MS = 55;
-  const STATE_SYNC_INTERVAL_MS = 66; // ~15 Hz host state snapshot sync
+  const INPUT_SEND_INTERVAL_MS = 55; // ~18 Hz hard cap while steering/reversing
+  const INPUT_KEEPALIVE_MS = 500; // 2 Hz keepalive when input is unchanged
+  const STATE_SYNC_INTERVAL_MS = 66; // ~15 Hz host state snapshot cap
+  const STATE_KEEPALIVE_MS = 500; // 2 Hz keepalive when snapshot is unchanged
   const CONNECT_RETRY_DELAYS_MS = [2500, 4500, 7000]; // Render free-tier cold-start retries
+
+  function round2(n) {
+    return Math.round((Number(n) || 0) * 100) / 100;
+  }
 
   function toHttpHealthUrl(wsUrl) {
     const clean = String(wsUrl || '').trim().replace(/\/+$/, '');
@@ -125,6 +131,7 @@
       this.lastSentReversing = false;
       this.lastSentAt = 0;
       this.lastStateSyncAt = 0;
+      this.lastStateSig = '';
       this.intentionallyClosing = false;
       this.retryTimer = null;
       this.retryCount = 0;
@@ -513,11 +520,14 @@
     sendInput(steer, fireSkill = false, reversing = false) {
       if (!this.isConnected() || !this.roomCode) return false;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      const clamped = Math.max(-2, Math.min(2, Number(steer) || 0));
+      const clamped = round2(Math.max(-2, Math.min(2, Number(steer) || 0)));
       const rev = Boolean(reversing);
-      const changed = Math.abs(clamped - this.lastSentSteer) > 0.01 || rev !== this.lastSentReversing;
-      if (!fireSkill && !changed && now - this.lastSentAt < INPUT_HEARTBEAT_MS) {
-        return false;
+      const elapsed = now - this.lastSentAt;
+      const changed = Math.abs(clamped - this.lastSentSteer) >= 0.02 || rev !== this.lastSentReversing;
+      if (!fireSkill) {
+        // Hard-cap active input sends at ~18 Hz (55ms); skip redundant unchanged packets until keepalive (500ms)
+        if (elapsed < INPUT_SEND_INTERVAL_MS) return false;
+        if (!changed && elapsed < INPUT_KEEPALIVE_MS) return false;
       }
       if (fireSkill) {
         this.localSkillSeq += 1;
@@ -527,8 +537,7 @@
       this.lastSentAt = now;
       return this.safeSend({
         type: 'input',
-        roomCode: this.roomCode,
-        steer: Number(clamped.toFixed(3)),
+        steer: clamped,
         reversing: rev,
         fireSkill: Boolean(fireSkill),
         skillSeq: this.localSkillSeq,
@@ -536,13 +545,16 @@
     }
 
     sendStateSync(snapshot, force = false) {
-      if (!this.isConnected() || !this.roomCode || this.slot !== 'blue') return false;
+      if (!this.isConnected() || !this.roomCode || this.slot !== 'blue' || !snapshot) return false;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      if (!force && now - this.lastStateSyncAt < STATE_SYNC_INTERVAL_MS) return false;
+      const elapsed = now - this.lastStateSyncAt;
+      if (!force && elapsed < STATE_SYNC_INTERVAL_MS) return false;
+      const sig = JSON.stringify(snapshot);
+      if (!force && sig === this.lastStateSig && elapsed < STATE_KEEPALIVE_MS) return false;
+      this.lastStateSig = sig;
       this.lastStateSyncAt = now;
       return this.safeSend({
         type: 'state_sync',
-        roomCode: this.roomCode,
         snapshot,
       });
     }
@@ -815,6 +827,9 @@
       this.remoteReversing = false;
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
+      this.lastSentAt = 0;
+      this.lastStateSyncAt = 0;
+      this.lastStateSig = '';
       this.roundEndsAt = 0;
       this.arenaTheme = DEFAULT_ARENA_THEME;
       this.message = '';
