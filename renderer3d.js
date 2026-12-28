@@ -118,6 +118,8 @@
       this.canvas = canvas || null;
       this.THREE = global.THREE || null;
       this.available = false;
+      this.fallbackReason = '';
+      this.usedSafeProfile = false;
       this.renderer = null;
       this.scene = null;
       this.camera = null;
@@ -174,26 +176,87 @@
         settleTimer: 0,
       };
       this.lastTime = 0;
-      this.vw = 1280;
-      this.vh = 720;
+      this.vw = 0;
+      this.vh = 0;
       this.opts = opts;
 
       this._init();
     }
 
+    _logFallback(reason) {
+      const msg = String(reason || 'Unknown WebGL error');
+      this.fallbackReason = msg;
+      console.warn('[DANGER 3D Fallback]', msg);
+    }
+
+    _createWebGLRenderer(THREE) {
+      const baseOpts = {
+        canvas: this.canvas,
+        alpha: false,
+        powerPreference: 'default',
+        failIfMajorPerformanceCaveat: false,
+        preserveDrawingBuffer: false,
+      };
+      const errors = [];
+      // Attempt 1: Standard WebGL2/WebGL with antialiasing & integrated-GPU-safe options
+      try {
+        const r = new THREE.WebGLRenderer(Object.assign({ antialias: true }, baseOpts));
+        return { renderer: r, safeMode: false };
+      } catch (err1) {
+        errors.push(`std: ${err1 && err1.message ? err1.message : err1}`);
+      }
+      // Attempt 2: Retry once with antialias disabled for integrated/software GPUs (e.g., Edge ANGLE/WARP)
+      try {
+        const r = new THREE.WebGLRenderer(Object.assign({ antialias: false }, baseOpts));
+        return { renderer: r, safeMode: true };
+      } catch (err2) {
+        errors.push(`noAA: ${err2 && err2.message ? err2.message : err2}`);
+      }
+      // Attempt 3: Explicit WebGL1 context fallback if WebGL2 driver creation fails
+      try {
+        if (this.canvas && typeof this.canvas.getContext === 'function') {
+          const glOpts = {
+            antialias: false,
+            alpha: false,
+            powerPreference: 'default',
+            failIfMajorPerformanceCaveat: false,
+            preserveDrawingBuffer: false,
+          };
+          const gl1 = this.canvas.getContext('webgl', glOpts) || this.canvas.getContext('experimental-webgl', glOpts);
+          if (gl1 && typeof gl1.getParameter === 'function') {
+            const r = new THREE.WebGLRenderer({
+              canvas: this.canvas,
+              context: gl1,
+              antialias: false,
+              alpha: false,
+              preserveDrawingBuffer: false,
+            });
+            return { renderer: r, safeMode: true };
+          }
+        }
+      } catch (err3) {
+        errors.push(`webgl1: ${err3 && err3.message ? err3.message : err3}`);
+      }
+      throw new Error(errors.join(' | ') || 'WebGL context creation failed');
+    }
+
     _init() {
       const THREE = this.THREE;
-      if (!THREE || !this.canvas || !THREE.WebGLRenderer) {
+      if (!THREE || !THREE.WebGLRenderer) {
         this.available = false;
+        this._logFallback('THREE.WebGLRenderer missing (vendor/three.min.js not loaded)');
+        return;
+      }
+      if (!this.canvas) {
+        this.available = false;
+        this._logFallback('Missing #arena-3d-canvas element');
         return;
       }
       try {
-        const renderer = new THREE.WebGLRenderer({
-          canvas: this.canvas,
-          antialias: true,
-          alpha: false,
-          powerPreference: 'high-performance',
-        });
+        const created = this._createWebGLRenderer(THREE);
+        const renderer = created.renderer;
+        const safeMode = Boolean(created.safeMode);
+        this.usedSafeProfile = safeMode;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.12;
         if (THREE.sRGBEncoding !== undefined) {
@@ -201,9 +264,13 @@
         } else if (THREE.SRGBColorSpace !== undefined) {
           renderer.outputColorSpace = THREE.SRGBColorSpace;
         }
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 1.5));
+        try {
+          renderer.shadowMap.enabled = !safeMode;
+          if (!safeMode) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        } catch (_) {
+          if (renderer.shadowMap) renderer.shadowMap.enabled = false;
+        }
+        renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, safeMode ? 1 : 1.5));
 
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x060b16);
@@ -218,7 +285,7 @@
 
         const keyLight = new THREE.DirectionalLight(0xfff5e8, 1.55);
         keyLight.position.set(-420, 760, -340);
-        keyLight.castShadow = true;
+        keyLight.castShadow = !safeMode;
         keyLight.shadow.mapSize.set(1024, 1024);
         keyLight.shadow.camera.near = 100;
         keyLight.shadow.camera.far = 3400;
@@ -261,13 +328,16 @@
         scene.add(this.victoryGroup);
 
         this._initSharedTextures();
-        this._initStudioEnvMap();
+        if (!safeMode) {
+          this._initStudioEnvMap();
+        }
         this._initPools();
         this._bindContextRecovery();
         this.available = true;
+        this.fallbackReason = '';
       } catch (err) {
         this.available = false;
-        console.warn('[DANGER] Three.js WebGL unavailable, using 2D fallback:', err && err.message ? err.message : err);
+        this._logFallback(err && err.message ? err.message : String(err));
       }
     }
 
@@ -277,6 +347,7 @@
       this.canvas.addEventListener('webglcontextlost', (ev) => {
         if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
         this.available = false;
+        this._logFallback('WebGL context lost');
       }, false);
       this.canvas.addEventListener('webglcontextrestored', () => {
         this.currentMapId = '';
@@ -287,11 +358,12 @@
         this.iconTexCache.clear();
         try {
           this._initSharedTextures();
-          this._initStudioEnvMap();
+          if (!this.usedSafeProfile) this._initStudioEnvMap();
           this.available = true;
+          this.fallbackReason = '';
         } catch (err) {
           this.available = false;
-          console.warn('[DANGER] WebGL context restore failed, staying on 2D fallback:', err && err.message ? err.message : err);
+          this._logFallback(`WebGL context restore failed: ${err && err.message ? err.message : err}`);
         }
       }, false);
     }

@@ -16212,11 +16212,26 @@
                         }
                         this.renderer3d = null;
                         this._lastRenderTimeMs = 0;
-                        if (this.canvas3d && typeof window !== 'undefined' && typeof window.DangerRenderer3D === 'function') {
+                        this._logged3DFallback = false;
+                        this._renderer3dInitReason = '';
+                        if (!this.canvas3d) {
+                                this._renderer3dInitReason = 'Missing #arena-3d-canvas element';
+                        } else if (typeof window === 'undefined' || typeof window.DangerRenderer3D !== 'function') {
+                                this._renderer3dInitReason = (typeof window !== 'undefined' && !window.THREE)
+                                        ? 'THREE missing (vendor/three.min.js failed to load)'
+                                        : 'DangerRenderer3D missing (renderer3d.js failed to load)';
+                        } else {
                                 try {
                                         this.renderer3d = new window.DangerRenderer3D(this.canvas3d, { getKart3DSpec, getDriverMeta });
+                                        if (this.renderer3d && !this.renderer3d.available) {
+                                                // DangerRenderer3D already logged '[DANGER 3D Fallback]' with the exact reason
+                                                this._renderer3dInitReason = this.renderer3d.fallbackReason || 'WebGL renderer unavailable';
+                                                this._logged3DFallback = true;
+                                        }
                                 } catch (err) {
-                                        console.warn('[DANGER] Three.js renderer init warning:', err);
+                                        this._renderer3dInitReason = `Renderer3D constructor threw: ${err && err.message ? err.message : err}`;
+                                        this._logged3DFallback = true;
+                                        console.warn('[DANGER 3D Fallback]', this._renderer3dInitReason);
                                         this.renderer3d = null;
                                 }
                         }
@@ -23436,11 +23451,21 @@
                                                         }
                                                 }
                                         } catch (err) {
-                                                console.warn('[DANGER] WebGL 3D render warning:', err);
+                                                if (!this._logged3DFallback) {
+                                                        this._logged3DFallback = true;
+                                                        console.warn('[DANGER 3D Fallback]', `render() threw: ${err && err.message ? err.message : err}`);
+                                                }
                                                 drewWebGL3D = false;
                                         }
                                 }
                                 if (!drewWebGL3D) {
+                                        if (!isCutscene && !inExitAct && !this._logged3DFallback) {
+                                                this._logged3DFallback = true;
+                                                const reason = this._renderer3dInitReason
+                                                        || (this.renderer3d && this.renderer3d.fallbackReason)
+                                                        || (!this.renderer3d ? 'Renderer3D unavailable' : (!this.renderer3d.available ? 'WebGL renderer unavailable' : 'Renderer3D.render() returned false'));
+                                                console.warn('[DANGER 3D Fallback]', reason);
+                                        }
                                         if (this.canvas3d) { this.canvas3d.hidden = true; }
                                         const use3DCam = this.cameraMode !== CAMERA_MODES.TOP && !isCutscene && !inExitAct;
                                         let drew3D = false;
