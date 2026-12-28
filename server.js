@@ -429,7 +429,7 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
       out.activeEvent = null;
     }
     if (Array.isArray(raw.powerUps)) {
-      out.powerUps = raw.powerUps.slice(0, 12).map((p) => {
+      out.powerUps = raw.powerUps.slice(0, 16).map((p) => {
         const hasUV = p && p.u !== undefined && p.v !== undefined && Number.isFinite(Number(p.u)) && Number.isFinite(Number(p.v));
         const uid = p && typeof p.uid === 'string' ? p.uid.slice(0, 24) : '';
         if (hasUV) {

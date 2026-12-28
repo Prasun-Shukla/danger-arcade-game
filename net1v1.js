@@ -664,6 +664,9 @@
       if ((evName === 'projectile_fired' || evName === 'skill_used') && !cleanPayload.owner && (this.slot === 'blue' || this.slot === 'red')) {
         cleanPayload.owner = this.slot;
       }
+      if (evName === 'powerup_spawn' && !Number.isFinite(Number(cleanPayload.createdAt))) {
+        cleanPayload.createdAt = Date.now();
+      }
       const sent = this.safeSend({
         type: 'match_event',
         roomCode: this.roomCode,

@@ -87,9 +87,9 @@
                 }), NEAR_MISS: Object.freeze({
                         bandRatio: 0.026, minBand: 13, maxBand: 22, boostDuration: 0.4, boostMultiplier: 1.28, cooldown: 2.0,
                 }), POWERUPS: Object.freeze({
-                        initialSpawnDelay: 0.45, spawnDelayMin: 1.0, spawnDelayMax: 1.7, maxActive: 7, orbTTL: 20.0, orbBlinkWindow: 2.5, types: Object.freeze(['shield', 'turbo', 'rocket', 'bomb', 'emp', 'oil', 'ghost']), radiusRatioOfCarWidth: 0.62, minRadius: 17, maxRadius: 28,
-                        turboDuration: 2.5, turboSpeedMultiplier: 1.5, shieldDuration: 3.5, shieldInvulnDuration: 0.22, dangerHazardImmunityDuration: 0.5, deflectFxCooldown: 0.16, slotFullCooldown: 1.0, minPickupSpacing: 162, spacingRatio: 0.28, maxPickupSpacing: 320, sectorCols: 4, sectorRows: 3, wallClearanceMin: 78,
-                        wallClearanceMax: 104, pillarClearanceMin: 78, pillarClearanceMax: 104, spawnMaxAttempts: 24,
+                        initialSpawnDelay: 0.30, spawnDelayMin: 0.65, spawnDelayMax: 1.15, maxActive: 10, orbTTL: 20.0, orbBlinkWindow: 2.5, types: Object.freeze(['shield', 'turbo', 'rocket', 'bomb', 'emp', 'oil', 'ghost']), radiusRatioOfCarWidth: 0.62, minRadius: 17, maxRadius: 28,
+                        turboDuration: 2.5, turboSpeedMultiplier: 1.5, shieldDuration: 3.5, shieldInvulnDuration: 0.22, dangerHazardImmunityDuration: 0.5, deflectFxCooldown: 0.16, slotFullCooldown: 1.0, minPickupSpacing: 132, spacingRatio: 0.22, maxPickupSpacing: 260, sectorCols: 4, sectorRows: 3, wallClearanceMin: 56,
+                        wallClearanceMax: 84, pillarClearanceMin: 72, pillarClearanceMax: 98, spawnMaxAttempts: 48,
                 }), WEAPONS: Object.freeze({
                         arrowSpeedMult: 2.45, tripleSpeedMult: 1.95, tripleSpreadRad: (18 * Math.PI) / 180, rocketMaxTTL: 4.2, rocketRadius: 6, bombGraceDuration: 1.5, bombTTL: 10.0, bombFastPulseWindow: 2.0, bombRadiusRatio: 0.065, bombMinRadius: 32,
                         bombMaxRadius: 49, bombMaxAmmo: 1,
@@ -8296,7 +8296,7 @@
                                         const spawned = this.trySpawn(arenaBounds, dangerBox, blueCar, redCar, arena);
                                         this.spawnTimer = spawned
                                                 ? randRange(CONFIG.POWERUPS.spawnDelayMin, CONFIG.POWERUPS.spawnDelayMax)
-                                                : 0.45;
+                                                : 0.30;
                                 }
                         } else if (this.spawnTimer > CONFIG.POWERUPS.spawnDelayMax) {
                                 this.spawnTimer = CONFIG.POWERUPS.spawnDelayMax;
@@ -8311,7 +8311,7 @@
                 }
                 trySpawn(arenaBounds, dangerBox, blueCar, redCar, arena = null) {
                         const orbR = PowerUpManager.getOrbRadius(arenaBounds.minDim);
-                        const margin = clamp(orbR + 48, CONFIG.POWERUPS.wallClearanceMin, CONFIG.POWERUPS.wallClearanceMax);
+                        const margin = clamp(orbR + 36, CONFIG.POWERUPS.wallClearanceMin, CONFIG.POWERUPS.wallClearanceMax);
                         const minX = arenaBounds.left + margin;
                         const maxX = arenaBounds.right - margin;
                         const minY = arenaBounds.top + margin;
@@ -8320,57 +8320,9 @@
                         const spanY = maxY - minY;
                         if (spanX <= 0 || spanY <= 0) return false;
                         const minCarDist = clamp(arenaBounds.minDim * 0.14, 72, 145);
-                        const minPillarClear = clamp(orbR + 48, CONFIG.POWERUPS.pillarClearanceMin, CONFIG.POWERUPS.pillarClearanceMax);
-                        const minBarrierClear = clamp(orbR + 38, 56, 76);
-                        const cols = CONFIG.POWERUPS.sectorCols || 4;
-                        const rows = CONFIG.POWERUPS.sectorRows || 3;
-                        const cellW = spanX / cols;
-                        const cellH = spanY / rows;
-                        const cxA = arenaBounds.centerX;
-                        const cyA = arenaBounds.centerY;
-                        const sectorCounts = new Array(cols * rows).fill(0);
-                        const quadCounts = [0, 0, 0, 0];
-                        let outerCount = 0;
-                        let midCount = 0;
-                        for (const existing of this.items) {
-                                const sc = clamp(Math.floor((existing.x - minX) / Math.max(1, cellW)), 0, cols - 1);
-                                const sr = clamp(Math.floor((existing.y - minY) / Math.max(1, cellH)), 0, rows - 1);
-                                sectorCounts[sr * cols + sc] += 1;
-                                const q = (existing.x >= cxA ? 1 : 0) + (existing.y >= cyA ? 2 : 0);
-                                quadCounts[q] += 1;
-                                if (sc === 0 || sc === cols - 1 || sr === 0 || sr === rows - 1) outerCount += 1;
-                                else midCount += 1;
-                        }
-                        const totalExisting = this.items.length;
-                        const sectors = [];
-                        for (let r = 0; r < rows; r++) {
-                                for (let c = 0; c < cols; c++) {
-                                        const key = r * cols + c;
-                                        const x0 = minX + c * cellW;
-                                        const y0 = minY + r * cellH;
-                                        const x1 = x0 + cellW;
-                                        const y1 = y0 + cellH;
-                                        const sCx = (x0 + x1) * 0.5;
-                                        const sCy = (y0 + y1) * 0.5;
-                                        const q = (sCx >= cxA ? 1 : 0) + (sCy >= cyA ? 2 : 0);
-                                        const isOuter = c === 0 || c === cols - 1 || r === 0 || r === rows - 1;
-                                        // Keep healthy balance between outer lanes and mid-arena
-                                        let zonePenalty = 0;
-                                        if (totalExisting >= 2) {
-                                                const outerRatio = outerCount / totalExisting;
-                                                if (isOuter && outerRatio > 0.72) zonePenalty = 0.55;
-                                                else if (!isOuter && midCount === 0 && totalExisting >= 3) zonePenalty = -0.85;
-                                                else if (!isOuter && midCount >= 2 && outerRatio < 0.55) zonePenalty = 0.55;
-                                        }
-                                        const lastPenalty = key === this.lastSectorKey ? 0.45 : 0;
-                                        sectors.push({
-                                                key, x0, y0, x1, y1,
-                                                score: sectorCounts[key] * 4.0 + quadCounts[q] * 2.2 + zonePenalty + lastPenalty + Math.random() * 0.85,
-                                        });
-                                }
-                        }
-                        sectors.sort((a, b) => a.score - b.score);
-                        const baseSpacing = clamp(arenaBounds.minDim * (CONFIG.POWERUPS.spacingRatio || 0.28), CONFIG.POWERUPS.minPickupSpacing, CONFIG.POWERUPS.maxPickupSpacing || 320);
+                        const minPillarClear = clamp(orbR + 44, CONFIG.POWERUPS.pillarClearanceMin, CONFIG.POWERUPS.pillarClearanceMax);
+                        const minBarrierClear = clamp(orbR + 36, 54, 74);
+                        const baseSpacing = clamp(arenaBounds.minDim * (CONFIG.POWERUPS.spacingRatio || 0.22), CONFIG.POWERUPS.minPickupSpacing, CONFIG.POWERUPS.maxPickupSpacing || 260);
                         const minDistToItems = (x, y) => {
                                 let best = Infinity;
                                 for (const existing of this.items) {
@@ -8379,47 +8331,30 @@
                                 }
                                 return best;
                         };
+                        // True uniform full-ground rejection sampling across the entire playable arena
                         const spacingPasses = [
-                                baseSpacing,
-                                Math.max(CONFIG.POWERUPS.minPickupSpacing, baseSpacing * 0.74),
-                                Math.max(orbR * 3.0, CONFIG.POWERUPS.minPickupSpacing * 0.75),
+                                { minSpacing: baseSpacing, attempts: Math.max(CONFIG.POWERUPS.spawnMaxAttempts || 48, 36) },
+                                { minSpacing: Math.max(104, baseSpacing * 0.72), attempts: 28 },
                         ];
                         let chosen = null;
-                        for (const minSpacing of spacingPasses) {
-                                const candidates = [];
-                                for (const sec of sectors) {
-                                        for (let t = 0; t < 4; t++) {
-                                                const padX = Math.min(10, (sec.x1 - sec.x0) * 0.12);
-                                                const padY = Math.min(10, (sec.y1 - sec.y0) * 0.12);
-                                                const x = randRange(sec.x0 + padX, sec.x1 - padX);
-                                                const y = randRange(sec.y0 + padY, sec.y1 - padY);
-                                                if (!this.isCandidateClear(x, y, orbR, minCarDist, minPillarClear, minBarrierClear, arenaBounds, dangerBox, blueCar, redCar, arena)) {
-                                                        continue;
-                                                }
-                                                const nearest = minDistToItems(x, y);
-                                                if (nearest < minSpacing) continue;
-                                                // Strongly prefer lowest sector score, breaking ties by widest Poisson spacing
-                                                candidates.push({ x, y, key: sec.key, rank: sec.score, nearest });
-                                                break;
+                        for (const pass of spacingPasses) {
+                                for (let i = 0; i < pass.attempts; i++) {
+                                        const x = randRange(minX, maxX);
+                                        const y = randRange(minY, maxY);
+                                        if (!this.isCandidateClear(x, y, orbR, minCarDist, minPillarClear, minBarrierClear, arenaBounds, dangerBox, blueCar, redCar, arena)) {
+                                                continue;
                                         }
-                                        if (candidates.length >= 6) break;
-                                }
-                                if (candidates.length > 0) {
-                                        candidates.sort((a, b) => {
-                                                const diff = a.rank - b.rank;
-                                                if (Math.abs(diff) > 1.2) return diff;
-                                                return b.nearest - a.nearest;
-                                        });
-                                        const topN = Math.min(2, candidates.length);
-                                        chosen = candidates[Math.floor(Math.random() * topN)];
+                                        if (minDistToItems(x, y) < pass.minSpacing) continue;
+                                        chosen = { x, y };
                                         break;
                                 }
+                                if (chosen) break;
                         }
-                        // Last-resort global best-candidate pass if the lava box squeezed most sectors
+                        // Fallback best-spaced uniform candidate when lava box shrinks open ground late-round
                         if (!chosen) {
                                 let bestNearest = -1;
-                                const attempts = Math.max(CONFIG.POWERUPS.spawnMaxAttempts, 28);
-                                const floorSpacing = orbR * 2.8;
+                                const attempts = Math.max(CONFIG.POWERUPS.spawnMaxAttempts || 48, 32);
+                                const floorSpacing = Math.max(orbR * 3.0, 84);
                                 for (let i = 0; i < attempts; i++) {
                                         const x = randRange(minX, maxX);
                                         const y = randRange(minY, maxY);
@@ -8429,21 +8364,18 @@
                                         const nearest = minDistToItems(x, y);
                                         if (nearest >= floorSpacing && nearest > bestNearest) {
                                                 bestNearest = nearest;
-                                                const sc = clamp(Math.floor((x - minX) / Math.max(1, cellW)), 0, cols - 1);
-                                                const sr = clamp(Math.floor((y - minY) / Math.max(1, cellH)), 0, rows - 1);
-                                                chosen = { x, y, key: sr * cols + sc };
+                                                chosen = { x, y };
                                         }
                                 }
                         }
                         if (!chosen) return false;
                         const type = this.drawNextType();
-                        this.lastSectorKey = chosen.key;
                         const item = {
                                 id: `pu_${this.nextId++}`,
                                 type, x: chosen.x, y: chosen.y, age: 0, ttl: CONFIG.POWERUPS.orbTTL, pulsePhase: Math.random() * Math.PI * 2, spawnScale: 0.1, createdAt: Date.now(),
                         };
                         if (type === 'rocket') {
-                                item.rocketVariant = ROCKET_VARIANTS[this.nextRocketVariantIdx % ROCKET_VARIANTS.length];
+                                item.rocketVariant = ROCKET_VARIANTS[Math.floor(Math.random() * ROCKET_VARIANTS.length)];
                                 this.nextRocketVariantIdx += 1;
                         }
                         this.items.push(item);
@@ -19152,7 +19084,7 @@
                                 if (this.isOvertime) snap.isOvertime = 1;
                                 if (this.isSuddenDeath) snap.isSuddenDeath = 1;
                                 if (this.powerUps && Array.isArray(this.powerUps.items)) {
-                                        const list = this.powerUps.items.slice(0, 12).map((p) => ({
+                                        const list = this.powerUps.items.slice(0, 16).map((p) => ({
                                                 uid: p.id || '',
                                                 id: p.rocketVariant || '',
                                                 k: p.type || '',
