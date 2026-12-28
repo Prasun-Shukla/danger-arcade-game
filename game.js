@@ -16254,6 +16254,7 @@
                         this.arenaTheme = 'day_turf';
                         this.onlineRoundEndsAt = 0;
                         this._remoteSyncBuffer = null;
+                        this._pendingOnlineSnapshot = null;
                         this._lastSyncedPowerUpSig = '';
                         this.startPlayBtnEl = document.getElementById('start-play-btn');
                         this.playCustomBtnEl = document.getElementById('play-custom-btn');
@@ -18821,8 +18822,8 @@
                                         this.ensureMainLoop();
                                         this.startNewMatch(true);
                                 },
-                                onStateSync: (snapshot, fromSlot) => {
-                                        this.applyOnlineStateSnapshot(snapshot, fromSlot);
+                                onStateSync: (snapshot, fromSlot, sentTs) => {
+                                        this.applyOnlineStateSnapshot(snapshot, fromSlot, sentTs);
                                 },
                                 onMatchEvent: (eventName, payload) => {
                                         this.handleOnlineMatchEvent(eventName, payload);
@@ -18961,28 +18962,39 @@
                                 : 0;
                         const sf = Number.isFinite(localCar._speedFactor) ? localCar._speedFactor : 1;
                         const moveSpd = baseSpd * sf;
-                        const snapCar = (c) => ({
-                                x: r2(c.x), y: r2(c.y), h: r2(c.headingAngle), t: r2(c.travelAngle),
-                                vx: r2(Math.cos(c.travelAngle) * moveSpd), vy: r2(Math.sin(c.travelAngle) * moveSpd),
-                                av: r2(c.angularVelocity), sf: r2(sf),
-                                rev: Boolean(c.isReversing), alive: Boolean(c.alive),
-                                sh: Boolean(c.hasShield), gh: r2(c.ghostTimer || 0), st: r2(c.stunTimer || 0),
-                                tb: r2(c.turboTimer || 0), bp: r2(c.boostPadTimer || 0),
-                                rv: c.rocketVariant || '', bm: c.bombAmmo || 0, ts: c.tacticalSkill || '',
-                        });
-                        // Strictly owner-authoritative: each player sends ONLY their own kart state
-                        const snap = { car: snapCar(localCar) };
+                        const carOut = {
+                                x: r2(localCar.x),
+                                z: r2(localCar.y),
+                                a: r2(localCar.headingAngle),
+                                tr: r2(localCar.travelAngle),
+                                vx: r2(Math.cos(localCar.travelAngle) * moveSpd),
+                                vz: r2(Math.sin(localCar.travelAngle) * moveSpd),
+                                av: r2(localCar.angularVelocity),
+                                sf: r2(sf),
+                                al: Boolean(localCar.alive),
+                        };
+                        if (localCar.isReversing) carOut.rev = 1;
+                        if (localCar.hasShield) carOut.sh = 1;
+                        if ((localCar.ghostTimer || 0) > 0) carOut.gh = r2(localCar.ghostTimer);
+                        if ((localCar.stunTimer || 0) > 0) carOut.st = r2(localCar.stunTimer);
+                        if ((localCar.turboTimer || 0) > 0) carOut.tb = r2(localCar.turboTimer);
+                        if ((localCar.boostPadTimer || 0) > 0) carOut.bp = r2(localCar.boostPadTimer);
+                        if (localCar.rocketVariant) carOut.rv = localCar.rocketVariant;
+                        if ((localCar.bombAmmo || 0) > 0) carOut.bm = localCar.bombAmmo;
+                        if (localCar.tacticalSkill) carOut.ts = localCar.tacticalSkill;
+                        // Strictly owner-authoritative: compact short-key packet for own kart only
+                        const snap = { car: carOut };
                         if (localSlot === 'blue') {
                                 snap.dangerSize = r2(this.dangerBox.size);
                                 snap.dangerProgress = r2(this.dangerBox.growthProgress);
                                 snap.roundTime = r2(this.roundTimeRemaining);
-                                snap.roundEndsAt = this.onlineRoundEndsAt || 0;
+                                if (this.onlineRoundEndsAt > 0) snap.roundEndsAt = this.onlineRoundEndsAt;
                                 snap.activeEvent = this.activeEvent ? { type: this.activeEvent.type, remaining: r2(this.activeEvent.remaining) } : null;
                                 snap.currentRound = this.currentRound;
                                 snap.blueScore = this.blueScore;
                                 snap.redScore = this.redScore;
-                                snap.isOvertime = Boolean(this.isOvertime);
-                                snap.isSuddenDeath = Boolean(this.isSuddenDeath);
+                                if (this.isOvertime) snap.isOvertime = 1;
+                                if (this.isSuddenDeath) snap.isSuddenDeath = 1;
                                 if (this.powerUps && Array.isArray(this.powerUps.items)) {
                                         const list = this.powerUps.items.slice(0, 12).map((p) => ({
                                                 id: p.rocketVariant || '', k: p.type || '', x: r2(p.x), y: r2(p.y),
@@ -18996,34 +19008,65 @@
                         }
                         return snap;
                 }
-                applyOnlineStateSnapshot(snapshot, fromSlot = '') {
+                applyOnlineStateSnapshot(snapshot, fromSlot = '', sentTs = 0) {
+                        // Decoupled O(1) onmessage receiver: zero DOM writes, zero allocations, newest packet wins.
                         if (!snapshot || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
                         if (this.state !== 'active') return;
                         const localSlot = this.getLocalOnlineSlot();
-                        // Strictly owner-authoritative: NEVER apply own state or overwrite local player's kart!
+                        if (fromSlot && fromSlot === localSlot) return;
+                        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+                        this._pendingOnlineSnapshot = { snapshot, fromSlot, sentTs, receivedAt: nowMs };
+                }
+                consumePendingOnlineSnapshot() {
+                        const pending = this._pendingOnlineSnapshot;
+                        if (!pending) return;
+                        this._pendingOnlineSnapshot = null;
+                        const { snapshot, fromSlot, receivedAt } = pending;
+                        const localSlot = this.getLocalOnlineSlot();
                         if (fromSlot && fromSlot === localSlot) return;
                         const remoteSlot = localSlot === 'red' ? 'blue' : 'red';
                         const remoteCar = remoteSlot === 'red' ? this.redCar : this.blueCar;
-                        const rawRemote = snapshot.car || (remoteSlot === 'red' ? snapshot.red : snapshot.blue);
-                        const safeRemote = (rawRemote && Number.isFinite(rawRemote.x) && Number.isFinite(rawRemote.y)) ? rawRemote : null;
+                        const raw = snapshot.car || (remoteSlot === 'red' ? snapshot.red : snapshot.blue);
+                        const rawZ = raw && Number.isFinite(raw.z) ? raw.z : (raw ? raw.y : NaN);
+                        const safeRemote = (raw && Number.isFinite(raw.x) && Number.isFinite(rawZ))
+                                ? {
+                                        x: raw.x,
+                                        z: rawZ,
+                                        a: Number.isFinite(raw.a) ? raw.a : (Number.isFinite(raw.h) ? raw.h : 0),
+                                        tr: Number.isFinite(raw.tr) ? raw.tr : (Number.isFinite(raw.t) ? raw.t : 0),
+                                        vx: Number.isFinite(raw.vx) ? raw.vx : 0,
+                                        vz: Number.isFinite(raw.vz) ? raw.vz : (Number.isFinite(raw.vy) ? raw.vy : 0),
+                                        av: Number.isFinite(raw.av) ? raw.av : 0,
+                                        sf: Number.isFinite(raw.sf) ? raw.sf : 1,
+                                        rev: Boolean(raw.rev),
+                                        al: raw.al !== undefined ? Boolean(raw.al) : Boolean(raw.alive),
+                                        sh: Boolean(raw.sh),
+                                        gh: Number.isFinite(raw.gh) ? raw.gh : 0,
+                                        st: Number.isFinite(raw.st) ? raw.st : 0,
+                                        tb: Number.isFinite(raw.tb) ? raw.tb : 0,
+                                        bp: Number.isFinite(raw.bp) ? raw.bp : 0,
+                                        rv: raw.rv || null,
+                                        bm: Number.isFinite(raw.bm) ? raw.bm : 0,
+                                        ts: raw.ts || null,
+                                }
+                                : null;
                         this._remoteSyncBuffer = {
                                 slot: remoteSlot,
                                 car: safeRemote,
+                                receivedAt,
                                 dangerSize: (localSlot === 'red' && Number.isFinite(snapshot.dangerSize)) ? snapshot.dangerSize : null,
                         };
-                        // Sync ONLY opponent kart status flags (never touch local kart's x/y/angle/velocity!)
                         if (remoteCar && safeRemote) {
-                                remoteCar.alive = Boolean(safeRemote.alive);
-                                remoteCar.hasShield = Boolean(safeRemote.sh);
-                                if (Number.isFinite(safeRemote.gh)) remoteCar.ghostTimer = safeRemote.gh;
-                                if (Number.isFinite(safeRemote.st)) remoteCar.stunTimer = safeRemote.st;
-                                if (Number.isFinite(safeRemote.tb)) remoteCar.turboTimer = safeRemote.tb;
-                                if (Number.isFinite(safeRemote.bp)) remoteCar.boostPadTimer = safeRemote.bp;
-                                remoteCar.rocketVariant = safeRemote.rv || null;
-                                remoteCar.bombAmmo = Number.isFinite(safeRemote.bm) ? safeRemote.bm : 0;
-                                remoteCar.tacticalSkill = safeRemote.ts || null;
+                                remoteCar.alive = safeRemote.al;
+                                remoteCar.hasShield = safeRemote.sh;
+                                remoteCar.ghostTimer = safeRemote.gh;
+                                remoteCar.stunTimer = safeRemote.st;
+                                remoteCar.turboTimer = safeRemote.tb;
+                                remoteCar.boostPadTimer = safeRemote.bp;
+                                remoteCar.rocketVariant = safeRemote.rv;
+                                remoteCar.bombAmmo = safeRemote.bm;
+                                remoteCar.tacticalSkill = safeRemote.ts;
                         }
-                        // Host-authoritative match metadata applied on Joiner ('red') without touching redCar transform
                         if (localSlot === 'red') {
                                 if (Number.isFinite(snapshot.dangerProgress)) this.dangerBox.growthProgress = clamp(snapshot.dangerProgress, 0, 1);
                                 if (Number.isFinite(snapshot.roundEndsAt) && snapshot.roundEndsAt > 0) {
@@ -19059,39 +19102,52 @@
                         }
                 }
                 interpolateOnlineState(dt) {
+                        if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
+                        this.consumePendingOnlineSnapshot();
                         const buf = this._remoteSyncBuffer;
-                        if (!buf || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
+                        if (!buf) return;
                         const localSlot = this.getLocalOnlineSlot();
                         const remoteSlot = localSlot === 'red' ? 'blue' : 'red';
                         // Strictly update ONLY the opponent's kart — local kart is 100% owner-authoritative!
                         if (buf.slot !== remoteSlot) return;
                         const remoteCar = remoteSlot === 'red' ? this.redCar : this.blueCar;
                         const safeDt = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.05) : 0;
-                        if (buf.car && remoteCar && Number.isFinite(buf.car.x) && Number.isFinite(buf.car.y)) {
+                        if (buf.car && remoteCar && Number.isFinite(buf.car.x) && Number.isFinite(buf.car.z)) {
+                                const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+                                // Dead reckoning / velocity extrapolation clamped strictly to 140ms max (zero overshoot)
+                                const extrapSec = clamp((nowMs - (buf.receivedAt || nowMs)) / 1000, 0, 0.14);
+                                const b = this.arena && this.arena.bounds;
+                                const pad = b ? Car.getDimensions(b.minDim).length * 0.5 : 24;
+                                const rawPredX = buf.car.x + buf.car.vx * extrapSec;
+                                const rawPredZ = buf.car.z + buf.car.vz * extrapSec;
+                                const predX = b ? clamp(rawPredX, b.left + pad, b.right - pad) : rawPredX;
+                                const predZ = b ? clamp(rawPredZ, b.top + pad, b.bottom - pad) : rawPredZ;
+                                const predA = normalizeAngle(buf.car.a + buf.car.av * extrapSec * 0.5);
+                                const predTr = normalizeAngle(buf.car.tr + buf.car.av * extrapSec * 0.5);
                                 if (!Number.isFinite(remoteCar.x) || !Number.isFinite(remoteCar.y)) {
-                                        remoteCar.x = buf.car.x;
-                                        remoteCar.y = buf.car.y;
-                                        if (Number.isFinite(buf.car.h)) remoteCar.headingAngle = buf.car.h;
-                                        if (Number.isFinite(buf.car.t)) remoteCar.travelAngle = buf.car.t;
+                                        remoteCar.x = predX;
+                                        remoteCar.y = predZ;
+                                        remoteCar.headingAngle = predA;
+                                        remoteCar.travelAngle = predTr;
                                 } else {
-                                        const dist = Math.hypot(buf.car.x - remoteCar.x, buf.car.y - remoteCar.y);
+                                        const dist = Math.hypot(predX - remoteCar.x, predZ - remoteCar.y);
                                         if (dist > 220) {
-                                                remoteCar.x = buf.car.x;
-                                                remoteCar.y = buf.car.y;
-                                                if (Number.isFinite(buf.car.h)) remoteCar.headingAngle = buf.car.h;
-                                                if (Number.isFinite(buf.car.t)) remoteCar.travelAngle = buf.car.t;
+                                                remoteCar.x = predX;
+                                                remoteCar.y = predZ;
+                                                remoteCar.headingAngle = predA;
+                                                remoteCar.travelAngle = predTr;
                                         } else {
-                                                const pa = 1 - Math.exp(-15 * safeDt);
-                                                remoteCar.x = lerp(remoteCar.x, buf.car.x, pa);
-                                                remoteCar.y = lerp(remoteCar.y, buf.car.y, pa);
-                                                if (Number.isFinite(buf.car.h)) remoteCar.headingAngle = lerpAngleExp(remoteCar.headingAngle, buf.car.h, 16, safeDt);
-                                                if (Number.isFinite(buf.car.t)) remoteCar.travelAngle = lerpAngleExp(remoteCar.travelAngle, buf.car.t, 16, safeDt);
+                                                // Adaptive frame-rate-independent smoothing (faster catch-up on >30px lag)
+                                                const kPos = dist > 30 ? 20 : 14;
+                                                const pa = 1 - Math.exp(-kPos * safeDt);
+                                                remoteCar.x = lerp(remoteCar.x, predX, pa);
+                                                remoteCar.y = lerp(remoteCar.y, predZ, pa);
+                                                remoteCar.headingAngle = lerpAngleExp(remoteCar.headingAngle, predA, 18, safeDt);
+                                                remoteCar.travelAngle = lerpAngleExp(remoteCar.travelAngle, predTr, 18, safeDt);
                                         }
                                 }
-                                if (Number.isFinite(buf.car.sf)) {
-                                        remoteCar._speedFactor = lerp(Number.isFinite(remoteCar._speedFactor) ? remoteCar._speedFactor : 1, buf.car.sf, 1 - Math.exp(-14 * safeDt));
-                                }
-                                remoteCar.isReversing = Boolean(buf.car.rev);
+                                remoteCar._speedFactor = lerp(Number.isFinite(remoteCar._speedFactor) ? remoteCar._speedFactor : 1, buf.car.sf, 1 - Math.exp(-15 * safeDt));
+                                remoteCar.isReversing = buf.car.rev;
                         }
                         if (localSlot === 'red' && Number.isFinite(buf.dangerSize) && buf.dangerSize > 0) {
                                 this.dangerBox.size = lerp(this.dangerBox.size, buf.dangerSize, 1 - Math.exp(-10 * safeDt));
@@ -19150,6 +19206,7 @@
                         this.closeQuitConfirmModal(false);
                         this.onlineRoundEndsAt = 0;
                         this._remoteSyncBuffer = null;
+                        this._pendingOnlineSnapshot = null;
                         this._lastSyncedPowerUpSig = '';
                         this.weapons.clear();
                         this.tactical.clear();
@@ -20161,6 +20218,7 @@
                         this.activeMatchRules = null;
                         this.onlineRoundEndsAt = 0;
                         this._remoteSyncBuffer = null;
+                        this._pendingOnlineSnapshot = null;
                         this._lastSyncedPowerUpSig = '';
                         this.matchStats = this.createEmptyMatchStats();
                         if (wasInOnlineMatch && typeof this.net1v1.leaveMatch === 'function') {
@@ -20246,6 +20304,7 @@
                         this.dangerBox.reset();
                         this.dangerBox.size = this.dangerBox.computeTargetSize(this.arena.bounds.minDim);
                         this._remoteSyncBuffer = null;
+                        this._pendingOnlineSnapshot = null;
                         this._lastSyncedPowerUpSig = '';
                         this.redAI.reset();
                         this.pendingOutcome = null;

@@ -12,11 +12,11 @@
   const DEFAULT_MAP_ID = 'emerald_turf';
   const DEFAULT_ARENA_THEME = 'day_turf';
   const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const INPUT_SEND_INTERVAL_MS = 55; // ~18 Hz hard cap while steering/reversing
-  const INPUT_KEEPALIVE_MS = 500; // 2 Hz keepalive when input is unchanged
-  const STATE_SYNC_INTERVAL_MS = 66; // ~15 Hz host state snapshot cap
-  const STATE_KEEPALIVE_MS = 500; // 2 Hz keepalive when snapshot is unchanged
-  const MAX_CLIENT_BUFFERED_BYTES = 32768; // drop stale intermediate frames instead of queueing
+  const INPUT_SEND_INTERVAL_MS = 50; // 20 Hz fixed active input cadence
+  const INPUT_KEEPALIVE_MS = 200; // 5 Hz keepalive when idle
+  const STATE_SYNC_INTERVAL_MS = 50; // 20 Hz fixed active state cadence
+  const STATE_KEEPALIVE_MS = 200; // 5 Hz keepalive when idle
+  const MAX_CLIENT_BUFFERED_BYTES = 16384; // drop stale intermediate frames instead of queueing
   const CONNECT_RETRY_DELAYS_MS = [2500, 4500, 7000]; // Render free-tier cold-start retries
 
   function round2(n) {
@@ -570,6 +570,7 @@
       return this.safeSend({
         type: 'state_sync',
         seq: this.localStateSeq,
+        t: Math.round(now),
         snapshot,
       }, true);
     }
@@ -786,7 +787,7 @@
         if (stSeq > 0 && stSeq <= this.lastRemoteStateSeq) return; // drop stale/out-of-order snapshot
         if (stSeq > this.lastRemoteStateSeq) this.lastRemoteStateSeq = stSeq;
         if (this.onStateSync && data.snapshot) {
-          try { this.onStateSync(data.snapshot, data.fromSlot || ''); } catch (_) {}
+          try { this.onStateSync(data.snapshot, data.fromSlot || '', Number(data.t) || 0); } catch (_) {}
         }
         return;
       }

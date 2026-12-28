@@ -46,7 +46,7 @@ const STALE_ROOM_MS = 10 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 60 * 1000;
 const HEARTBEAT_INTERVAL_MS = 30 * 1000;
 const MAX_PAYLOAD_BYTES = 16384;
-const MAX_WS_BUFFERED_BYTES = 65536; // drop high-frequency relays if a slow client backs up
+const MAX_WS_BUFFERED_BYTES = 16384; // drop intermediate state relays if a slow client backs up
 
 function round2(n) {
   return Math.round(n * 100) / 100;
@@ -357,27 +357,37 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
   const snapCar = (c) => {
     if (!c || typeof c !== 'object') return null;
     const isNum = (v) => (v !== undefined && v !== null && Number.isFinite(Number(v)));
-    if (!isNum(c.x) || !isNum(c.y)) return null;
-    return {
+    const rawZ = isNum(c.z) ? c.z : c.y;
+    if (!isNum(c.x) || !isNum(rawZ)) return null;
+    const rawA = isNum(c.a) ? c.a : c.h;
+    const rawTr = isNum(c.tr) ? c.tr : c.t;
+    const rawVz = isNum(c.vz) ? c.vz : c.vy;
+    const outCar = {
       x: round2(clampNum(c.x, -5000, 10000, 0)),
-      y: round2(clampNum(c.y, -5000, 10000, 0)),
-      h: round2(clampNum(c.h, -Math.PI * 4, Math.PI * 4, 0)),
-      t: round2(clampNum(c.t, -Math.PI * 4, Math.PI * 4, 0)),
+      z: round2(clampNum(rawZ, -5000, 10000, 0)),
+      a: round2(clampNum(rawA, -Math.PI * 4, Math.PI * 4, 0)),
+      tr: round2(clampNum(rawTr, -Math.PI * 4, Math.PI * 4, 0)),
       vx: round2(clampNum(c.vx, -3000, 3000, 0)),
-      vy: round2(clampNum(c.vy, -3000, 3000, 0)),
+      vz: round2(clampNum(rawVz, -3000, 3000, 0)),
       av: round2(clampNum(c.av, -20, 20, 0)),
       sf: round2(clampNum(c.sf, -1.2, 1.8, 1)),
-      rev: Boolean(c.rev),
-      alive: Boolean(c.alive),
-      sh: Boolean(c.sh),
-      gh: round2(clampNum(c.gh, 0, 30, 0)),
-      st: round2(clampNum(c.st, 0, 15, 0)),
-      tb: round2(clampNum(c.tb, 0, 30, 0)),
-      bp: round2(clampNum(c.bp, 0, 30, 0)),
-      rv: typeof c.rv === 'string' ? c.rv.slice(0, 12) : '',
-      bm: Math.max(0, Math.min(9, Math.floor(Number(c.bm) || 0))),
-      ts: typeof c.ts === 'string' ? c.ts.slice(0, 16) : '',
+      al: c.al !== undefined ? Boolean(c.al) : Boolean(c.alive),
     };
+    if (c.rev) outCar.rev = 1;
+    if (c.sh) outCar.sh = 1;
+    const gh = round2(clampNum(c.gh, 0, 30, 0));
+    const st = round2(clampNum(c.st, 0, 15, 0));
+    const tb = round2(clampNum(c.tb, 0, 30, 0));
+    const bp = round2(clampNum(c.bp, 0, 30, 0));
+    if (gh > 0) outCar.gh = gh;
+    if (st > 0) outCar.st = st;
+    if (tb > 0) outCar.tb = tb;
+    if (bp > 0) outCar.bp = bp;
+    if (typeof c.rv === 'string' && c.rv) outCar.rv = c.rv.slice(0, 12);
+    const bm = Math.max(0, Math.min(9, Math.floor(Number(c.bm) || 0)));
+    if (bm > 0) outCar.bm = bm;
+    if (typeof c.ts === 'string' && c.ts) outCar.ts = c.ts.slice(0, 16);
+    return outCar;
   };
   const ownerCar = snapCar(raw.car || (fromSlot === 'red' ? raw.red : raw.blue));
   if (!ownerCar) return null;
@@ -390,12 +400,14 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
     if (Number.isFinite(Number(raw.currentRound))) out.currentRound = Math.max(1, Math.min(9, Math.floor(Number(raw.currentRound) || 1)));
     if (Number.isFinite(Number(raw.blueScore))) out.blueScore = Math.max(0, Math.min(9, Math.floor(Number(raw.blueScore) || 0)));
     if (Number.isFinite(Number(raw.redScore))) out.redScore = Math.max(0, Math.min(9, Math.floor(Number(raw.redScore) || 0)));
-    out.isOvertime = Boolean(raw.isOvertime);
-    out.isSuddenDeath = Boolean(raw.isSuddenDeath);
-    out.roundEndsAt = Number.isFinite(Number(raw.roundEndsAt)) ? Math.floor(Number(raw.roundEndsAt)) : 0;
-    out.activeEvent = raw.activeEvent && typeof raw.activeEvent === 'object' && (raw.activeEvent.type === 'overdrive' || raw.activeEvent.type === 'surge')
-      ? { type: raw.activeEvent.type, remaining: round2(clampNum(raw.activeEvent.remaining, 0, 30, 0)) }
-      : null;
+    if (raw.isOvertime) out.isOvertime = 1;
+    if (raw.isSuddenDeath) out.isSuddenDeath = 1;
+    if (Number.isFinite(Number(raw.roundEndsAt)) && Number(raw.roundEndsAt) > 0) out.roundEndsAt = Math.floor(Number(raw.roundEndsAt));
+    if (raw.activeEvent && typeof raw.activeEvent === 'object' && (raw.activeEvent.type === 'overdrive' || raw.activeEvent.type === 'surge')) {
+      out.activeEvent = { type: raw.activeEvent.type, remaining: round2(clampNum(raw.activeEvent.remaining, 0, 30, 0)) };
+    } else if (raw.activeEvent === null) {
+      out.activeEvent = null;
+    }
     if (Array.isArray(raw.powerUps)) {
       out.powerUps = raw.powerUps.slice(0, 12).map((p) => ({
         id: typeof p.id === 'string' ? p.id.slice(0, 20) : '',
@@ -718,6 +730,7 @@ function handleWsMessage(ws, raw) {
       type: 'state_sync',
       fromSlot: slot,
       seq,
+      t: Number.isFinite(Number(msg.t)) ? Math.floor(Number(msg.t)) : Date.now(),
       snapshot,
     }, true);
     return;
