@@ -7,7 +7,7 @@
   // Example: 'https://danger-ws-server.onrender.com'
   // On localhost / 127.0.0.1, the client automatically uses the local server.
   // =========================================================================
-  const PROD_BACKEND_URL = 'https://YOUR-RENDER-SERVICE.onrender.com';
+  const PROD_BACKEND_URL = 'https://danger-arcade-ws.onrender.com';
   const LOCAL_FALLBACK_WS_URL = 'ws://localhost:3000';
   const DEFAULT_MAP_ID = 'emerald_turf';
   const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
