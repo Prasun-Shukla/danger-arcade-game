@@ -558,7 +558,7 @@
                         baseGripMult: 0.96, baseSpeedMult: 1.0,
                 }),
                 magma_keep: Object.freeze({
-                        id: 'magma_keep', name: 'MAGMA KEEP', tag: 'DARK BASALT • LAVA CHANNELS & OBSIDIAN', dangerShape: 'octagon', dangerStyle: 'lava', accentLabel: 'MAGMA / OBSIDIAN', accent: '#ff7b1c', accentRgb: '255, 123, 28', accentSecondary: '#ff3d00', accentSecondaryRgb: '255, 61, 0',
+                        id: 'magma_keep', name: 'MAGMA KEEP', tag: 'DARK BASALT • GLASS-DECK LAVA CHANNELS', dangerShape: 'octagon', dangerStyle: 'lava', accentLabel: 'MAGMA / OBSIDIAN', accent: '#ff7b1c', accentRgb: '255, 123, 28', accentSecondary: '#ff3d00', accentSecondaryRgb: '255, 61, 0',
                         floorBgTop: '#241e21', floorBgBot: '#120e11', gridMinor: 'rgba(255, 123, 28, 0.11)', gridMajor: 'rgba(255, 61, 0, 0.16)', gridNode: 'rgba(255, 159, 28, 0.26)', wallCore: '#ffd4a3', wallGlowMid: 'rgba(255, 123, 28, 0.56)',
                         wallGlowOuter: 'rgba(255, 61, 0, 0.28)', cornerBracket: '#ff5722', barrierFill: '#241d24', barrierStroke: '#ff6d00', barrierInner: 'rgba(255, 145, 0, 0.72)', obstacleStyle: 'obsidian',
                         baseGripMult: 0.98, baseSpeedMult: 1.0,
@@ -743,22 +743,22 @@
                         const nTop = top + outerBridgeY;
                         const nBot = centerY - innerBridgeGapY;
                         if (nBot - nTop > 12 * s) {
-                                extraHazards.push({ kind: 'lava_channel', x: centerX - chW * 0.5, y: nTop, w: chW, h: nBot - nTop, cornerR: 8 * s });
+                                extraHazards.push({ kind: 'lava_channel', driveable: true, glassCover: true, x: centerX - chW * 0.5, y: nTop, w: chW, h: nBot - nTop, cornerR: 8 * s });
                         }
                         const sTop = centerY + innerBridgeGapY;
                         const sBot = bottom - outerBridgeY;
                         if (sBot - sTop > 12 * s) {
-                                extraHazards.push({ kind: 'lava_channel', x: centerX - chW * 0.5, y: sTop, w: chW, h: sBot - sTop, cornerR: 8 * s });
+                                extraHazards.push({ kind: 'lava_channel', driveable: true, glassCover: true, x: centerX - chW * 0.5, y: sTop, w: chW, h: sBot - sTop, cornerR: 8 * s });
                         }
                         const wLeft = left + outerBridgeX;
                         const wRight = centerX - innerBridgeGapX;
                         if (wRight - wLeft > 12 * s) {
-                                extraHazards.push({ kind: 'lava_channel', x: wLeft, y: centerY - chH * 0.5, w: wRight - wLeft, h: chH, cornerR: 8 * s });
+                                extraHazards.push({ kind: 'lava_channel', driveable: true, glassCover: true, x: wLeft, y: centerY - chH * 0.5, w: wRight - wLeft, h: chH, cornerR: 8 * s });
                         }
                         const eLeft = centerX + innerBridgeGapX;
                         const eRight = right - outerBridgeX;
                         if (eRight - eLeft > 12 * s) {
-                                extraHazards.push({ kind: 'lava_channel', x: eLeft, y: centerY - chH * 0.5, w: eRight - eLeft, h: chH, cornerR: 8 * s });
+                                extraHazards.push({ kind: 'lava_channel', driveable: true, glassCover: true, x: eLeft, y: centerY - chH * 0.5, w: eRight - eLeft, h: chH, cornerR: 8 * s });
                         }
                         // 4 tall obsidian cover pillars anchored cleanly on each of the 4 basalt islands
                         const obR = isPlayableSize ? clamp(minDim * 0.036, 16, 25) : clamp(minDim * 0.038, 16 * s, 25 * s);
@@ -1526,9 +1526,17 @@
                                 traceRoundedRect(ctx, hz.x, hz.y, hz.w, hz.h, Math.max(2, hz.cornerR || 3));
                                 ctx.fillStyle = '#ff5700';
                                 ctx.fill();
-                                ctx.strokeStyle = '#ffd166';
-                                ctx.lineWidth = 1.1;
-                                ctx.stroke();
+                                if (hz.glassCover) {
+                                        ctx.fillStyle = 'rgba(205, 238, 255, 0.28)';
+                                        ctx.fill();
+                                        ctx.strokeStyle = 'rgba(203, 213, 225, 0.78)';
+                                        ctx.lineWidth = 1.2;
+                                        ctx.stroke();
+                                } else {
+                                        ctx.strokeStyle = '#ffd166';
+                                        ctx.lineWidth = 1.1;
+                                        ctx.stroke();
+                                }
                         }
                         drawDangerShape(ctx, theme.dangerShape || 'rect', { cx: bounds.centerX, cy: bounds.centerY, size: dangerSize }, {
                                 pulse: 0.55, critical: 0, isActive: false, stripeOffset: 0, stripeWidth: Math.max(2.0, dangerSize * 0.13), showStripes: dangerSize >= 18, showLabel: false, strokeWidth: Math.max(1.25, dangerSize * 0.065), glowBlur: 8, variant: theme.dangerStyle || 'lava',
@@ -7321,6 +7329,7 @@
                                         if (checkCircleAABB(x, y, r + 12, b.x, b.y, b.x + b.w, b.y + b.h)) return false;
                                 }
                                 for (const hz of this.extraHazards) {
+                                        if (hz.driveable) continue;
                                         if (checkCircleAABB(x, y, r + 16, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h)) return false;
                                 }
                                 return true;
@@ -7522,6 +7531,47 @@
                                         ctx.lineTo(hz.x + hz.w * 0.5, hz.y + hz.h - 8);
                                 }
                                 ctx.stroke();
+                                // Sleek driveable translucent reinforced glass deck overlay
+                                if (hz.glassCover) {
+                                        ctx.save();
+                                        traceRoundedRect(ctx, hz.x - 1, hz.y - 1, hz.w + 2, hz.h + 2, cr);
+                                        ctx.clip();
+                                        const glassG = ctx.createLinearGradient(hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
+                                        glassG.addColorStop(0, 'rgba(214, 242, 255, 0.28)');
+                                        glassG.addColorStop(0.42, 'rgba(186, 224, 245, 0.14)');
+                                        glassG.addColorStop(0.54, 'rgba(255, 255, 255, 0.30)');
+                                        glassG.addColorStop(1, 'rgba(186, 224, 245, 0.20)');
+                                        ctx.fillStyle = glassG;
+                                        ctx.fillRect(hz.x - 1, hz.y - 1, hz.w + 2, hz.h + 2);
+                                        // Subtle reinforced cross-pane seams along the glass strip
+                                        ctx.strokeStyle = 'rgba(203, 213, 225, 0.42)';
+                                        ctx.lineWidth = 1.4;
+                                        const horiz = hz.w >= hz.h;
+                                        const span = horiz ? hz.w : hz.h;
+                                        const segs = Math.max(2, Math.round(span / 48));
+                                        for (let k = 1; k < segs; k++) {
+                                                const f = k / segs;
+                                                ctx.beginPath();
+                                                if (horiz) {
+                                                        const sx = hz.x + hz.w * f;
+                                                        ctx.moveTo(sx, hz.y); ctx.lineTo(sx, hz.y + hz.h);
+                                                } else {
+                                                        const sy = hz.y + hz.h * f;
+                                                        ctx.moveTo(hz.x, sy); ctx.lineTo(hz.x + hz.w, sy);
+                                                }
+                                                ctx.stroke();
+                                        }
+                                        ctx.restore();
+                                        // Crisp thin metallic-slate flush edge rails
+                                        traceRoundedRect(ctx, hz.x - 1.5, hz.y - 1.5, hz.w + 3, hz.h + 3, cr);
+                                        ctx.strokeStyle = 'rgba(148, 163, 184, 0.82)';
+                                        ctx.lineWidth = 2.6;
+                                        ctx.stroke();
+                                        traceRoundedRect(ctx, hz.x + 1, hz.y + 1, Math.max(2, hz.w - 2), Math.max(2, hz.h - 2), Math.max(2, cr - 1));
+                                        ctx.strokeStyle = 'rgba(226, 242, 255, 0.42)';
+                                        ctx.lineWidth = 1.0;
+                                        ctx.stroke();
+                                }
                         }
                         ctx.restore();
                 }
@@ -8501,8 +8551,9 @@
                                 }
                                 if (arena.extraHazards) {
                                         for (const hz of arena.extraHazards) {
+                                                if (hz.driveable) continue;
                                                 const info = pointToAABBDistance(x, y, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
-                                                if (info.inside || info.dist < orbR + 28) return false;
+                                                if (info.dist < orbR + 28) return false;
                                         }
                                 }
                                 if (arena.boostPads) {
@@ -13431,6 +13482,7 @@
                                 let bufferedDist = rawInfo.inside ? -dangerBuffer : rawInfo.dist - dangerBuffer;
                                 if (arena && arena.extraHazards && arena.extraHazards.length > 0) {
                                         for (const hz of arena.extraHazards) {
+                                                if (hz.driveable) continue;
                                                 const hzInfo = pointToAABBDistance(sx, sy, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
                                                 const insideHz = hzInfo.dist <= 1e-4;
                                                 const hEdge = insideHz ? -carWidth * 0.42 : hzInfo.dist - carWidth * 0.42;
@@ -15448,8 +15500,23 @@
                                 proj.drawLine(ctx, [gx, b.top, 0.2], [gx, b.bottom, 0.2], 'rgba(255,123,28,0.16)', 1.1);
                         }
                         for (const hz of (arena.extraHazards || [])) {
-                                proj.drawPoly(ctx, [[hz.x - 4, hz.y - 4, 0.18], [hz.x + hz.w + 4, hz.y - 4, 0.18], [hz.x + hz.w + 4, hz.y + hz.h + 4, 0.18], [hz.x - 4, hz.y + hz.h + 4, 0.18]], '#1a1114');
-                                proj.drawPoly(ctx, [[hz.x, hz.y, 0.28], [hz.x + hz.w, hz.y, 0.28], [hz.x + hz.w, hz.y + hz.h, 0.28], [hz.x, hz.y + hz.h, 0.28]], '#ff5400', '#ffd166', 2.0);
+                                proj.drawPoly(ctx, [[hz.x - 4, hz.y - 4, 0.14], [hz.x + hz.w + 4, hz.y - 4, 0.14], [hz.x + hz.w + 4, hz.y + hz.h + 4, 0.14], [hz.x - 4, hz.y + hz.h + 4, 0.14]], '#1a1114');
+                                proj.drawPoly(ctx, [[hz.x, hz.y, 0.22], [hz.x + hz.w, hz.y, 0.22], [hz.x + hz.w, hz.y + hz.h, 0.22], [hz.x, hz.y + hz.h, 0.22]], '#ff5400', hz.glassCover ? null : '#ffd166', 2.0);
+                                if (hz.glassCover) {
+                                        proj.drawPoly(ctx, [[hz.x - 1, hz.y - 1, 0.42], [hz.x + hz.w + 1, hz.y - 1, 0.42], [hz.x + hz.w + 1, hz.y + hz.h + 1, 0.42], [hz.x - 1, hz.y + hz.h + 1, 0.42]], 'rgba(205, 238, 255, 0.26)', 'rgba(148, 163, 184, 0.85)', 2.2);
+                                        const horiz = hz.w >= hz.h;
+                                        const segs = Math.max(2, Math.round((horiz ? hz.w : hz.h) / 52));
+                                        for (let k = 1; k < segs; k++) {
+                                                const f = k / segs;
+                                                if (horiz) {
+                                                        const sx = hz.x + hz.w * f;
+                                                        proj.drawLine(ctx, [sx, hz.y, 0.45], [sx, hz.y + hz.h, 0.45], 'rgba(226, 242, 255, 0.45)', 1.3);
+                                                } else {
+                                                        const sy = hz.y + hz.h * f;
+                                                        proj.drawLine(ctx, [hz.x, sy, 0.45], [hz.x + hz.w, sy, 0.45], 'rgba(226, 242, 255, 0.45)', 1.3);
+                                                }
+                                        }
+                                }
                         }
                 } else if (arena.mapId === 'neon_rooftop') {
                         for (let i = 1; i < gridCols; i++) {
@@ -21088,6 +21155,7 @@
                                                 }
                                         }
                                         for (const hz of (this.arena.extraHazards || [])) {
+                                                if (hz.driveable) continue;
                                                 const hit = checkCircleAABB(sx, sy, carRadius + 16, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
                                                 if (hit) {
                                                         const dx = sx - hit.x;
@@ -23082,6 +23150,7 @@
                                 if (hit) { return hit; }
                                 if (this.arena.extraHazards && this.arena.extraHazards.length > 0) {
                                         for (const hz of this.arena.extraHazards) {
+                                                if (hz.driveable) continue;
                                                 const hHit = checkCircleAABB(circle.cx, circle.cy, circle.r * 0.86, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
                                                 if (hHit) { return { x: hHit.x, y: hHit.y, extraHazard: hz }; }
                                         }
@@ -23145,6 +23214,7 @@
                         let bestDist = bestInfo.inside ? -1 : bestInfo.dist;
                         if (this.arena.extraHazards && this.arena.extraHazards.length > 0) {
                                 for (const hz of this.arena.extraHazards) {
+                                        if (hz.driveable) continue;
                                         const hzInfo = pointToAABBDistance(car.x, car.y, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
                                         const insideHz = hzInfo.dist <= 1e-4;
                                         const d = insideHz ? -1 : hzInfo.dist;
@@ -23471,20 +23541,6 @@
                                         }
                                 }
                                 if (!nearAnyObstacle && nearWallEdge) {
-                                        for (const hz of (this.arena.extraHazards || [])) {
-                                                const hit = checkCircleAABB(sx, sy, carRadius + 16, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
-                                                if (hit) {
-                                                        const dx = sx - hit.x;
-                                                        const dy = sy - hit.y;
-                                                        const d = Math.hypot(dx, dy);
-                                                        if (d > 1e-4) {
-                                                                sx = hit.x + (dx / d) * (carRadius + 20);
-                                                                sy = hit.y + (dy / d) * (carRadius + 20);
-                                                        } else {
-                                                                sy = sy <= hz.y + hz.h * 0.5 ? hz.y - carRadius - 20 : hz.y + hz.h + carRadius + 20;
-                                                        }
-                                                }
-                                        }
                                         for (const b of this.arena.barriers) {
                                                 if (checkCircleAABB(car.x, car.y, carRadius + 14, b.x, b.y, b.x + b.w, b.y + b.h)) { nearAnyObstacle = true; break; }
                                         }

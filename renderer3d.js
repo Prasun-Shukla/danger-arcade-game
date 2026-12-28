@@ -2463,18 +2463,48 @@
         }
       }
 
-      // 3D Recessed Lava Channels (MAGMA KEEP multi-island / bridge channels — empty on EMERALD TURF)
+      // 3D Recessed Lava Channels with Sleek Driveable Translucent Glass Deck (MAGMA KEEP — empty on EMERALD TURF)
       if (mapId !== 'emerald_turf' && Array.isArray(arena.extraHazards) && arena.extraHazards.length > 0) {
-        const rimMat = new THREE.MeshStandardMaterial({ color: 0x1c1418, roughness: 0.88, metalness: 0.18 });
-        const glowEdgeMat = new THREE.MeshStandardMaterial({ color: 0xff7b1c, emissive: 0xff4500, emissiveIntensity: 0.72, roughness: 0.4 });
-        const bridgeCurbMat = new THREE.MeshStandardMaterial({ color: 0x453942, roughness: 0.78, metalness: 0.22 });
+        if (!this.sharedTex.glassDeck) {
+          const gcv = document.createElement('canvas');
+          gcv.width = 128; gcv.height = 128;
+          const gctx = gcv.getContext('2d');
+          // Clear cool-tinted reinforced glass pane with crisp diagonal specular sheen & subtle seam framing
+          const gg = gctx.createLinearGradient(0, 0, 128, 128);
+          gg.addColorStop(0.0, 'rgba(218, 244, 255, 0.34)');
+          gg.addColorStop(0.36, 'rgba(180, 224, 246, 0.14)');
+          gg.addColorStop(0.50, 'rgba(255, 255, 255, 0.42)');
+          gg.addColorStop(0.64, 'rgba(180, 224, 246, 0.14)');
+          gg.addColorStop(1.0, 'rgba(212, 238, 252, 0.28)');
+          gctx.fillStyle = gg;
+          gctx.fillRect(0, 0, 128, 128);
+          // Subtle metallic-glass panel seam lines & corner rivets
+          gctx.strokeStyle = 'rgba(226, 242, 255, 0.56)';
+          gctx.lineWidth = 3;
+          gctx.strokeRect(2, 2, 124, 124);
+          gctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+          gctx.lineWidth = 1.5;
+          gctx.beginPath(); gctx.moveTo(0, 64); gctx.lineTo(128, 64); gctx.moveTo(64, 0); gctx.lineTo(64, 128); gctx.stroke();
+          for (const [rx, ry] of [[10, 10], [118, 10], [10, 118], [118, 118]]) {
+            gctx.fillStyle = 'rgba(226, 242, 255, 0.65)';
+            gctx.beginPath(); gctx.arc(rx, ry, 2.2, 0, Math.PI * 2); gctx.fill();
+          }
+          this.sharedTex.glassDeck = this._configureTex(new THREE.CanvasTexture(gcv), 1, 1, true);
+        }
+        const rimMat = new THREE.MeshStandardMaterial({ color: 0x1c1418, roughness: 0.86, metalness: 0.20 });
+        const glowEdgeMat = new THREE.MeshStandardMaterial({ color: 0xff7b1c, emissive: 0xff4500, emissiveIntensity: 0.68, roughness: 0.38 });
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x526072, roughness: 0.34, metalness: 0.72 });
+        const seamMat = new THREE.MeshStandardMaterial({ color: 0x73859c, roughness: 0.32, metalness: 0.68 });
         for (const hz of arena.extraHazards) {
           const hx = hz.x + hz.w * 0.5 - b.centerX;
           const hzPos = hz.y + hz.h * 0.5 - b.centerY;
-          const rim = new THREE.Mesh(new THREE.BoxGeometry(hz.w + 10, 3.0, hz.h + 10), rimMat);
-          rim.position.set(hx, 0.8, hzPos);
+          const isGlass = Boolean(hz.glassCover);
+          // Dark basalt sunken trough border
+          const rim = new THREE.Mesh(new THREE.BoxGeometry(hz.w + 8, isGlass ? 1.2 : 3.0, hz.h + 8), rimMat);
+          rim.position.set(hx, isGlass ? 0.15 : 0.8, hzPos);
           rim.receiveShadow = true;
           this.mapGroup.add(rim);
+          // Animated glowing molten lava clearly visible underneath
           const lavaTex = this.sharedTex && this.sharedTex.lava ? this.sharedTex.lava.clone() : null;
           if (lavaTex) {
             lavaTex.needsUpdate = true;
@@ -2485,29 +2515,74 @@
           const lavaMat = new THREE.MeshStandardMaterial({
             color: 0xff6200,
             map: lavaTex || undefined,
-            emissive: 0xff4800,
+            emissive: 0xff4c00,
             emissiveMap: lavaTex || undefined,
-            emissiveIntensity: 1.25,
-            roughness: 0.32,
+            emissiveIntensity: 1.38,
+            roughness: 0.30,
           });
           this.extraHazardMats.push(lavaMat);
           const plane = new THREE.Mesh(new THREE.PlaneGeometry(hz.w, hz.h), lavaMat);
           plane.rotation.x = -Math.PI * 0.5;
-          plane.position.set(hx, 2.42, hzPos);
+          plane.position.set(hx, isGlass ? 0.82 : 2.42, hzPos);
           this.mapGroup.add(plane);
-          const trim = new THREE.Mesh(new THREE.BoxGeometry(hz.w + 4, 0.8, hz.h + 4), glowEdgeMat);
-          trim.position.set(hx, 1.95, hzPos);
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(hz.w + 3, 0.55, hz.h + 3), glowEdgeMat);
+          trim.position.set(hx, isGlass ? 0.55 : 1.95, hzPos);
           this.mapGroup.add(trim);
-          // Stone bridge abutment posts at both ends of each lava channel
-          const horiz = hz.w >= hz.h;
-          const postPts = horiz
-            ? [[hx - hz.w * 0.5 - 4, hzPos - hz.h * 0.5 - 4], [hx - hz.w * 0.5 - 4, hzPos + hz.h * 0.5 + 4], [hx + hz.w * 0.5 + 4, hzPos - hz.h * 0.5 - 4], [hx + hz.w * 0.5 + 4, hzPos + hz.h * 0.5 + 4]]
-            : [[hx - hz.w * 0.5 - 4, hzPos - hz.h * 0.5 - 4], [hx + hz.w * 0.5 + 4, hzPos - hz.h * 0.5 - 4], [hx - hz.w * 0.5 - 4, hzPos + hz.h * 0.5 + 4], [hx + hz.w * 0.5 + 4, hzPos + hz.h * 0.5 + 4]];
-          for (const [px, pz] of postPts) {
-            const post = new THREE.Mesh(new THREE.BoxGeometry(8, 7, 8), bridgeCurbMat);
-            post.position.set(px, 3.5, pz);
-            post.castShadow = true;
-            this.mapGroup.add(post);
+          if (isGlass) {
+            // Sleek translucent reinforced glass deck sitting cleanly over the glowing lava strip
+            const gTex = this.sharedTex.glassDeck.clone();
+            gTex.needsUpdate = true;
+            gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping;
+            gTex.repeat.set(Math.max(1, Math.round(hz.w / 46)), Math.max(1, Math.round(hz.h / 46)));
+            const glassMat = new THREE.MeshStandardMaterial({
+              color: 0xdaf4ff,
+              map: gTex,
+              emissive: 0x3b6e8c,
+              emissiveIntensity: 0.16,
+              roughness: 0.08,
+              metalness: 0.32,
+              transparent: true,
+              opacity: 0.42,
+              depthWrite: false,
+            });
+            const glassDeck = new THREE.Mesh(new THREE.PlaneGeometry(hz.w + 2, hz.h + 2), glassMat);
+            glassDeck.rotation.x = -Math.PI * 0.5;
+            glassDeck.position.set(hx, 1.55, hzPos);
+            glassDeck.receiveShadow = true;
+            this.mapGroup.add(glassDeck);
+            // Thin flush metallic/slate side rails along the channel edges (zero kart blocking)
+            const horiz = hz.w >= hz.h;
+            const railThick = 3.2;
+            const railH = 1.4;
+            if (horiz) {
+              for (const sgn of [-1, 1]) {
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(hz.w + 6, railH, railThick), railMat);
+                rail.position.set(hx, railH * 0.5 + 0.35, hzPos + sgn * (hz.h * 0.5 + railThick * 0.45));
+                rail.receiveShadow = true;
+                this.mapGroup.add(rail);
+              }
+              const segs = Math.max(2, Math.round(hz.w / 56));
+              for (let k = 1; k < segs; k++) {
+                const mx = hx - hz.w * 0.5 + (k / segs) * hz.w;
+                const mullion = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, hz.h + 1), seamMat);
+                mullion.position.set(mx, 1.60, hzPos);
+                this.mapGroup.add(mullion);
+              }
+            } else {
+              for (const sgn of [-1, 1]) {
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(railThick, railH, hz.h + 6), railMat);
+                rail.position.set(hx + sgn * (hz.w * 0.5 + railThick * 0.45), railH * 0.5 + 0.35, hzPos);
+                rail.receiveShadow = true;
+                this.mapGroup.add(rail);
+              }
+              const segs = Math.max(2, Math.round(hz.h / 56));
+              for (let k = 1; k < segs; k++) {
+                const mz = hzPos - hz.h * 0.5 + (k / segs) * hz.h;
+                const mullion = new THREE.Mesh(new THREE.BoxGeometry(hz.w + 1, 0.45, 1.8), seamMat);
+                mullion.position.set(hx, 1.60, mz);
+                this.mapGroup.add(mullion);
+              }
+            }
           }
         }
       }
