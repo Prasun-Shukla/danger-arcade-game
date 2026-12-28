@@ -519,32 +519,61 @@
                         this.ctx = null;
                 }
         }
-        const MAP_ORDER = Object.freeze(['emerald_turf', 'cyber_stadium', 'molten_foundry', 'glacial_grid', 'overgrown_dome', 'void_reactor']);
+        const MAP_ORDER = Object.freeze(['emerald_turf', 'ice_glacier', 'desert_canyon', 'magma_keep', 'neon_rooftop', 'jungle_ruins']);
+        const MAP_ID_ALIASES = Object.freeze({
+                glacial_grid: 'ice_glacier',
+                void_reactor: 'desert_canyon',
+                molten_foundry: 'magma_keep',
+                cyber_stadium: 'neon_rooftop',
+                overgrown_dome: 'jungle_ruins',
+        });
+        function resolveCanonicalMapId(rawId, rawIndex = -1) {
+                if (typeof rawId === 'string') {
+                        const key = rawId.trim().toLowerCase();
+                        const mapped = MAP_ID_ALIASES[key] || key;
+                        if (MAPS[mapped]) return mapped;
+                }
+                const idx = Number(rawIndex);
+                if (Number.isInteger(idx) && idx >= 0 && idx < MAP_ORDER.length) {
+                        return MAP_ORDER[idx];
+                }
+                return 'emerald_turf';
+        }
         const MAPS = Object.freeze({
-                cyber_stadium: Object.freeze({
-                        id: 'cyber_stadium', name: 'CYBER STADIUM', tag: 'METALLIC ASPHALT • NEON CURBS & RING', dangerShape: 'rect', accentLabel: 'CYAN / MAGENTA', accent: '#00e5ff', accentRgb: '0, 229, 255', accentSecondary: '#ff2fd4', accentSecondaryRgb: '255, 47, 212',
-                        floorBgTop: '#0d1628', floorBgBot: '#070c16', gridMinor: 'rgba(0, 229, 255, 0.11)', gridMajor: 'rgba(255, 47, 212, 0.10)', gridNode: 'rgba(0, 229, 255, 0.24)', wallCore: '#bdf9ff', wallGlowMid: 'rgba(0, 229, 255, 0.5)',
-                        wallGlowOuter: 'rgba(255, 47, 212, 0.22)', cornerBracket: '#ff2fd4', barrierFill: '#0e1726', barrierStroke: '#00e5ff', barrierInner: 'rgba(255, 47, 212, 0.65)', obstacleStyle: 'cyber',
-                }), molten_foundry: Object.freeze({
-                        id: 'molten_foundry', name: 'MOLTEN FOUNDRY', tag: 'STEEL GRATES • CONDUITS & HAZARDS', dangerShape: 'octagon', accentLabel: 'AMBER / EMBER', accent: '#ff9f1c', accentRgb: '255, 159, 28', accentSecondary: '#ff4d00', accentSecondaryRgb: '255, 77, 0',
-                        floorBgTop: '#1c130f', floorBgBot: '#0d0806', gridMinor: 'rgba(255, 159, 28, 0.11)', gridMajor: 'rgba(255, 77, 0, 0.13)', gridNode: 'rgba(255, 159, 28, 0.26)', wallCore: '#ffe2ad', wallGlowMid: 'rgba(255, 159, 28, 0.52)',
-                        wallGlowOuter: 'rgba(255, 77, 0, 0.25)', cornerBracket: '#ff4d00', barrierFill: '#1e1916', barrierStroke: '#ff9f1c', barrierInner: 'rgba(255, 77, 0, 0.72)', obstacleStyle: 'hazard',
-                }), glacial_grid: Object.freeze({
-                        id: 'glacial_grid', name: 'GLACIAL GRID', tag: 'ICE-GLASS FLOOR • CRYSTAL PILLARS', dangerShape: 'hexagon', accentLabel: 'ICE / FROST', accent: '#6ee7ff', accentRgb: '110, 231, 255', accentSecondary: '#e0f7ff', accentSecondaryRgb: '224, 247, 255',
-                        floorBgTop: '#0d263b', floorBgBot: '#061320', gridMinor: 'rgba(110, 231, 255, 0.12)', gridMajor: 'rgba(224, 247, 255, 0.15)', gridNode: 'rgba(224, 247, 255, 0.30)', wallCore: '#f0fcff', wallGlowMid: 'rgba(110, 231, 255, 0.54)',
-                        wallGlowOuter: 'rgba(147, 217, 255, 0.24)', cornerBracket: '#e0f7ff', barrierFill: '#10314b', barrierStroke: '#6ee7ff', barrierInner: 'rgba(224, 247, 255, 0.74)', obstacleStyle: 'crystal',
-                }), overgrown_dome: Object.freeze({
-                        id: 'overgrown_dome', name: 'OVERGROWN DOME', tag: 'CARBON FLOOR • BIO-SEAMS & MOSS', dangerShape: 'stadium', accentLabel: 'EMERALD / LIME', accent: '#10f095', accentRgb: '16, 240, 149', accentSecondary: '#a3f754', accentSecondaryRgb: '163, 247, 84',
-                        floorBgTop: '#0b1b15', floorBgBot: '#050e0a', gridMinor: 'rgba(16, 240, 149, 0.11)', gridMajor: 'rgba(163, 247, 84, 0.12)', gridNode: 'rgba(16, 240, 149, 0.26)', wallCore: '#d9ffe8', wallGlowMid: 'rgba(16, 240, 149, 0.48)',
-                        wallGlowOuter: 'rgba(163, 247, 84, 0.20)', cornerBracket: '#a3f754', barrierFill: '#1c2420', barrierStroke: '#10f095', barrierInner: 'rgba(163, 247, 84, 0.6)', obstacleStyle: 'moss',
-                }), void_reactor: Object.freeze({
-                        id: 'void_reactor', name: 'VOID REACTOR', tag: 'OBSIDIAN HEX • PLASMA CORE RING', dangerShape: 'split-pill', accentLabel: 'VIOLET / CYAN', accent: '#a855f7', accentRgb: '168, 85, 247', accentSecondary: '#38f8ff', accentSecondaryRgb: '56, 248, 255',
-                        floorBgTop: '#160b29', floorBgBot: '#080412', gridMinor: 'rgba(168, 85, 247, 0.13)', gridMajor: 'rgba(56, 248, 255, 0.12)', gridNode: 'rgba(168, 85, 247, 0.30)', wallCore: '#f0e0ff', wallGlowMid: 'rgba(168, 85, 247, 0.56)',
-                        wallGlowOuter: 'rgba(56, 248, 255, 0.24)', cornerBracket: '#38f8ff', barrierFill: '#140b24', barrierStroke: '#a855f7', barrierInner: 'rgba(56, 248, 255, 0.68)', obstacleStyle: 'reactor',
-                }), emerald_turf: Object.freeze({
+                emerald_turf: Object.freeze({
                         id: 'emerald_turf', name: 'EMERALD TURF', tag: 'CHECKERED GRASS • TIMBER LOGS & LAVA PIT', dangerShape: 'stadium', dangerStyle: 'lava', accentLabel: 'EMERALD / GOLD', accent: '#34d399', accentRgb: '52, 211, 153', accentSecondary: '#f4d35e', accentSecondaryRgb: '244, 211, 94',
                         floorBgTop: '#1f4d32', floorBgBot: '#133120', gridMinor: 'rgba(244, 241, 222, 0.08)', gridMajor: 'rgba(244, 211, 94, 0.14)', gridNode: 'rgba(244, 211, 94, 0.24)', wallCore: '#f6f2d8', wallGlowMid: 'rgba(52, 211, 153, 0.44)',
                         wallGlowOuter: 'rgba(244, 211, 94, 0.20)', cornerBracket: '#f4d35e', barrierFill: '#6b4226', barrierStroke: '#3b2112', barrierInner: 'rgba(218, 174, 122, 0.55)', obstacleStyle: 'log',
+                }),
+                ice_glacier: Object.freeze({
+                        id: 'ice_glacier', name: 'ICE GLACIER', tag: 'FROZEN LAKE • ICE BLOCKS & SNOWY PINES', dangerShape: 'hexagon', dangerStyle: 'lava', accentLabel: 'FROST / CYAN', accent: '#38d9ff', accentRgb: '56, 217, 255', accentSecondary: '#e8fbff', accentSecondaryRgb: '232, 251, 255',
+                        floorBgTop: '#dff5ff', floorBgBot: '#a7dcf5', gridMinor: 'rgba(56, 189, 248, 0.14)', gridMajor: 'rgba(255, 255, 255, 0.30)', gridNode: 'rgba(186, 242, 255, 0.42)', wallCore: '#f4fcff', wallGlowMid: 'rgba(56, 217, 255, 0.52)',
+                        wallGlowOuter: 'rgba(186, 242, 255, 0.28)', cornerBracket: '#38d9ff', barrierFill: '#9be4ff', barrierStroke: '#38bdf8', barrierInner: 'rgba(240, 252, 255, 0.85)', obstacleStyle: 'ice_block',
+                        baseGripMult: 0.90, baseSpeedMult: 1.0,
+                }),
+                desert_canyon: Object.freeze({
+                        id: 'desert_canyon', name: 'DESERT CANYON', tag: 'SUNLIT SANDSTONE • CANYON MAZE & RUINS', dangerShape: 'octagon', dangerStyle: 'lava', accentLabel: 'OCHRE / TERRA', accent: '#f59e0b', accentRgb: '245, 158, 11', accentSecondary: '#ea580c', accentSecondaryRgb: '234, 88, 12',
+                        floorBgTop: '#d99f62', floorBgBot: '#b5743c', gridMinor: 'rgba(255, 232, 184, 0.14)', gridMajor: 'rgba(146, 64, 14, 0.18)', gridNode: 'rgba(254, 215, 170, 0.28)', wallCore: '#ffedd5', wallGlowMid: 'rgba(234, 88, 12, 0.48)',
+                        wallGlowOuter: 'rgba(245, 158, 11, 0.24)', cornerBracket: '#ea580c', barrierFill: '#a8532f', barrierStroke: '#7c341b', barrierInner: 'rgba(254, 215, 170, 0.52)', obstacleStyle: 'sandstone',
+                        baseGripMult: 0.96, baseSpeedMult: 1.0,
+                }),
+                magma_keep: Object.freeze({
+                        id: 'magma_keep', name: 'MAGMA KEEP', tag: 'DARK BASALT • LAVA CHANNELS & OBSIDIAN', dangerShape: 'octagon', dangerStyle: 'lava', accentLabel: 'MAGMA / OBSIDIAN', accent: '#ff7b1c', accentRgb: '255, 123, 28', accentSecondary: '#ff3d00', accentSecondaryRgb: '255, 61, 0',
+                        floorBgTop: '#241e21', floorBgBot: '#120e11', gridMinor: 'rgba(255, 123, 28, 0.11)', gridMajor: 'rgba(255, 61, 0, 0.16)', gridNode: 'rgba(255, 159, 28, 0.26)', wallCore: '#ffd4a3', wallGlowMid: 'rgba(255, 123, 28, 0.56)',
+                        wallGlowOuter: 'rgba(255, 61, 0, 0.28)', cornerBracket: '#ff5722', barrierFill: '#241d24', barrierStroke: '#ff6d00', barrierInner: 'rgba(255, 145, 0, 0.72)', obstacleStyle: 'obsidian',
+                        baseGripMult: 0.98, baseSpeedMult: 1.0,
+                }),
+                neon_rooftop: Object.freeze({
+                        id: 'neon_rooftop', name: 'NEON ROOFTOP', tag: 'CYBER DECK • BOOST STRIPS & SKYLINE', dangerShape: 'rect', dangerStyle: 'lava', accentLabel: 'CYAN / MAGENTA', accent: '#00e5ff', accentRgb: '0, 229, 255', accentSecondary: '#ff2fd4', accentSecondaryRgb: '255, 47, 212',
+                        floorBgTop: '#1c2433', floorBgBot: '#0f141e', gridMinor: 'rgba(0, 229, 255, 0.12)', gridMajor: 'rgba(255, 47, 212, 0.11)', gridNode: 'rgba(0, 229, 255, 0.28)', wallCore: '#d8f8ff', wallGlowMid: 'rgba(0, 229, 255, 0.52)',
+                        wallGlowOuter: 'rgba(255, 47, 212, 0.24)', cornerBracket: '#ff2fd4', barrierFill: '#1e2736', barrierStroke: '#00e5ff', barrierInner: 'rgba(255, 47, 212, 0.70)', obstacleStyle: 'bumper',
+                        baseGripMult: 1.32, baseSpeedMult: 1.03,
+                }),
+                jungle_ruins: Object.freeze({
+                        id: 'jungle_ruins', name: 'JUNGLE RUINS', tag: 'TEMPLE COURTYARD • STONE RING & MUD POOLS', dangerShape: 'stadium', dangerStyle: 'lava', accentLabel: 'MOSS / GOLD', accent: '#22c55e', accentRgb: '34, 197, 94', accentSecondary: '#eab308', accentSecondaryRgb: '234, 179, 8',
+                        floorBgTop: '#4e5b47', floorBgBot: '#2f3a2c', gridMinor: 'rgba(134, 239, 172, 0.10)', gridMajor: 'rgba(234, 179, 8, 0.15)', gridNode: 'rgba(163, 230, 53, 0.26)', wallCore: '#e7f5dc', wallGlowMid: 'rgba(34, 197, 94, 0.46)',
+                        wallGlowOuter: 'rgba(234, 179, 8, 0.22)', cornerBracket: '#eab308', barrierFill: '#4a5443', barrierStroke: '#2b3626', barrierInner: 'rgba(134, 239, 172, 0.55)', obstacleStyle: 'ruin_stone',
+                        baseGripMult: 0.96, baseSpeedMult: 1.0,
                 }),
         });
         const _mapTileCache = new Map();
@@ -562,7 +591,7 @@
                 };
         }
         function computeMapLayout(mapId, bounds, startDangerSize = 0) {
-                const id = MAPS[mapId] ? mapId : 'emerald_turf';
+                const id = resolveCanonicalMapId(mapId);
                 const theme = MAPS[id];
                 const { left, top, right, bottom, width, height, centerX, centerY, minDim } = bounds;
                 const s = clamp(minDim / 670, 0.14, 1.4);
@@ -572,6 +601,12 @@
                 const pillars = [];
                 const angledPillars = [];
                 const barriers = [];
+                const surfaceZones = [];
+                const extraHazards = [];
+                const surfacePhysics = {
+                        gripMult: Number.isFinite(theme.baseGripMult) ? theme.baseGripMult : 1.0,
+                        speedMult: Number.isFinite(theme.baseSpeedMult) ? theme.baseSpeedMult : 1.0,
+                };
                 let ovalTrack = null;
                 let blueSpawn = {
                         x: (left + (centerX - startDangerHalf)) * 0.5, y: centerY, angle: -Math.PI / 2,
@@ -588,111 +623,7 @@
                         ? (realCar.length * 0.5 + realCar.width * 0.42 + 26)
                         : Math.max(realCar.length * 1.15, 62 * s);
                 const cornerR = clamp(minDim * 0.011, 5 * s, 9 * s);
-                if (id === 'molten_foundry') {
-                        const barThick = clamp(minDim * 0.036, 16 * s, 26 * s);
-                        const barLen = clamp(width * 0.15, 68 * s, 152 * s);
-                        const barOffX = clamp(width * 0.30, maxDangerHalf + 66 * s, Math.max(maxDangerHalf + 66 * s, width * 0.37));
-                        const barOffY = clamp(height * 0.25, 76 * s, 175 * s);
-                        barriers.push(
-                                { x: centerX - barOffX - barLen * 0.5, y: centerY - barOffY - barThick * 0.5, w: barLen, h: barThick, cornerR, flash: 0, color: theme.barrierStroke, fill: theme.barrierFill, innerColor: theme.barrierInner, style: 'hazard' },
-                                { x: centerX + barOffX - barLen * 0.5, y: centerY - barOffY - barThick * 0.5, w: barLen, h: barThick, cornerR, flash: 0, color: theme.barrierStroke, fill: theme.barrierFill, innerColor: theme.barrierInner, style: 'hazard' },
-                                { x: centerX - barOffX - barLen * 0.5, y: centerY + barOffY - barThick * 0.5, w: barLen, h: barThick, cornerR, flash: 0, color: theme.accentSecondary, fill: theme.barrierFill, innerColor: theme.barrierStroke, style: 'hazard' },
-                                { x: centerX + barOffX - barLen * 0.5, y: centerY + barOffY - barThick * 0.5, w: barLen, h: barThick, cornerR, flash: 0, color: theme.accentSecondary, fill: theme.barrierFill, innerColor: theme.barrierStroke, style: 'hazard' }
-                        );
-                        const pR = isPlayableSize ? clamp(minDim * 0.034, 15, 24) : clamp(minDim * 0.036, 15 * s, 24 * s);
-                        const pOff = Math.min(width * 0.17, Math.max(clamp(width * 0.11, 70 * s, 130 * s), pR + reqCornerCenterClear));
-                        pillars.push(
-                                { x: left + pOff, y: centerY, radius: pR, flash: 0, pulse: 0, color: theme.accent, coreColor: theme.accentSecondary },
-                                { x: right - pOff, y: centerY, radius: pR, flash: 0, pulse: Math.PI, color: theme.accent, coreColor: theme.accentSecondary }
-                        );
-                        const padX = clamp(width * 0.18, 86 * s, 188 * s);
-                        const padY = clamp(height * 0.115, 42 * s, 72 * s);
-                        boostPads.push(
-                                { x: centerX - padX, y: top + padY, radius: padR, angle: 0.14, flash: 0, phase: 0 },
-                                { x: centerX + padX, y: top + padY, radius: padR, angle: Math.PI - 0.14, flash: 0, phase: 1.5 },
-                                { x: centerX - padX, y: bottom - padY, radius: padR, angle: -0.14, flash: 0, phase: 3.1 },
-                                { x: centerX + padX, y: bottom - padY, radius: padR, angle: -Math.PI + 0.14, flash: 0, phase: 4.6 }
-                        );
-                        blueSpawn = { x: left + clamp(width * 0.19, 86 * s, 196 * s), y: centerY + clamp(height * 0.12, 42 * s, 96 * s), angle: -Math.PI * 0.38 };
-                        redSpawn = { x: right - clamp(width * 0.19, 86 * s, 196 * s), y: centerY - clamp(height * 0.12, 42 * s, 96 * s), angle: Math.PI * 0.62 };
-                } else if (id === 'glacial_grid') {
-                        const cR = isPlayableSize ? clamp(minDim * 0.036, 16, 26) : clamp(minDim * 0.038, 16 * s, 26 * s);
-                        const cxOff = Math.min(width * 0.25, Math.max(maxDangerHalf + 68 * s, width * 0.22));
-                        const cyOff = Math.min(height * 0.27, Math.max(clamp(height * 0.23, 78 * s, 168 * s), cR + reqCornerCenterClear * 0.85));
-                        pillars.push(
-                                { x: centerX - cxOff, y: centerY - cyOff, radius: cR, flash: 0, pulse: 0, color: theme.accent, coreColor: theme.accentSecondary, isCrystal: true },
-                                { x: centerX + cxOff, y: centerY - cyOff, radius: cR, flash: 0, pulse: 1.6, color: theme.accent, coreColor: theme.accentSecondary, isCrystal: true },
-                                { x: centerX - cxOff, y: centerY + cyOff, radius: cR, flash: 0, pulse: 3.1, color: theme.accentSecondary, coreColor: theme.accent, isCrystal: true },
-                                { x: centerX + cxOff, y: centerY + cyOff, radius: cR, flash: 0, pulse: 4.7, color: theme.accentSecondary, coreColor: theme.accent, isCrystal: true }
-                        );
-                        const halfL = clamp(minDim * 0.056, 22 * s, 42 * s);
-                        const aRad = clamp(minDim * 0.019, 10 * s, 14 * s);
-                        angledPillars.push(
-                                makeAngledPillar(left + Math.max(width * 0.12, aRad + reqCornerCenterClear * 0.9), centerY, Math.PI * 0.5, halfL, aRad, theme.accent, theme.accentSecondary),
-                                makeAngledPillar(right - Math.max(width * 0.12, aRad + reqCornerCenterClear * 0.9), centerY, Math.PI * 0.5, halfL, aRad, theme.accent, theme.accentSecondary)
-                        );
-                        const pxOff = clamp(width * 0.10, 56 * s, 112 * s);
-                        const pyOff = clamp(height * 0.12, 42 * s, 72 * s);
-                        boostPads.push(
-                                { x: centerX - pxOff, y: top + pyOff, radius: padR, angle: 0.42, flash: 0, phase: 0 },
-                                { x: centerX + pxOff, y: top + pyOff, radius: padR, angle: Math.PI - 0.42, flash: 0, phase: 1.5 },
-                                { x: centerX - pxOff, y: bottom - pyOff, radius: padR, angle: -0.42, flash: 0, phase: 3.1 },
-                                { x: centerX + pxOff, y: bottom - pyOff, radius: padR, angle: -Math.PI + 0.42, flash: 0, phase: 4.6 }
-                        );
-                } else if (id === 'overgrown_dome') {
-                        const barT = clamp(minDim * 0.036, 16 * s, 26 * s);
-                        const barW = clamp(width * 0.135, 62 * s, 138 * s);
-                        const offX = clamp(width * 0.30, maxDangerHalf + 62 * s, Math.max(maxDangerHalf + 62 * s, width * 0.36));
-                        const offY = clamp(height * 0.24, 72 * s, 165 * s);
-                        barriers.push(
-                                { x: centerX - offX - barW * 0.5, y: centerY - offY - barT * 0.5, w: barW, h: barT, cornerR, flash: 0, color: theme.barrierStroke, fill: theme.barrierFill, innerColor: theme.barrierInner, style: 'moss' },
-                                { x: centerX + offX - barW * 0.5, y: centerY + offY - barT * 0.5, w: barW, h: barT, cornerR, flash: 0, color: theme.barrierStroke, fill: theme.barrierFill, innerColor: theme.barrierInner, style: 'moss' },
-                                { x: centerX + offX - barW * 0.5, y: centerY - offY - barT * 0.5, w: barT, h: Math.min(barW * 0.72, 92 * s), cornerR, flash: 0, color: theme.accentSecondary, fill: theme.barrierFill, innerColor: theme.barrierStroke, style: 'moss' },
-                                { x: centerX - offX + barW * 0.5 - barT, y: centerY + offY - Math.min(barW * 0.36, 46 * s), w: barT, h: Math.min(barW * 0.72, 92 * s), cornerR, flash: 0, color: theme.accentSecondary, fill: theme.barrierFill, innerColor: theme.barrierStroke, style: 'moss' }
-                        );
-                        const pR = isPlayableSize ? clamp(minDim * 0.032, 14, 22) : clamp(minDim * 0.035, 14 * s, 22 * s);
-                        pillars.push(
-                                { x: centerX - offX * 0.88, y: centerY + offY * 0.04, radius: pR, flash: 0, pulse: 0, color: theme.accent, coreColor: theme.accentSecondary },
-                                { x: centerX + offX * 0.88, y: centerY - offY * 0.04, radius: pR, flash: 0, pulse: 3.1, color: theme.accent, coreColor: theme.accentSecondary }
-                        );
-                        const padX = clamp(width * 0.145, 72 * s, 168 * s);
-                        const padY = clamp(height * 0.125, 44 * s, 82 * s);
-                        boostPads.push(
-                                { x: centerX - padX, y: top + padY, radius: padR, angle: 0.2, flash: 0, phase: 0 },
-                                { x: centerX + padX, y: top + padY, radius: padR, angle: Math.PI - 0.2, flash: 0, phase: 1.5 },
-                                { x: centerX - padX, y: bottom - padY, radius: padR, angle: -0.2, flash: 0, phase: 3.1 },
-                                { x: centerX + padX, y: bottom - padY, radius: padR, angle: -Math.PI + 0.2, flash: 0, phase: 4.6 }
-                        );
-                        blueSpawn = { x: left + clamp(width * 0.15, 72 * s, 162 * s), y: centerY - clamp(height * 0.08, 28 * s, 60 * s), angle: -Math.PI * 0.44 };
-                        redSpawn = { x: right - clamp(width * 0.15, 72 * s, 162 * s), y: centerY + clamp(height * 0.08, 28 * s, 60 * s), angle: Math.PI * 0.56 };
-                } else if (id === 'void_reactor') {
-                        const aHalf = clamp(minDim * 0.058, 24 * s, 44 * s);
-                        const aRad = clamp(minDim * 0.02, 10 * s, 15 * s);
-                        const aOffX = clamp(width * 0.27, maxDangerHalf + 66 * s, Math.max(maxDangerHalf + 66 * s, width * 0.34));
-                        const aOffY = clamp(height * 0.25, 74 * s, 168 * s);
-                        angledPillars.push(
-                                makeAngledPillar(centerX - aOffX, centerY - aOffY, -0.58, aHalf, aRad, theme.accent, theme.accentSecondary),
-                                makeAngledPillar(centerX + aOffX, centerY - aOffY, 0.58, aHalf, aRad, theme.accent, theme.accentSecondary),
-                                makeAngledPillar(centerX - aOffX, centerY + aOffY, 0.58, aHalf, aRad, theme.accentSecondary, theme.accent),
-                                makeAngledPillar(centerX + aOffX, centerY + aOffY, -0.58, aHalf, aRad, theme.accentSecondary, theme.accent)
-                        );
-                        const pR = isPlayableSize ? clamp(minDim * 0.031, 13, 21) : clamp(minDim * 0.033, 13 * s, 21 * s);
-                        const wingX = Math.min(width * 0.16, Math.max(clamp(width * 0.095, 62 * s, 118 * s), pR + reqCornerCenterClear * 0.9));
-                        pillars.push(
-                                { x: left + wingX, y: centerY, radius: pR, flash: 0, pulse: 0, color: theme.accent, coreColor: theme.accentSecondary },
-                                { x: right - wingX, y: centerY, radius: pR, flash: 0, pulse: Math.PI, color: theme.accent, coreColor: theme.accentSecondary }
-                        );
-                        const px = clamp(width * 0.10, 52 * s, 108 * s);
-                        const py = clamp(height * 0.115, 40 * s, 68 * s);
-                        boostPads.push(
-                                { x: centerX - px, y: top + py, radius: padR, angle: 0.08, flash: 0, phase: 0 },
-                                { x: centerX + px, y: top + py, radius: padR, angle: Math.PI - 0.08, flash: 0, phase: 1.5 },
-                                { x: centerX - px, y: bottom - py, radius: padR, angle: -0.08, flash: 0, phase: 3.1 },
-                                { x: centerX + px, y: bottom - py, radius: padR, angle: -Math.PI + 0.08, flash: 0, phase: 4.6 }
-                        );
-                        blueSpawn = { x: centerX - clamp(width * 0.23, startDangerHalf + 78 * s, width * 0.26), y: centerY, angle: -Math.PI / 2 };
-                        redSpawn = { x: centerX + clamp(width * 0.23, startDangerHalf + 78 * s, width * 0.26), y: centerY, angle: Math.PI / 2 };
-                } else if (id === 'emerald_turf') {
+                if (id === 'emerald_turf') {
                         // emerald_turf: fallen timber log barriers + twin round tree stumps + clear racing corridors
                         const logThick = clamp(minDim * 0.04, 18 * s, 28 * s);
                         const logLenH = clamp(width * 0.135, 62 * s, 142 * s);
@@ -721,31 +652,234 @@
                         );
                         blueSpawn = { x: centerX - clamp(width * 0.25, startDangerHalf + 78 * s, width * 0.285), y: centerY, angle: -Math.PI / 2 };
                         redSpawn = { x: centerX + clamp(width * 0.25, startDangerHalf + 78 * s, width * 0.285), y: centerY, angle: Math.PI / 2 };
-                } else {
-                        // cyber_stadium: fast symmetric layout with twin stadium pillars + corner neon boosts + sleek wing rails
-                        const padXOff = clamp(width * 0.145, 72 * s, 168 * s);
-                        const padYOff = clamp(height * 0.165, 58 * s, 120 * s);
-                        boostPads.push(
-                                { x: left + padXOff, y: top + padYOff, radius: padR, angle: 0.3, flash: 0, phase: 0 },
-                                { x: right - padXOff, y: top + padYOff, radius: padR, angle: Math.PI - 0.3, flash: 0, phase: 1.5 },
-                                { x: left + padXOff, y: bottom - padYOff, radius: padR, angle: -0.3, flash: 0, phase: 3.1 },
-                                { x: right - padXOff, y: bottom - padYOff, radius: padR, angle: -Math.PI + 0.3, flash: 0, phase: 4.6 }
-                        );
-                        const pillarR = isPlayableSize ? clamp(minDim * 0.034, 15, 24) : clamp(minDim * 0.036, 16 * s, 24 * s);
-                        const pillarOffset = Math.min(width * 0.19, Math.max(clamp(width * 0.11, 68 * s, 124 * s), pillarR + reqCornerCenterClear));
-                        pillars.push(
-                                { x: left + pillarOffset, y: centerY, radius: pillarR, flash: 0, pulse: 0, color: theme.accent, coreColor: theme.accentSecondary },
-                                { x: right - pillarOffset, y: centerY, radius: pillarR, flash: 0, pulse: Math.PI, color: theme.accentSecondary, coreColor: theme.accent }
-                        );
-                        const railW = clamp(width * 0.10, 48 * s, 108 * s);
-                        const railH = clamp(minDim * 0.025, 11 * s, 18 * s);
+                } else if (id === 'ice_glacier') {
+                        // MAP 1 — ICE GLACIER: Frozen-lake center drifting patch + 4 ice-block cover clusters + snowy boost lanes
+                        surfaceZones.push({
+                                kind: 'ice', shape: 'ellipse', x: centerX, y: centerY,
+                                rx: width * 0.30, ry: height * 0.32, angle: 0,
+                                gripMult: 0.46, speedMult: 1.04,
+                        });
+                        const ibThick = clamp(minDim * 0.044, 18 * s, 30 * s);
+                        const ibLen = clamp(width * 0.105, 48 * s, 110 * s);
+                        const qx = clamp(width * 0.285, maxDangerHalf + 68 * s, Math.max(maxDangerHalf + 68 * s, width * 0.34));
+                        const qy = clamp(height * 0.255, 74 * s, 168 * s);
+                        // 4 ice-block cover clusters (chamfered ice wall + paired glacial crystal spire)
                         barriers.push(
-                                { x: centerX - railW * 0.5, y: top + clamp(height * 0.115, 42 * s, 74 * s) - railH * 0.5, w: railW, h: railH, cornerR, flash: 0, color: theme.accent, fill: theme.barrierFill, innerColor: theme.accentSecondary, style: 'cyber' },
-                                { x: centerX - railW * 0.5, y: bottom - clamp(height * 0.115, 42 * s, 74 * s) - railH * 0.5, w: railW, h: railH, cornerR, flash: 0, color: theme.accentSecondary, fill: theme.barrierFill, innerColor: theme.accent, style: 'cyber' }
+                                { x: centerX - qx - ibLen * 0.5, y: centerY - qy - ibThick * 0.5, w: ibLen, h: ibThick, cornerR: 8 * s, flash: 0, color: '#38bdf8', fill: '#9ee8ff', innerColor: '#f0fcff', style: 'ice_block' },
+                                { x: centerX + qx - ibLen * 0.5, y: centerY - qy - ibThick * 0.5, w: ibLen, h: ibThick, cornerR: 8 * s, flash: 0, color: '#38bdf8', fill: '#9ee8ff', innerColor: '#f0fcff', style: 'ice_block' },
+                                { x: centerX - qx - ibLen * 0.5, y: centerY + qy - ibThick * 0.5, w: ibLen, h: ibThick, cornerR: 8 * s, flash: 0, color: '#38bdf8', fill: '#9ee8ff', innerColor: '#f0fcff', style: 'ice_block' },
+                                { x: centerX + qx - ibLen * 0.5, y: centerY + qy - ibThick * 0.5, w: ibLen, h: ibThick, cornerR: 8 * s, flash: 0, color: '#38bdf8', fill: '#9ee8ff', innerColor: '#f0fcff', style: 'ice_block' }
                         );
+                        const cR = isPlayableSize ? clamp(minDim * 0.032, 14, 22) : clamp(minDim * 0.034, 14 * s, 22 * s);
+                        pillars.push(
+                                { x: centerX - qx - ibLen * 0.42, y: centerY - qy + ibThick * 1.15, radius: cR, flash: 0, pulse: 0, color: '#38d9ff', coreColor: '#f0fcff', isCrystal: true },
+                                { x: centerX + qx + ibLen * 0.42, y: centerY - qy + ibThick * 1.15, radius: cR, flash: 0, pulse: 1.5, color: '#38d9ff', coreColor: '#f0fcff', isCrystal: true },
+                                { x: centerX - qx - ibLen * 0.42, y: centerY + qy - ibThick * 1.15, radius: cR, flash: 0, pulse: 3.1, color: '#7dd3fc', coreColor: '#f0fcff', isCrystal: true },
+                                { x: centerX + qx + ibLen * 0.42, y: centerY + qy - ibThick * 1.15, radius: cR, flash: 0, pulse: 4.6, color: '#7dd3fc', coreColor: '#f0fcff', isCrystal: true }
+                        );
+                        const pxOff = clamp(width * 0.13, 62 * s, 148 * s);
+                        const pyOff = clamp(height * 0.105, 40 * s, 68 * s);
+                        boostPads.push(
+                                { x: centerX - pxOff, y: top + pyOff, radius: padR, angle: 0.34, flash: 0, phase: 0 },
+                                { x: centerX + pxOff, y: top + pyOff, radius: padR, angle: Math.PI - 0.34, flash: 0, phase: 1.6 },
+                                { x: centerX - pxOff, y: bottom - pyOff, radius: padR, angle: -0.34, flash: 0, phase: 3.2 },
+                                { x: centerX + pxOff, y: bottom - pyOff, radius: padR, angle: -Math.PI + 0.34, flash: 0, phase: 4.7 }
+                        );
+                        blueSpawn = { x: left + clamp(width * 0.155, 76 * s, 170 * s), y: centerY, angle: -Math.PI / 2 };
+                        redSpawn = { x: right - clamp(width * 0.155, 76 * s, 170 * s), y: centerY, angle: Math.PI / 2 };
+                } else if (id === 'desert_canyon') {
+                        // MAP 2 — DESERT CANYON: Canyon pillar ambush maze + terracotta ruin walls + outer sand-drift patches
+                        const sandRx = width * 0.155;
+                        const sandRy = height * 0.175;
+                        surfaceZones.push(
+                                { kind: 'sand', shape: 'ellipse', x: left + width * 0.13, y: top + height * 0.15, rx: sandRx, ry: sandRy, angle: -0.22, gripMult: 0.72, speedMult: 0.89 },
+                                { kind: 'sand', shape: 'ellipse', x: right - width * 0.13, y: top + height * 0.15, rx: sandRx, ry: sandRy, angle: 0.22, gripMult: 0.72, speedMult: 0.89 },
+                                { kind: 'sand', shape: 'ellipse', x: left + width * 0.13, y: bottom - height * 0.15, rx: sandRx, ry: sandRy, angle: 0.22, gripMult: 0.72, speedMult: 0.89 },
+                                { kind: 'sand', shape: 'ellipse', x: right - width * 0.13, y: bottom - height * 0.15, rx: sandRx, ry: sandRy, angle: -0.22, gripMult: 0.72, speedMult: 0.89 }
+                        );
+                        // Staggered canyon ruin walls forming flanking lanes & ambush pockets
+                        const wT = clamp(minDim * 0.038, 16 * s, 26 * s);
+                        const wLenH = clamp(width * 0.125, 58 * s, 132 * s);
+                        const wLenV = clamp(height * 0.19, 60 * s, 128 * s);
+                        const fX = clamp(width * 0.25, maxDangerHalf + 66 * s, Math.max(maxDangerHalf + 66 * s, width * 0.30));
+                        const fY = clamp(height * 0.27, 74 * s, 175 * s);
+                        barriers.push(
+                                { x: centerX - fX - wLenH * 0.5, y: centerY - fY - wT * 0.5, w: wLenH, h: wT, cornerR: 5 * s, flash: 0, color: '#7c341b', fill: '#b85d34', innerColor: '#fed7aa', style: 'sandstone' },
+                                { x: centerX + fX - wLenH * 0.5, y: centerY + fY - wT * 0.5, w: wLenH, h: wT, cornerR: 5 * s, flash: 0, color: '#7c341b', fill: '#b85d34', innerColor: '#fed7aa', style: 'sandstone' },
+                                { x: centerX + fX + wLenH * 0.12, y: centerY - fY * 0.92, w: wT, h: wLenV, cornerR: 5 * s, flash: 0, color: '#7c341b', fill: '#b85d34', innerColor: '#fed7aa', style: 'sandstone' },
+                                { x: centerX - fX - wLenH * 0.12 - wT, y: centerY + fY * 0.92 - wLenV, w: wT, h: wLenV, cornerR: 5 * s, flash: 0, color: '#7c341b', fill: '#b85d34', innerColor: '#fed7aa', style: 'sandstone' }
+                        );
+                        // Canyon pillar maze: 6 sandstone rock pillars creating flanking cover lanes
+                        const rP = isPlayableSize ? clamp(minDim * 0.036, 16, 25) : clamp(minDim * 0.038, 16 * s, 25 * s);
+                        const mazeX = clamp(width * 0.175, maxDangerHalf + 56 * s, width * 0.22);
+                        const mazeY = clamp(height * 0.19, 64 * s, 132 * s);
+                        const wingOff = Math.min(width * 0.125, Math.max(clamp(width * 0.095, 62 * s, 118 * s), rP + reqCornerCenterClear * 0.85));
+                        pillars.push(
+                                { x: centerX - mazeX, y: centerY - mazeY * 0.65, radius: rP, flash: 0, pulse: 0, color: '#f59e0b', coreColor: '#fed7aa', isCanyonRock: true },
+                                { x: centerX + mazeX, y: centerY + mazeY * 0.65, radius: rP, flash: 0, pulse: 1.4, color: '#f59e0b', coreColor: '#fed7aa', isCanyonRock: true },
+                                { x: centerX + mazeX * 0.65, y: centerY - mazeY * 1.18, radius: rP * 0.92, flash: 0, pulse: 2.6, color: '#ea580c', coreColor: '#fed7aa', isCanyonRock: true },
+                                { x: centerX - mazeX * 0.65, y: centerY + mazeY * 1.18, radius: rP * 0.92, flash: 0, pulse: 3.9, color: '#ea580c', coreColor: '#fed7aa', isCanyonRock: true },
+                                { x: left + wingOff, y: centerY - height * 0.04, radius: rP * 0.95, flash: 0, pulse: 4.8, color: '#d97706', coreColor: '#ffedd5', isCanyonRock: true },
+                                { x: right - wingOff, y: centerY + height * 0.04, radius: rP * 0.95, flash: 0, pulse: 5.5, color: '#d97706', coreColor: '#ffedd5', isCanyonRock: true }
+                        );
+                        const padX = clamp(width * 0.21, 90 * s, 210 * s);
+                        const padY = clamp(height * 0.105, 40 * s, 72 * s);
+                        boostPads.push(
+                                { x: centerX - padX, y: top + padY, radius: padR, angle: 0.1, flash: 0, phase: 0 },
+                                { x: centerX + padX, y: top + padY, radius: padR, angle: Math.PI - 0.1, flash: 0, phase: 1.6 },
+                                { x: centerX - padX, y: bottom - padY, radius: padR, angle: -0.1, flash: 0, phase: 3.1 },
+                                { x: centerX + padX, y: bottom - padY, radius: padR, angle: -Math.PI + 0.1, flash: 0, phase: 4.6 }
+                        );
+                        blueSpawn = { x: left + clamp(width * 0.185, 82 * s, 185 * s), y: centerY + clamp(height * 0.14, 48 * s, 108 * s), angle: -Math.PI * 0.42 };
+                        redSpawn = { x: right - clamp(width * 0.185, 82 * s, 185 * s), y: centerY - clamp(height * 0.14, 48 * s, 108 * s), angle: Math.PI * 0.58 };
+                } else if (id === 'magma_keep') {
+                        // MAP 3 — MAGMA KEEP: Dark basalt fortress with 4 recessed multi-island/bridge lava channels + obsidian pillars
+                        const chW = clamp(width * 0.052, 28 * s, 48 * s);
+                        const chH = clamp(height * 0.062, 26 * s, 46 * s);
+                        const outerBridgeY = clamp(height * 0.125, 58 * s, 104 * s);
+                        const outerBridgeX = clamp(width * 0.125, 76 * s, 142 * s);
+                        const innerBridgeGapY = clamp(startDangerHalf + 40 * s, minDim * 0.165, height * 0.225);
+                        const innerBridgeGapX = clamp(startDangerHalf + 54 * s, minDim * 0.195, width * 0.24);
+                        const nTop = top + outerBridgeY;
+                        const nBot = centerY - innerBridgeGapY;
+                        if (nBot - nTop > 12 * s) {
+                                extraHazards.push({ kind: 'lava_channel', x: centerX - chW * 0.5, y: nTop, w: chW, h: nBot - nTop, cornerR: 8 * s });
+                        }
+                        const sTop = centerY + innerBridgeGapY;
+                        const sBot = bottom - outerBridgeY;
+                        if (sBot - sTop > 12 * s) {
+                                extraHazards.push({ kind: 'lava_channel', x: centerX - chW * 0.5, y: sTop, w: chW, h: sBot - sTop, cornerR: 8 * s });
+                        }
+                        const wLeft = left + outerBridgeX;
+                        const wRight = centerX - innerBridgeGapX;
+                        if (wRight - wLeft > 12 * s) {
+                                extraHazards.push({ kind: 'lava_channel', x: wLeft, y: centerY - chH * 0.5, w: wRight - wLeft, h: chH, cornerR: 8 * s });
+                        }
+                        const eLeft = centerX + innerBridgeGapX;
+                        const eRight = right - outerBridgeX;
+                        if (eRight - eLeft > 12 * s) {
+                                extraHazards.push({ kind: 'lava_channel', x: eLeft, y: centerY - chH * 0.5, w: eRight - eLeft, h: chH, cornerR: 8 * s });
+                        }
+                        // 4 tall obsidian cover pillars anchored cleanly on each of the 4 basalt islands
+                        const obR = isPlayableSize ? clamp(minDim * 0.036, 16, 25) : clamp(minDim * 0.038, 16 * s, 25 * s);
+                        const islX = clamp(width * 0.275, maxDangerHalf + 72 * s, width * 0.31);
+                        const islY = clamp(height * 0.265, 76 * s, 168 * s);
+                        pillars.push(
+                                { x: centerX - islX, y: centerY - islY, radius: obR, flash: 0, pulse: 0, color: '#ff7b1c', coreColor: '#ff3d00', isObsidian: true },
+                                { x: centerX + islX, y: centerY - islY, radius: obR, flash: 0, pulse: 1.6, color: '#ff7b1c', coreColor: '#ff3d00', isObsidian: true },
+                                { x: centerX - islX, y: centerY + islY, radius: obR, flash: 0, pulse: 3.1, color: '#ff5722', coreColor: '#ffb703', isObsidian: true },
+                                { x: centerX + islX, y: centerY + islY, radius: obR, flash: 0, pulse: 4.7, color: '#ff5722', coreColor: '#ffb703', isObsidian: true }
+                        );
+                        // 2 obsidian fortress parapet cover walls on opposite flanks (leaving all bridges wide open)
+                        const bT = clamp(minDim * 0.034, 15 * s, 24 * s);
+                        const bL = clamp(width * 0.11, 52 * s, 114 * s);
+                        barriers.push(
+                                { x: centerX - islX * 0.52 - bL * 0.5, y: centerY - islY * 0.62 - bT * 0.5, w: bL, h: bT, cornerR: 4 * s, flash: 0, color: '#ff6d00', fill: '#221b22', innerColor: '#ff9e00', style: 'obsidian' },
+                                { x: centerX + islX * 0.52 - bL * 0.5, y: centerY + islY * 0.62 - bT * 0.5, w: bL, h: bT, cornerR: 4 * s, flash: 0, color: '#ff6d00', fill: '#221b22', innerColor: '#ff9e00', style: 'obsidian' }
+                        );
+                        // Boost pads aligned directly on the 4 outer stone bridges!
+                        const brY = top + outerBridgeY * 0.5;
+                        const brYBot = bottom - outerBridgeY * 0.5;
+                        const brX = left + outerBridgeX * 0.5;
+                        const brXRight = right - outerBridgeX * 0.5;
+                        boostPads.push(
+                                { x: centerX, y: brY, radius: padR, angle: 0, flash: 0, phase: 0 },
+                                { x: centerX, y: brYBot, radius: padR, angle: Math.PI, flash: 0, phase: 1.6 },
+                                { x: brX, y: centerY, radius: padR, angle: -Math.PI * 0.5, flash: 0, phase: 3.1 },
+                                { x: brXRight, y: centerY, radius: padR, angle: Math.PI * 0.5, flash: 0, phase: 4.6 }
+                        );
+                        blueSpawn = { x: left + width * 0.21, y: bottom - height * 0.21, angle: -Math.PI * 0.35 };
+                        redSpawn = { x: right - width * 0.21, y: top + height * 0.21, angle: Math.PI * 0.65 };
+                } else if (id === 'neon_rooftop') {
+                        // MAP 4 — NEON ROOFTOP (Cyber Deck): High-grip metallic deck + diagonal boost strips + side corridors + bumper barriers
+                        const railW = clamp(width * 0.25, 110 * s, 260 * s);
+                        const railH = clamp(minDim * 0.030, 14 * s, 21 * s);
+                        const corrY = clamp(height * 0.165, 62 * s, 114 * s);
+                        // North & South bumper barriers creating high-speed side corridors
+                        barriers.push(
+                                { x: centerX - railW * 0.5, y: top + corrY - railH * 0.5, w: railW, h: railH, cornerR: 6 * s, flash: 0, color: '#00e5ff', fill: '#1e2838', innerColor: '#ff2fd4', style: 'bumper' },
+                                { x: centerX - railW * 0.5, y: bottom - corrY - railH * 0.5, w: railW, h: railH, cornerR: 6 * s, flash: 0, color: '#ff2fd4', fill: '#1e2838', innerColor: '#00e5ff', style: 'bumper' }
+                        );
+                        // Angled rooftop bumper deflectors framing diagonal high-speed attack lanes
+                        const aHalf = clamp(minDim * 0.066, 26 * s, 50 * s);
+                        const aRad = clamp(minDim * 0.020, 10 * s, 15 * s);
+                        const aOffX = clamp(width * 0.30, maxDangerHalf + 72 * s, width * 0.35);
+                        const aOffY = clamp(height * 0.23, 68 * s, 154 * s);
+                        angledPillars.push(
+                                makeAngledPillar(centerX - aOffX, centerY - aOffY, -0.62, aHalf, aRad, '#00e5ff', '#ff2fd4'),
+                                makeAngledPillar(centerX + aOffX, centerY - aOffY, 0.62, aHalf, aRad, '#ff2fd4', '#00e5ff'),
+                                makeAngledPillar(centerX - aOffX, centerY + aOffY, 0.62, aHalf, aRad, '#ff2fd4', '#00e5ff'),
+                                makeAngledPillar(centerX + aOffX, centerY + aOffY, -0.62, aHalf, aRad, '#00e5ff', '#ff2fd4')
+                        );
+                        const pR = isPlayableSize ? clamp(minDim * 0.032, 14, 22) : clamp(minDim * 0.034, 14 * s, 22 * s);
+                        const pOff = Math.min(width * 0.16, Math.max(clamp(width * 0.10, 66 * s, 120 * s), pR + reqCornerCenterClear));
+                        pillars.push(
+                                { x: left + pOff, y: centerY, radius: pR, flash: 0, pulse: 0, color: '#00e5ff', coreColor: '#ff2fd4', isNeonPylon: true },
+                                { x: right - pOff, y: centerY, radius: pR, flash: 0, pulse: Math.PI, color: '#ff2fd4', coreColor: '#00e5ff', isNeonPylon: true }
+                        );
+                        // 4 Diagonal boost strips + 2 side-corridor turbo strips!
+                        const dX = clamp(width * 0.195, 86 * s, 196 * s);
+                        const dY = clamp(height * 0.255, 76 * s, 165 * s);
+                        boostPads.push(
+                                { x: centerX - dX, y: centerY - dY, radius: padR * 1.05, angle: 0.68, flash: 0, phase: 0 },
+                                { x: centerX + dX, y: centerY - dY, radius: padR * 1.05, angle: Math.PI - 0.68, flash: 0, phase: 1.4 },
+                                { x: centerX - dX, y: centerY + dY, radius: padR * 1.05, angle: -0.68, flash: 0, phase: 2.8 },
+                                { x: centerX + dX, y: centerY + dY, radius: padR * 1.05, angle: -Math.PI + 0.68, flash: 0, phase: 4.2 },
+                                { x: centerX, y: top + corrY * 0.48, radius: padR, angle: 0, flash: 0, phase: 0.8 },
+                                { x: centerX, y: bottom - corrY * 0.48, radius: padR, angle: Math.PI, flash: 0, phase: 3.6 }
+                        );
+                        blueSpawn = { x: centerX - clamp(width * 0.235, startDangerHalf + 76 * s, width * 0.27), y: centerY, angle: -Math.PI / 2 };
+                        redSpawn = { x: centerX + clamp(width * 0.235, startDangerHalf + 76 * s, width * 0.27), y: centerY, angle: Math.PI / 2 };
+                } else {
+                        // MAP 5 — JUNGLE RUINS (Temple Courtyard): 6-pillar central stone-pillar ring + shallow mud/water slowdown patches + ruin blocks
+                        const mudRx = clamp(width * 0.088, 44 * s, 96 * s);
+                        const mudRy = clamp(height * 0.105, 36 * s, 76 * s);
+                        const mOffX = width * 0.34;
+                        const mOffY = height * 0.26;
+                        surfaceZones.push(
+                                { kind: 'mud', shape: 'ellipse', x: centerX - mOffX, y: centerY - mOffY, rx: mudRx, ry: mudRy, angle: -0.32, gripMult: 0.80, speedMult: 0.84 },
+                                { kind: 'mud', shape: 'ellipse', x: centerX + mOffX, y: centerY - mOffY, rx: mudRx, ry: mudRy, angle: 0.32, gripMult: 0.80, speedMult: 0.84 },
+                                { kind: 'mud', shape: 'ellipse', x: centerX - mOffX, y: centerY + mOffY, rx: mudRx, ry: mudRy, angle: 0.32, gripMult: 0.80, speedMult: 0.84 },
+                                { kind: 'mud', shape: 'ellipse', x: centerX + mOffX, y: centerY + mOffY, rx: mudRx, ry: mudRy, angle: -0.32, gripMult: 0.80, speedMult: 0.84 }
+                        );
+                        // Iconic 6-pillar central stone temple ring surrounding the center hazard with wide driving archways
+                        const ringRx = clamp(width * 0.205, maxDangerHalf + 68 * s, width * 0.235);
+                        const ringRy = clamp(height * 0.275, maxDangerHalf + 62 * s, height * 0.31);
+                        const tPR = isPlayableSize ? clamp(minDim * 0.032, 14, 22) : clamp(minDim * 0.034, 14 * s, 22 * s);
+                        for (let k = 0; k < 6; k++) {
+                                const ang = (k / 6) * Math.PI * 2 + Math.PI / 6;
+                                pillars.push({
+                                        x: centerX + Math.cos(ang) * ringRx,
+                                        y: centerY + Math.sin(ang) * ringRy,
+                                        radius: tPR,
+                                        flash: 0,
+                                        pulse: k * 1.05,
+                                        color: '#eab308',
+                                        coreColor: '#22c55e',
+                                        isTempleStone: true,
+                                });
+                        }
+                        // 2 mossy ruined temple flank blocks tucked cleanly outside the pillar ring
+                        const rT = clamp(minDim * 0.038, 16 * s, 26 * s);
+                        const rL = clamp(height * 0.16, 56 * s, 114 * s);
+                        const wallOffX = Math.min(width * 0.115, Math.max(clamp(width * 0.092, 60 * s, 112 * s), rT + reqCornerCenterClear * 0.78));
+                        barriers.push(
+                                { x: left + wallOffX - rT * 0.5, y: centerY - rL * 0.5, w: rT, h: rL, cornerR: 5 * s, flash: 0, color: '#2b3626', fill: '#525e49', innerColor: '#86efac', style: 'ruin_stone' },
+                                { x: right - wallOffX - rT * 0.5, y: centerY - rL * 0.5, w: rT, h: rL, cornerR: 5 * s, flash: 0, color: '#2b3626', fill: '#525e49', innerColor: '#86efac', style: 'ruin_stone' }
+                        );
+                        const padX = clamp(width * 0.14, 68 * s, 160 * s);
+                        const padY = clamp(height * 0.105, 40 * s, 70 * s);
+                        boostPads.push(
+                                { x: centerX - padX, y: top + padY, radius: padR, angle: 0.16, flash: 0, phase: 0 },
+                                { x: centerX + padX, y: top + padY, radius: padR, angle: Math.PI - 0.16, flash: 0, phase: 1.5 },
+                                { x: centerX - padX, y: bottom - padY, radius: padR, angle: -0.16, flash: 0, phase: 3.1 },
+                                { x: centerX + padX, y: bottom - padY, radius: padR, angle: -Math.PI + 0.16, flash: 0, phase: 4.6 }
+                        );
+                        blueSpawn = { x: left + clamp(width * 0.20, 86 * s, 198 * s), y: centerY, angle: -Math.PI / 2 };
+                        redSpawn = { x: right - clamp(width * 0.20, 86 * s, 198 * s), y: centerY, angle: Math.PI / 2 };
                 }
                 return {
-                        id, theme, boostPads, pillars, angledPillars, barriers, ovalTrack, spawns: { blue: blueSpawn, red: redSpawn },
+                        id, theme, boostPads, pillars, angledPillars, barriers, surfaceZones, extraHazards, surfacePhysics, ovalTrack, spawns: { blue: blueSpawn, red: redSpawn },
                 };
         }
         function drawDangerFloorGlow(ctx, shape, cx, cy, size, theme, pulse = 0.5, growthProgress = 0, critical = 0
@@ -777,7 +911,8 @@
                 ctx.fill();
                 ctx.restore();
         }
-        function getProceduralMapTile(id) {
+        function getProceduralMapTile(rawId) {
+                const id = resolveCanonicalMapId(rawId);
                 if (_mapTileCache.has(id)) return _mapTileCache.get(id);
                 if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
                 const sz = 192;
@@ -785,95 +920,7 @@
                 c.width = sz; c.height = sz;
                 const t = c.getContext && c.getContext('2d');
                 if (!t) return null;
-                if (id === 'cyber_stadium') {
-                        // Dark metallic asphalt grain + layered riveted panel seams
-                        t.fillStyle = '#09101d';
-                        t.fillRect(0, 0, sz, sz);
-                        for (let i = 0; i < 420; i++) {
-                                const x = _mapHash(i, 1, 11) * sz, y = _mapHash(i, 2, 11) * sz;
-                                const v = _mapHash(i, 3, 11);
-                                t.fillStyle = v > 0.5 ? `rgba(180,220,255,${(0.03 + v * 0.04).toFixed(3)})` : 'rgba(0,0,0,0.28)';
-                                t.fillRect(x, y, v > 0.78 ? 2 : 1, 1.5);
-                        }
-                        t.strokeStyle = 'rgba(0,229,255,0.08)'; t.lineWidth = 1;
-                        t.strokeRect(0.5, 0.5, sz - 1, sz - 1);
-                        t.strokeStyle = 'rgba(0,0,0,0.42)'; t.lineWidth = 2;
-                        t.beginPath(); t.moveTo(0, sz * 0.5); t.lineTo(sz, sz * 0.5); t.moveTo(sz * 0.5, 0); t.lineTo(sz * 0.5, sz); t.stroke();
-                        t.strokeStyle = 'rgba(255,255,255,0.06)'; t.lineWidth = 1;
-                        t.beginPath(); t.moveTo(0, sz * 0.5 + 1.5); t.lineTo(sz, sz * 0.5 + 1.5); t.moveTo(sz * 0.5 + 1.5, 0); t.lineTo(sz * 0.5 + 1.5, sz); t.stroke();
-                        for (const [rx, ry] of [[8, 8], [sz - 8, 8], [8, sz - 8], [sz - 8, sz - 8], [sz * 0.5 - 8, sz * 0.5 - 8], [sz * 0.5 + 8, sz * 0.5 + 8]]) {
-                                t.fillStyle = 'rgba(180,235,255,0.16)';
-                                t.beginPath(); t.arc(rx, ry, 1.6, 0, Math.PI * 2); t.fill();
-                        }
-                } else if (id === 'molten_foundry') {
-                        // Industrial steel plate + glowing grate slots
-                        t.fillStyle = '#14100e';
-                        t.fillRect(0, 0, sz, sz);
-                        t.strokeStyle = 'rgba(255,159,28,0.08)'; t.lineWidth = 1;
-                        t.strokeRect(0.5, 0.5, sz - 1, sz - 1);
-                        // Recessed diamond-steel grate bay
-                        const gx = 24, gy = 24, gw = sz - 48, gh = sz - 48;
-                        t.fillStyle = '#0c0603';
-                        t.fillRect(gx, gy, gw, gh);
-                        const emberG = t.createRadialGradient(sz * 0.5, sz * 0.5, 4, sz * 0.5, sz * 0.5, gw * 0.6);
-                        emberG.addColorStop(0, 'rgba(255,98,0,0.22)');
-                        emberG.addColorStop(1, 'rgba(255,77,0,0.02)');
-                        t.fillStyle = emberG;
-                        t.fillRect(gx, gy, gw, gh);
-                        t.strokeStyle = 'rgba(48,40,36,0.92)'; t.lineWidth = 4;
-                        for (let k = -gh; k < gw + gh; k += 16) {
-                                t.beginPath(); t.moveTo(gx + k, gy); t.lineTo(gx + k - gh, gy + gh); t.stroke();
-                                t.beginPath(); t.moveTo(gx + k, gy); t.lineTo(gx + k + gh, gy + gh); t.stroke();
-                        }
-                        t.strokeStyle = 'rgba(255,170,80,0.13)'; t.lineWidth = 1.2;
-                        t.strokeRect(gx, gy, gw, gh);
-                        for (let i = 0; i < 200; i++) {
-                                t.fillStyle = 'rgba(255,190,120,0.035)';
-                                t.fillRect(_mapHash(i, 4, 22) * sz, _mapHash(i, 5, 22) * sz, 2, 1);
-                        }
-                } else if (id === 'glacial_grid') {
-                        // Frosted ice-glass panes with subtle crystalline fractures & white specular
-                        t.fillStyle = '#0c2034';
-                        t.fillRect(0, 0, sz, sz);
-                        const ig = t.createLinearGradient(0, 0, sz, sz);
-                        ig.addColorStop(0, 'rgba(110,231,255,0.1)');
-                        ig.addColorStop(0.5, 'rgba(224,247,255,0.05)');
-                        ig.addColorStop(1, 'rgba(14,48,78,0.18)');
-                        t.fillStyle = ig;
-                        t.fillRect(0, 0, sz, sz);
-                        t.strokeStyle = 'rgba(224,247,255,0.14)'; t.lineWidth = 1.1;
-                        t.strokeRect(0.5, 0.5, sz - 1, sz - 1);
-                        t.strokeRect(sz * 0.5, 0.5, sz * 0.5, sz * 0.5);
-                        t.strokeStyle = 'rgba(186,242,255,0.13)'; t.lineWidth = 0.9;
-                        for (let k = 0; k < 6; k++) {
-                                const ax = _mapHash(k, 1, 33) * sz, ay = _mapHash(k, 2, 33) * sz;
-                                t.beginPath(); t.moveTo(ax, ay);
-                                t.lineTo(ax + (_mapHash(k, 3, 33) - 0.5) * 76, ay + (_mapHash(k, 4, 33) - 0.5) * 76);
-                                t.stroke();
-                        }
-                        for (let i = 0; i < 240; i++) {
-                                t.fillStyle = `rgba(235,252,255,${(0.03 + _mapHash(i, 6, 33) * 0.06).toFixed(3)})`;
-                                t.fillRect(_mapHash(i, 7, 33) * sz, _mapHash(i, 8, 33) * sz, 1.5, 1.5);
-                        }
-                } else if (id === 'overgrown_dome') {
-                        // Dark diagonal carbon-fiber weave + subtle moss speckles
-                        t.fillStyle = '#08120e';
-                        t.fillRect(0, 0, sz, sz);
-                        const cw = 12;
-                        for (let y = 0; y < sz; y += cw) {
-                                for (let x = 0; x < sz; x += cw) {
-                                        const alt = ((x / cw) + (y / cw)) % 2 === 0;
-                                        t.fillStyle = alt ? 'rgba(20,54,42,0.45)' : 'rgba(6,16,12,0.55)';
-                                        t.fillRect(x, y, cw - 1, cw - 1);
-                                        if (alt) { t.fillStyle = 'rgba(16,240,149,0.035)'; t.fillRect(x, y, cw - 2, 2); }
-                                }
-                        }
-                        for (let i = 0; i < 36; i++) {
-                                const mx = _mapHash(i, 2, 44) * sz, my = _mapHash(i, 3, 44) * sz, mr = 3 + _mapHash(i, 4, 44) * 9;
-                                t.fillStyle = i % 3 === 0 ? 'rgba(16,240,149,0.08)' : 'rgba(34,110,64,0.12)';
-                                t.beginPath(); t.arc(mx, my, mr, 0, Math.PI * 2); t.fill();
-                        }
-                } else if (id === 'emerald_turf') {
+                if (id === 'emerald_turf') {
                         // Two-tone matte forest/emerald checkered mowed turf with fine organic blade grain (no neon glare)
                         const sq = 48;
                         for (let row = 0; row < sz / sq; row++) {
@@ -900,37 +947,100 @@
                         for (let k = sq; k < sz; k += sq) {
                                 t.beginPath(); t.moveTo(k + 0.5, 0); t.lineTo(k + 0.5, sz); t.moveTo(0, k + 0.5); t.lineTo(sz, k + 0.5); t.stroke();
                         }
-                } else {
-                        // void_reactor: obsidian interlocking bevelled hexagonal panel tiles
-                        t.fillStyle = '#0a0515';
+                } else if (id === 'ice_glacier') {
+                        // Crisp bright packed alpine snow with soft ice-blue drifts & snow crystal sparkle
+                        t.fillStyle = '#d4f0fc';
                         t.fillRect(0, 0, sz, sz);
-                        const r = 24;
-                        const dx = r * 1.5;
-                        const dy = r * Math.sqrt(3);
-                        for (let row = -1; row <= Math.ceil(sz / dy) + 1; row++) {
-                                for (let col = -1; col <= Math.ceil(sz / dx) + 1; col++) {
-                                        const cx = col * dx;
-                                        const cy = row * dy + (col % 2 ? dy * 0.5 : 0);
-                                        t.beginPath();
-                                        for (let k = 0; k < 6; k++) {
-                                                const a = (k * Math.PI) / 3;
-                                                const vx = cx + Math.cos(a) * (r - 1.4), vy = cy + Math.sin(a) * (r - 1.4);
-                                                if (k === 0) t.moveTo(vx, vy); else t.lineTo(vx, vy);
-                                        }
-                                        t.closePath();
-                                        const shade = _mapHash(col, row, 55);
-                                        t.fillStyle = shade > 0.65 ? 'rgba(42,20,76,0.52)' : 'rgba(16,9,32,0.78)';
-                                        t.fill();
-                                        t.strokeStyle = shade > 0.8 ? 'rgba(56,248,255,0.2)' : 'rgba(168,85,247,0.22)';
-                                        t.lineWidth = 1.1;
-                                        t.stroke();
+                        for (let i = 0; i < 24; i++) {
+                                const sx = _mapHash(i, 1, 31) * sz, sy = _mapHash(i, 2, 31) * sz, sr = 12 + _mapHash(i, 3, 31) * 26;
+                                t.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.42)' : 'rgba(125,211,252,0.22)';
+                                t.beginPath(); t.ellipse(sx, sy, sr, sr * 0.55, 0.35, 0, Math.PI * 2); t.fill();
+                        }
+                        for (let i = 0; i < 420; i++) {
+                                const x = _mapHash(i, 4, 31) * sz, y = _mapHash(i, 5, 31) * sz, v = _mapHash(i, 6, 31);
+                                t.fillStyle = v > 0.6 ? 'rgba(255,255,255,0.68)' : 'rgba(56,189,248,0.16)';
+                                t.fillRect(x, y, v > 0.8 ? 2 : 1.2, v > 0.8 ? 2 : 1.2);
+                        }
+                } else if (id === 'desert_canyon') {
+                        // Warm sunlit sandstone flagstones + red-earth grit speckles
+                        t.fillStyle = '#cf8f52';
+                        t.fillRect(0, 0, sz, sz);
+                        const st = 48;
+                        for (let r = 0; r < sz / st; r++) {
+                                const off = (r % 2) * (st * 0.5);
+                                for (let c0 = -1; c0 <= sz / st; c0++) {
+                                        const shade = _mapHash(c0, r, 61);
+                                        t.fillStyle = shade > 0.5 ? 'rgba(245,198,136,0.24)' : 'rgba(154,78,34,0.16)';
+                                        t.fillRect(c0 * st + off + 1, r * st + 1, st - 2, st - 2);
                                 }
+                        }
+                        for (let i = 0; i < 480; i++) {
+                                const x = _mapHash(i, 1, 62) * sz, y = _mapHash(i, 2, 62) * sz, v = _mapHash(i, 3, 62);
+                                t.fillStyle = v > 0.5 ? 'rgba(255,232,190,0.22)' : 'rgba(116,48,18,0.20)';
+                                t.fillRect(x, y, 2, 1.5);
+                        }
+                } else if (id === 'magma_keep') {
+                        // Cracked volcanic dark basalt blocks with faint molten glow lines in mortar
+                        t.fillStyle = '#1b1619';
+                        t.fillRect(0, 0, sz, sz);
+                        const bs = 48;
+                        for (let r = 0; r < sz / bs; r++) {
+                                for (let c0 = 0; c0 < sz / bs; c0++) {
+                                        const sh = _mapHash(c0, r, 23);
+                                        t.fillStyle = sh > 0.55 ? '#292127' : '#1e181d';
+                                        t.fillRect(c0 * bs + 2, r * bs + 2, bs - 4, bs - 4);
+                                        t.strokeStyle = sh > 0.72 ? 'rgba(255,94,0,0.28)' : 'rgba(12,8,10,0.75)';
+                                        t.lineWidth = 1.5;
+                                        t.strokeRect(c0 * bs + 1.5, r * bs + 1.5, bs - 3, bs - 3);
+                                }
+                        }
+                        for (let i = 0; i < 240; i++) {
+                                t.fillStyle = 'rgba(255,150,70,0.06)';
+                                t.fillRect(_mapHash(i, 4, 23) * sz, _mapHash(i, 5, 23) * sz, 2, 1.5);
+                        }
+                } else if (id === 'neon_rooftop') {
+                        // Sleek brushed metallic slate deck plates with bolted seams & crisp trim
+                        t.fillStyle = '#161d2b';
+                        t.fillRect(0, 0, sz, sz);
+                        for (let i = 0; i < 360; i++) {
+                                const x = _mapHash(i, 1, 11) * sz, y = _mapHash(i, 2, 11) * sz, v = _mapHash(i, 3, 11);
+                                t.fillStyle = v > 0.5 ? 'rgba(186,230,253,0.05)' : 'rgba(0,0,0,0.22)';
+                                t.fillRect(x, y, 3, 1);
+                        }
+                        t.strokeStyle = 'rgba(0,229,255,0.11)'; t.lineWidth = 1;
+                        t.strokeRect(0.5, 0.5, sz - 1, sz - 1);
+                        t.strokeStyle = 'rgba(0,0,0,0.42)'; t.lineWidth = 2;
+                        t.beginPath(); t.moveTo(0, sz * 0.5); t.lineTo(sz, sz * 0.5); t.moveTo(sz * 0.5, 0); t.lineTo(sz * 0.5, sz); t.stroke();
+                        for (const [rx, ry] of [[8, 8], [sz - 8, 8], [8, sz - 8], [sz - 8, sz - 8]]) {
+                                t.fillStyle = 'rgba(186,230,253,0.22)';
+                                t.beginPath(); t.arc(rx, ry, 1.8, 0, Math.PI * 2); t.fill();
+                        }
+                } else {
+                        // jungle_ruins: weathered mossy temple courtyard flagstones
+                        t.fillStyle = '#475340';
+                        t.fillRect(0, 0, sz, sz);
+                        const fs = 48;
+                        for (let r = 0; r < sz / fs; r++) {
+                                for (let c0 = 0; c0 < sz / fs; c0++) {
+                                        const sh = _mapHash(c0, r, 47);
+                                        t.fillStyle = sh > 0.6 ? '#5b6752' : sh > 0.3 ? '#4c5945' : '#3e4a38';
+                                        t.fillRect(c0 * fs + 2, r * fs + 2, fs - 4, fs - 4);
+                                        t.strokeStyle = 'rgba(34, 92, 46, 0.45)';
+                                        t.lineWidth = 2;
+                                        t.strokeRect(c0 * fs + 1, r * fs + 1, fs - 2, fs - 2);
+                                }
+                        }
+                        for (let i = 0; i < 42; i++) {
+                                const mx = _mapHash(i, 2, 48) * sz, my = _mapHash(i, 3, 48) * sz, mr = 3 + _mapHash(i, 4, 48) * 7;
+                                t.fillStyle = i % 3 === 0 ? 'rgba(52,168,83,0.24)' : 'rgba(101,163,13,0.16)';
+                                t.beginPath(); t.arc(mx, my, mr, 0, Math.PI * 2); t.fill();
                         }
                 }
                 _mapTileCache.set(id, c);
                 return c;
         }
-        function getCachedMapFloor(id, width, height, isMini) {
+        function getCachedMapFloor(rawId, width, height, isMini) {
+                const id = resolveCanonicalMapId(rawId);
                 const scale = isMini ? 1 : Math.min(1, 1440 / Math.max(width, 1), 900 / Math.max(height, 1));
                 const cw = Math.max(64, Math.round(width * scale));
                 const ch = Math.max(48, Math.round(height * scale));
@@ -958,7 +1068,7 @@
                         const pat = ctx.createPattern(tile, 'repeat');
                         if (pat) {
                                 ctx.save();
-                                ctx.globalAlpha = id === 'emerald_turf' ? (isMini ? 0.86 : 0.92) : (isMini ? 0.42 : 0.56);
+                                ctx.globalAlpha = id === 'emerald_turf' ? (isMini ? 0.86 : 0.92) : (id === 'ice_glacier' || id === 'desert_canyon' || id === 'jungle_ruins' ? (isMini ? 0.82 : 0.88) : (isMini ? 0.52 : 0.68));
                                 ctx.fillStyle = pat;
                                 ctx.fillRect(0, 0, cw, ch);
                                 ctx.restore();
@@ -967,108 +1077,7 @@
 
                 // Map-specific architectural surface graphics (baked once into offscreen cache)
                 ctx.save();
-                if (id === 'cyber_stadium') {
-                        // Layered stadium deck panel seams + diagonal neon lane ribbons
-                        ctx.strokeStyle = 'rgba(0, 229, 255, 0.14)';
-                        ctx.lineWidth = 1.6 * lw;
-                        ctx.strokeRect(cw * 0.06, ch * 0.08, cw * 0.88, ch * 0.84);
-                        ctx.strokeStyle = 'rgba(255, 47, 212, 0.12)';
-                        ctx.strokeRect(cw * 0.12, ch * 0.16, cw * 0.76, ch * 0.68);
-                        // Sweeping metallic sheen bands
-                        const sheen = ctx.createLinearGradient(0, ch * 0.15, cw, ch * 0.85);
-                        sheen.addColorStop(0, 'rgba(0,229,255,0)');
-                        sheen.addColorStop(0.45, 'rgba(0,229,255,0.06)');
-                        sheen.addColorStop(0.55, 'rgba(255,255,255,0.04)');
-                        sheen.addColorStop(1, 'rgba(255,47,212,0.05)');
-                        ctx.fillStyle = sheen;
-                        ctx.fillRect(0, 0, cw, ch);
-                        // Cyan / magenta telemetry stripes & glowing static base ring
-                        ctx.lineWidth = 2.0 * lw;
-                        ctx.strokeStyle = 'rgba(0,229,255,0.22)';
-                        ctx.beginPath(); ctx.moveTo(cw * 0.06, cy); ctx.lineTo(cx - minD * 0.22, cy); ctx.stroke();
-                        ctx.strokeStyle = 'rgba(255,47,212,0.22)';
-                        ctx.beginPath(); ctx.moveTo(cx + minD * 0.22, cy); ctx.lineTo(cw * 0.94, cy); ctx.stroke();
-                        ctx.strokeStyle = 'rgba(0,229,255,0.28)';
-                        ctx.lineWidth = 3.0 * lw;
-                        ctx.beginPath(); ctx.arc(cx, cy, minD * 0.26, 0, Math.PI * 2); ctx.stroke();
-                        ctx.strokeStyle = 'rgba(255,47,212,0.26)';
-                        ctx.lineWidth = 1.6 * lw;
-                        ctx.beginPath(); ctx.arc(cx, cy, minD * 0.31, 0, Math.PI * 2); ctx.stroke();
-                } else if (id === 'molten_foundry') {
-                        // Molten amber/orange conduits feeding central smelter + corner ember glow
-                        for (const sx of [-1, 1]) {
-                                for (const sy of [-1, 1]) {
-                                        const eg = ctx.createRadialGradient(cx + sx * cw * 0.44, cy + sy * ch * 0.42, 2, cx + sx * cw * 0.44, cy + sy * ch * 0.42, minD * 0.32);
-                                        eg.addColorStop(0, 'rgba(255,90,0,0.22)');
-                                        eg.addColorStop(1, 'rgba(255,77,0,0)');
-                                        ctx.fillStyle = eg;
-                                        ctx.fillRect(0, 0, cw, ch);
-                                        ctx.strokeStyle = 'rgba(255,159,28,0.28)';
-                                        ctx.lineWidth = 5.5 * lw;
-                                        ctx.beginPath();
-                                        ctx.moveTo(cx + sx * cw * 0.48, cy + sy * ch * 0.24);
-                                        ctx.lineTo(cx + sx * cw * 0.26, cy + sy * ch * 0.24);
-                                        ctx.lineTo(cx + sx * cw * 0.14, cy + sy * ch * 0.1);
-                                        ctx.stroke();
-                                        ctx.strokeStyle = 'rgba(255,235,170,0.52)';
-                                        ctx.lineWidth = 1.6 * lw;
-                                        ctx.stroke();
-                                }
-                        }
-                        // Industrial caution perimeter border ticks
-                        ctx.strokeStyle = 'rgba(255,159,28,0.24)';
-                        ctx.lineWidth = 3.5 * lw;
-                        ctx.setLineDash([12 * lw, 10 * lw]);
-                        ctx.strokeRect(cw * 0.035, ch * 0.045, cw * 0.93, ch * 0.91);
-                        ctx.setLineDash([]);
-                } else if (id === 'glacial_grid') {
-                        // Crisp diagonal blue/white specular bands across ice-glass floor
-                        ctx.save();
-                        ctx.globalCompositeOperation = 'lighter';
-                        for (const [f0, f1, a] of [[0.08, 0.22, 0.09], [0.36, 0.44, 0.075], [0.62, 0.74, 0.085]]) {
-                                const band = ctx.createLinearGradient(cw * f0, 0, cw * f1, ch);
-                                band.addColorStop(0, 'rgba(224,247,255,0)');
-                                band.addColorStop(0.5, `rgba(210,248,255,${a})`);
-                                band.addColorStop(1, 'rgba(110,231,255,0)');
-                                ctx.fillStyle = band;
-                                ctx.fillRect(0, 0, cw, ch);
-                        }
-                        ctx.restore();
-                        // Etched crystalline hex rings
-                        for (const [rad, col, w] of [[0.23, 'rgba(224,247,255,0.28)', 1.8], [0.36, 'rgba(110,231,255,0.22)', 1.4], [0.47, 'rgba(110,231,255,0.14)', 1.1]]) {
-                                ctx.strokeStyle = col; ctx.lineWidth = w * lw;
-                                ctx.beginPath();
-                                for (let k = 0; k < 6; k++) {
-                                        const ang = (k * Math.PI) / 3 + Math.PI / 6;
-                                        const vx = cx + Math.cos(ang) * minD * rad, vy = cy + Math.sin(ang) * minD * rad;
-                                        if (k === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
-                                }
-                                ctx.closePath(); ctx.stroke();
-                        }
-                } else if (id === 'overgrown_dome') {
-                        // Soft dappled green canopy pools
-                        for (const [px, py, rr] of [[0.14, 0.18, 0.34], [0.86, 0.22, 0.3], [0.18, 0.82, 0.32], [0.84, 0.8, 0.34], [0.5, 0.5, 0.44]]) {
-                                const cg = ctx.createRadialGradient(cw * px, ch * py, 2, cw * px, ch * py, minD * rr);
-                                cg.addColorStop(0, 'rgba(16,240,149,0.11)');
-                                cg.addColorStop(0.55, 'rgba(100,220,90,0.05)');
-                                cg.addColorStop(1, 'rgba(5,12,9,0)');
-                                ctx.fillStyle = cg;
-                                ctx.fillRect(0, 0, cw, ch);
-                        }
-                        // Bioluminescent emerald seams winding from perimeter to dome ring
-                        ctx.lineCap = 'round';
-                        for (let k = 0; k < 8; k++) {
-                                const a = (k / 8) * Math.PI * 2;
-                                const x0 = cx + Math.cos(a) * minD * 0.2, y0 = cy + Math.sin(a) * minD * 0.2;
-                                const x1 = cx + Math.cos(a + 0.14) * cw * 0.48, y1 = cy + Math.sin(a - 0.1) * ch * 0.48;
-                                ctx.strokeStyle = 'rgba(16,240,149,0.22)'; ctx.lineWidth = 3.2 * lw;
-                                ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) * 0.5 + Math.sin(k * 2.1) * 26 * lw, (y0 + y1) * 0.5 + Math.cos(k * 1.7) * 22 * lw, x1, y1); ctx.stroke();
-                                ctx.strokeStyle = 'rgba(163,247,84,0.42)'; ctx.lineWidth = 1.1 * lw;
-                                ctx.stroke();
-                        }
-                        ctx.strokeStyle = 'rgba(16,240,149,0.24)'; ctx.lineWidth = 2.0 * lw;
-                        ctx.beginPath(); ctx.ellipse(cx, cy, cw * 0.36, ch * 0.36, 0, 0, Math.PI * 2); ctx.stroke();
-                } else if (id === 'emerald_turf') {
+                if (id === 'emerald_turf') {
                         // Soft mowed racing lane guide band wrapping around the arena
                         const trackPadX = cw * 0.085, trackPadY = ch * 0.105;
                         const trackW = cw - trackPadX * 2, trackH = ch - trackPadY * 2;
@@ -1143,44 +1152,143 @@
                                 ctx.restore();
                         }
                         ctx.restore();
-                } else {
-                        // void_reactor: high-contrast violet plasma conduits + obsidian core base ring
-                        for (const sx of [-1, 1]) {
-                                for (const sy of [-1, 1]) {
-                                        ctx.strokeStyle = 'rgba(168,85,247,0.34)'; ctx.lineWidth = 5.2 * lw;
+                } else if (id === 'ice_glacier') {
+                        // Center glossy frozen-lake drifting sheet + snow track markings + ice cracks
+                        const lakeG = ctx.createRadialGradient(cx, cy, minD * 0.05, cx, cy, cw * 0.34);
+                        lakeG.addColorStop(0, 'rgba(110, 224, 255, 0.88)');
+                        lakeG.addColorStop(0.74, 'rgba(56, 189, 248, 0.66)');
+                        lakeG.addColorStop(1, 'rgba(224, 247, 255, 0.18)');
+                        ctx.fillStyle = lakeG;
+                        ctx.beginPath();
+                        ctx.ellipse(cx, cy, cw * 0.30, ch * 0.32, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+                        ctx.lineWidth = 3.2 * lw;
+                        ctx.stroke();
+                        // Crystalline ice fracture lines across the frozen lake
+                        ctx.strokeStyle = 'rgba(240, 253, 255, 0.45)';
+                        ctx.lineWidth = 1.4 * lw;
+                        for (let k = 0; k < 7; k++) {
+                                const a = (k / 7) * Math.PI * 2 + 0.25;
+                                ctx.beginPath();
+                                ctx.moveTo(cx + Math.cos(a) * minD * 0.12, cy + Math.sin(a) * minD * 0.12);
+                                ctx.lineTo(cx + Math.cos(a + 0.18) * cw * 0.26, cy + Math.sin(a + 0.18) * ch * 0.27);
+                                ctx.stroke();
+                        }
+                        // Crisp winter snow track loop outline
+                        traceRoundedRect(ctx, cw * 0.05, ch * 0.06, cw * 0.90, ch * 0.88, minD * 0.16);
+                        ctx.strokeStyle = 'rgba(14, 116, 144, 0.28)';
+                        ctx.lineWidth = 2.4 * lw;
+                        ctx.setLineDash([16 * lw, 14 * lw]);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                } else if (id === 'desert_canyon') {
+                        // Outer golden sand-drift dune patches + sunlit canyon flank trails
+                        for (const [fx, fy, rot] of [[0.13, 0.15, -0.22], [0.87, 0.15, 0.22], [0.13, 0.85, 0.22], [0.87, 0.85, -0.22]]) {
+                                ctx.save();
+                                ctx.translate(cw * fx, ch * fy);
+                                ctx.rotate(rot);
+                                const sg = ctx.createRadialGradient(0, 0, 4, 0, 0, cw * 0.16);
+                                sg.addColorStop(0, 'rgba(245, 198, 120, 0.72)');
+                                sg.addColorStop(1, 'rgba(217, 152, 82, 0.12)');
+                                ctx.fillStyle = sg;
+                                ctx.beginPath();
+                                ctx.ellipse(0, 0, cw * 0.155, ch * 0.175, 0, 0, Math.PI * 2);
+                                ctx.fill();
+                                ctx.strokeStyle = 'rgba(255, 232, 184, 0.45)';
+                                ctx.lineWidth = 1.6 * lw;
+                                for (let w = -2; w <= 2; w++) {
                                         ctx.beginPath();
-                                        ctx.moveTo(cx + sx * cw * 0.48, cy + sy * ch * 0.42);
-                                        ctx.lineTo(cx + sx * cw * 0.28, cy + sy * ch * 0.22);
-                                        ctx.lineTo(cx + sx * cw * 0.12, cy + sy * ch * 0.12);
-                                        ctx.stroke();
-                                        ctx.strokeStyle = 'rgba(56,248,255,0.52)'; ctx.lineWidth = 1.5 * lw;
+                                        ctx.moveTo(-cw * 0.09, w * 7 * lw);
+                                        ctx.quadraticCurveTo(0, (w * 7 - 5) * lw, cw * 0.09, w * 7 * lw);
                                         ctx.stroke();
                                 }
+                                ctx.restore();
                         }
-                        const coreG = ctx.createRadialGradient(cx, cy, minD * 0.06, cx, cy, minD * 0.42);
-                        coreG.addColorStop(0, 'rgba(168,85,247,0.28)');
-                        coreG.addColorStop(0.55, 'rgba(56,248,255,0.09)');
-                        coreG.addColorStop(1, 'rgba(6,3,13,0)');
-                        ctx.fillStyle = coreG;
-                        ctx.fillRect(0, 0, cw, ch);
-                        ctx.strokeStyle = 'rgba(168,85,247,0.44)'; ctx.lineWidth = 3.2 * lw;
-                        ctx.beginPath(); ctx.arc(cx, cy, minD * 0.28, 0, Math.PI * 2); ctx.stroke();
-                        ctx.strokeStyle = 'rgba(56,248,255,0.42)'; ctx.lineWidth = 1.8 * lw;
-                        ctx.beginPath(); ctx.arc(cx, cy, minD * 0.34, 0, Math.PI * 2); ctx.stroke();
+                        // Warm terracotta mesa boundary markings
+                        traceRoundedRect(ctx, cw * 0.055, ch * 0.065, cw * 0.89, ch * 0.87, minD * 0.12);
+                        ctx.strokeStyle = 'rgba(124, 45, 18, 0.34)';
+                        ctx.lineWidth = 2.6 * lw;
+                        ctx.stroke();
+                } else if (id === 'magma_keep') {
+                        // Stone bridge paving guides across cardinal bridges + molten heat seams
+                        ctx.fillStyle = 'rgba(54, 44, 52, 0.62)';
+                        ctx.fillRect(cx - cw * 0.065, 0, cw * 0.13, ch * 0.16);
+                        ctx.fillRect(cx - cw * 0.065, ch * 0.84, cw * 0.13, ch * 0.16);
+                        ctx.fillRect(0, cy - ch * 0.075, cw * 0.15, ch * 0.15);
+                        ctx.fillRect(cw * 0.85, cy - ch * 0.075, cw * 0.15, ch * 0.15);
+                        ctx.strokeStyle = 'rgba(255, 123, 28, 0.40)';
+                        ctx.lineWidth = 2.2 * lw;
+                        ctx.strokeRect(cw * 0.03, ch * 0.04, cw * 0.94, ch * 0.92);
+                        ctx.beginPath(); ctx.arc(cx, cy, minD * 0.27, 0, Math.PI * 2); ctx.stroke();
+                } else if (id === 'neon_rooftop') {
+                        // Sleek metallic cyber deck + diagonal neon racing lane ribbons + side corridor markings
+                        ctx.strokeStyle = 'rgba(0, 229, 255, 0.22)';
+                        ctx.lineWidth = 2.2 * lw;
+                        ctx.strokeRect(cw * 0.045, ch * 0.055, cw * 0.91, ch * 0.89);
+                        // Side corridor turbo lane guide stripes
+                        ctx.strokeStyle = 'rgba(0, 229, 255, 0.30)';
+                        ctx.lineWidth = 2.0 * lw;
+                        ctx.setLineDash([18 * lw, 14 * lw]);
+                        ctx.beginPath();
+                        ctx.moveTo(cw * 0.12, ch * 0.085); ctx.lineTo(cw * 0.88, ch * 0.085);
+                        ctx.moveTo(cw * 0.12, ch * 0.915); ctx.lineTo(cw * 0.88, ch * 0.915);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                        // Diagonal criss-cross neon attack lane markings
+                        ctx.strokeStyle = 'rgba(255, 47, 212, 0.24)';
+                        ctx.lineWidth = 2.4 * lw;
+                        ctx.beginPath();
+                        ctx.moveTo(cw * 0.14, ch * 0.16); ctx.lineTo(cw * 0.86, ch * 0.84);
+                        ctx.moveTo(cw * 0.86, ch * 0.16); ctx.lineTo(cw * 0.14, ch * 0.84);
+                        ctx.stroke();
+                        ctx.strokeStyle = 'rgba(0, 229, 255, 0.34)';
+                        ctx.lineWidth = 2.8 * lw;
+                        ctx.beginPath(); ctx.arc(cx, cy, minD * 0.26, 0, Math.PI * 2); ctx.stroke();
+                } else {
+                        // jungle_ruins: ancient carved temple stone ring + 4 shallow mossy mud/water pools
+                        ctx.strokeStyle = 'rgba(234, 179, 8, 0.32)';
+                        ctx.lineWidth = 3.2 * lw;
+                        ctx.beginPath();
+                        ctx.ellipse(cx, cy, cw * 0.205, ch * 0.275, 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.strokeStyle = 'rgba(134, 239, 172, 0.26)';
+                        ctx.lineWidth = 1.8 * lw;
+                        ctx.beginPath();
+                        ctx.ellipse(cx, cy, cw * 0.245, ch * 0.32, 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                        for (const [mx, my, ang] of [[0.16, 0.24, -0.32], [0.84, 0.24, 0.32], [0.16, 0.76, 0.32], [0.84, 0.76, -0.32]]) {
+                                ctx.save();
+                                ctx.translate(cw * mx, ch * my);
+                                ctx.rotate(ang);
+                                const mg = ctx.createRadialGradient(0, 0, 3, 0, 0, cw * 0.095);
+                                mg.addColorStop(0, 'rgba(54, 72, 46, 0.88)');
+                                mg.addColorStop(0.68, 'rgba(38, 68, 54, 0.74)');
+                                mg.addColorStop(1, 'rgba(34, 64, 42, 0.08)');
+                                ctx.fillStyle = mg;
+                                ctx.beginPath();
+                                ctx.ellipse(0, 0, cw * 0.088, ch * 0.105, 0, 0, Math.PI * 2);
+                                ctx.fill();
+                                ctx.strokeStyle = 'rgba(134, 239, 172, 0.36)';
+                                ctx.lineWidth = 1.6 * lw;
+                                ctx.stroke();
+                                ctx.restore();
+                        }
                 }
                 ctx.restore();
                 // Baked matte low-glare veil + subtle directional stadium key-light + soft edge vignette (zero per-frame cost)
-                ctx.fillStyle = id === 'emerald_turf' ? 'rgba(6, 18, 12, 0.12)' : 'rgba(4, 7, 15, 0.32)';
+                const isBrightDay = id === 'emerald_turf' || id === 'ice_glacier' || id === 'desert_canyon' || id === 'jungle_ruins';
+                ctx.fillStyle = id === 'emerald_turf' ? 'rgba(6, 18, 12, 0.12)' : (isBrightDay ? 'rgba(12, 18, 22, 0.06)' : 'rgba(4, 7, 15, 0.26)');
                 ctx.fillRect(0, 0, cw, ch);
                 const keyLight = ctx.createLinearGradient(0, 0, cw, ch);
-                keyLight.addColorStop(0, id === 'emerald_turf' ? 'rgba(244, 246, 214, 0.08)' : 'rgba(220, 240, 255, 0.055)');
+                keyLight.addColorStop(0, id === 'emerald_turf' ? 'rgba(244, 246, 214, 0.08)' : (isBrightDay ? 'rgba(255, 250, 235, 0.09)' : 'rgba(220, 240, 255, 0.055)'));
                 keyLight.addColorStop(0.45, 'rgba(0, 0, 0, 0)');
-                keyLight.addColorStop(1, id === 'emerald_turf' ? 'rgba(4, 12, 8, 0.18)' : 'rgba(0, 0, 0, 0.22)');
+                keyLight.addColorStop(1, id === 'emerald_turf' ? 'rgba(4, 12, 8, 0.18)' : (isBrightDay ? 'rgba(10, 14, 18, 0.14)' : 'rgba(0, 0, 0, 0.22)'));
                 ctx.fillStyle = keyLight;
                 ctx.fillRect(0, 0, cw, ch);
                 const fVig = ctx.createRadialGradient(cx, cy, minD * 0.22, cx, cy, Math.max(cw, ch) * 0.68);
                 fVig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-                fVig.addColorStop(1, id === 'emerald_turf' ? 'rgba(4, 14, 9, 0.24)' : 'rgba(2, 4, 10, 0.36)');
+                fVig.addColorStop(1, id === 'emerald_turf' ? 'rgba(4, 14, 9, 0.24)' : (isBrightDay ? 'rgba(10, 16, 22, 0.18)' : 'rgba(2, 4, 10, 0.34)'));
                 ctx.fillStyle = fVig;
                 ctx.fillRect(0, 0, cw, ch);
                 _mapFloorCache.set(key, canvas);
@@ -1191,7 +1299,7 @@
                 return canvas;
         }
         function drawMapFloorSurface(ctx, mapId, bounds, opts = {}) {
-                const id = MAPS[mapId] ? mapId : 'emerald_turf';
+                const id = resolveCanonicalMapId(mapId);
                 const theme = MAPS[id];
                 const { left, top, right, bottom, width, height, centerX, centerY, minDim } = bounds;
                 const isMini = Boolean(opts.isMini);
@@ -1211,31 +1319,7 @@
                 // Lightweight animated per-frame surface polish
                 if (!isMini) {
                         const p = 0.5 + 0.5 * Math.sin(time * 2.2);
-                        if (id === 'cyber_stadium') {
-                                ctx.strokeStyle = `rgba(0, 229, 255, ${(0.2 + p * 0.22).toFixed(3)})`;
-                                ctx.lineWidth = 2.6 * lw;
-                                ctx.beginPath(); ctx.arc(centerX, centerY, minDim * 0.26, time * 0.35, time * 0.35 + Math.PI * 0.9); ctx.stroke();
-                                ctx.strokeStyle = `rgba(255, 47, 212, ${(0.2 + (1 - p) * 0.22).toFixed(3)})`;
-                                ctx.beginPath(); ctx.arc(centerX, centerY, minDim * 0.26, time * 0.35 + Math.PI, time * 0.35 + Math.PI * 1.9); ctx.stroke();
-                        } else if (id === 'molten_foundry') {
-                                const eg = ctx.createRadialGradient(centerX, centerY, minDim * 0.08, centerX, centerY, minDim * 0.42);
-                                eg.addColorStop(0, `rgba(255, 95, 0, ${(0.08 + p * 0.09).toFixed(3)})`);
-                                eg.addColorStop(1, 'rgba(255, 77, 0, 0)');
-                                ctx.fillStyle = eg;
-                                ctx.fillRect(left, top, width, height);
-                        } else if (id === 'glacial_grid') {
-                                const sx = left + (((time * 68) % (width + 280)) - 140);
-                                const gloss = ctx.createLinearGradient(sx, top, sx + 140, bottom);
-                                gloss.addColorStop(0, 'rgba(224,247,255,0)');
-                                gloss.addColorStop(0.5, 'rgba(224,247,255,0.09)');
-                                gloss.addColorStop(1, 'rgba(224,247,255,0)');
-                                ctx.fillStyle = gloss;
-                                ctx.fillRect(left, top, width, height);
-                        } else if (id === 'overgrown_dome') {
-                                ctx.strokeStyle = `rgba(16, 240, 149, ${(0.14 + p * 0.16).toFixed(3)})`;
-                                ctx.lineWidth = 2.2 * lw;
-                                ctx.beginPath(); ctx.ellipse(centerX, centerY, width * 0.36, height * 0.36, 0, time * 0.22, time * 0.22 + 1.2); ctx.stroke();
-                        } else if (id === 'emerald_turf') {
+                        if (id === 'emerald_turf') {
                                 const sx = left + (((time * 44) % (width + 320)) - 160);
                                 const breeze = ctx.createLinearGradient(sx, top, sx + 160, bottom);
                                 breeze.addColorStop(0, 'rgba(235, 248, 210, 0)');
@@ -1243,20 +1327,47 @@
                                 breeze.addColorStop(1, 'rgba(235, 248, 210, 0)');
                                 ctx.fillStyle = breeze;
                                 ctx.fillRect(left, top, width, height);
-                        } else if (id === 'void_reactor') {
-                                ctx.strokeStyle = `rgba(56, 248, 255, ${(0.28 + p * 0.26).toFixed(3)})`;
+                        } else if (id === 'ice_glacier') {
+                                const sx = left + (((time * 74) % (width + 280)) - 140);
+                                const gloss = ctx.createLinearGradient(sx, top, sx + 140, bottom);
+                                gloss.addColorStop(0, 'rgba(255,255,255,0)');
+                                gloss.addColorStop(0.5, 'rgba(255,255,255,0.14)');
+                                gloss.addColorStop(1, 'rgba(255,255,255,0)');
+                                ctx.fillStyle = gloss;
+                                ctx.fillRect(left, top, width, height);
+                        } else if (id === 'desert_canyon') {
+                                const sx = left + (((time * 52) % (width + 320)) - 160);
+                                const dust = ctx.createLinearGradient(sx, top, sx + 180, bottom);
+                                dust.addColorStop(0, 'rgba(254, 215, 170, 0)');
+                                dust.addColorStop(0.5, 'rgba(254, 215, 170, 0.07)');
+                                dust.addColorStop(1, 'rgba(254, 215, 170, 0)');
+                                ctx.fillStyle = dust;
+                                ctx.fillRect(left, top, width, height);
+                        } else if (id === 'magma_keep') {
+                                const eg = ctx.createRadialGradient(centerX, centerY, minDim * 0.08, centerX, centerY, minDim * 0.44);
+                                eg.addColorStop(0, `rgba(255, 95, 0, ${(0.09 + p * 0.09).toFixed(3)})`);
+                                eg.addColorStop(1, 'rgba(255, 77, 0, 0)');
+                                ctx.fillStyle = eg;
+                                ctx.fillRect(left, top, width, height);
+                        } else if (id === 'neon_rooftop') {
+                                ctx.strokeStyle = `rgba(0, 229, 255, ${(0.22 + p * 0.22).toFixed(3)})`;
                                 ctx.lineWidth = 2.6 * lw;
-                                ctx.beginPath(); ctx.arc(centerX, centerY, minDim * 0.28, -time * 0.65, -time * 0.65 + 1.4); ctx.stroke();
-                                ctx.strokeStyle = `rgba(168, 85, 247, ${(0.28 + (1 - p) * 0.26).toFixed(3)})`;
-                                ctx.beginPath(); ctx.arc(centerX, centerY, minDim * 0.28, -time * 0.65 + Math.PI, -time * 0.65 + Math.PI + 1.4); ctx.stroke();
+                                ctx.beginPath(); ctx.arc(centerX, centerY, minDim * 0.26, time * 0.42, time * 0.42 + Math.PI * 0.9); ctx.stroke();
+                                ctx.strokeStyle = `rgba(255, 47, 212, ${(0.22 + (1 - p) * 0.22).toFixed(3)})`;
+                                ctx.beginPath(); ctx.arc(centerX, centerY, minDim * 0.26, time * 0.42 + Math.PI, time * 0.42 + Math.PI * 1.9); ctx.stroke();
+                        } else if (id === 'jungle_ruins') {
+                                ctx.strokeStyle = `rgba(134, 239, 172, ${(0.14 + p * 0.14).toFixed(3)})`;
+                                ctx.lineWidth = 2.0 * lw;
+                                ctx.beginPath(); ctx.ellipse(centerX, centerY, width * 0.205, height * 0.275, 0, time * 0.2, time * 0.2 + 1.3); ctx.stroke();
                         }
                 }
                 ctx.restore();
         }
-        function renderMapMiniPreview(canvas, mapId) {
+        function renderMapMiniPreview(canvas, rawMapId) {
                 if (!canvas) return;
                 let ctx = null;
                 try {
+                        const mapId = resolveCanonicalMapId(rawMapId);
                         const theme = MAPS[mapId] || MAPS.emerald_turf;
                         const rect = typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : null;
                         const rawW = canvas.clientWidth || (rect && rect.width) || Number(canvas.getAttribute('width')) || 196;
@@ -1410,6 +1521,14 @@
                                 ctx.lineTo(ap.bx, ap.by);
                                 ctx.stroke();
                                 ctx.restore();
+                        }
+                        for (const hz of (layout.extraHazards || [])) {
+                                traceRoundedRect(ctx, hz.x, hz.y, hz.w, hz.h, Math.max(2, hz.cornerR || 3));
+                                ctx.fillStyle = '#ff5700';
+                                ctx.fill();
+                                ctx.strokeStyle = '#ffd166';
+                                ctx.lineWidth = 1.1;
+                                ctx.stroke();
                         }
                         drawDangerShape(ctx, theme.dangerShape || 'rect', { cx: bounds.centerX, cy: bounds.centerY, size: dangerSize }, {
                                 pulse: 0.55, critical: 0, isActive: false, stripeOffset: 0, stripeWidth: Math.max(2.0, dangerSize * 0.13), showStripes: dangerSize >= 18, showLabel: false, strokeWidth: Math.max(1.25, dangerSize * 0.065), glowBlur: 8, variant: theme.dangerStyle || 'lava',
@@ -6711,6 +6830,9 @@
                         this.pillars = [];
                         this.angledPillars = [];
                         this.barriers = [];
+                        this.surfaceZones = [];
+                        this.extraHazards = [];
+                        this.surfacePhysics = { gripMult: 1.0, speedMult: 1.0 };
                         this.ovalTrack = null;
                         this.spawns = null;
                         this.puddles = [];
@@ -7144,7 +7266,7 @@
                         ctx.restore();
                 }
                 setMap(mapId) {
-                        const nextId = MAPS[mapId] ? mapId : 'emerald_turf';
+                        const nextId = resolveCanonicalMapId(mapId);
                         this.mapId = nextId;
                         this.mapConfig = MAPS[nextId];
                         this.crowdReadyKey = '';
@@ -7183,6 +7305,9 @@
                         this.pillars = layout.pillars;
                         this.angledPillars = layout.angledPillars;
                         this.barriers = layout.barriers;
+                        this.surfaceZones = layout.surfaceZones || [];
+                        this.extraHazards = layout.extraHazards || [];
+                        this.surfacePhysics = layout.surfacePhysics || { gripMult: 1.0, speedMult: 1.0 };
                         this.ovalTrack = layout.ovalTrack;
                         this.spawns = layout.spawns;
                         const isClearOfObstacles = (x, y, r) => {
@@ -7195,24 +7320,29 @@
                                 for (const b of this.barriers) {
                                         if (checkCircleAABB(x, y, r + 12, b.x, b.y, b.x + b.w, b.y + b.h)) return false;
                                 }
+                                for (const hz of this.extraHazards) {
+                                        if (checkCircleAABB(x, y, r + 16, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h)) return false;
+                                }
                                 return true;
                         };
                         const pX = clamp(width * 0.068, 36, 68);
                         const pY = clamp(height * 0.1, 36, 66);
                         const pRx = clamp(minDim * 0.056, 22, 38);
-                        const rawPuddles = this.mapId === 'molten_foundry' || this.mapId === 'void_reactor'
-                                ? []
-                                : [{ x: right - pX, y: top + pY, rx: pRx, ry: pRx * 0.72, angle: -0.35, splashTimer: 0 }, { x: left + pX, y: bottom - pY, rx: pRx * 0.94, ry: pRx * 0.68, angle: -0.28, splashTimer: 0 },];
+                        const rawPuddles = this.mapId === 'emerald_turf'
+                                ? [{ x: right - pX, y: top + pY, rx: pRx, ry: pRx * 0.72, angle: -0.35, splashTimer: 0 }, { x: left + pX, y: bottom - pY, rx: pRx * 0.94, ry: pRx * 0.68, angle: -0.28, splashTimer: 0 }]
+                                : [];
                         this.puddles = rawPuddles.filter((p) => isClearOfObstacles(p.x, p.y, p.rx));
                         const tR = clamp(minDim * 0.052, 20, 34);
-                        const rawTrees = this.mapId === 'molten_foundry' || this.mapId === 'void_reactor'
-                                ? [{ x: left + 26, y: top + 24, radius: tR * 0.72, alpha: 1, phase: 0.4, rustleCooldown: 0 }, { x: right - 26, y: bottom - 24, radius: tR * 0.72, alpha: 1, phase: 3.1, rustleCooldown: 0 },]
-                                : [{ x: left + 36, y: top + 34, radius: tR, alpha: 1, phase: 0.4, rustleCooldown: 0 }, { x: left + 74, y: top + 28, radius: tR * 0.82, alpha: 1, phase: 1.9, rustleCooldown: 0 },
-                                { x: right - 36, y: bottom - 34, radius: tR, alpha: 1, phase: 3.1, rustleCooldown: 0 }, { x: right - 74, y: bottom - 28, radius: tR * 0.82, alpha: 1, phase: 4.5, rustleCooldown: 0 },];
+                        const rawTrees = (this.mapId === 'emerald_turf' || this.mapId === 'jungle_ruins')
+                                ? [{ x: left + 36, y: top + 34, radius: tR, alpha: 1, phase: 0.4, rustleCooldown: 0 }, { x: left + 74, y: top + 28, radius: tR * 0.82, alpha: 1, phase: 1.9, rustleCooldown: 0 },
+                                { x: right - 36, y: bottom - 34, radius: tR, alpha: 1, phase: 3.1, rustleCooldown: 0 }, { x: right - 74, y: bottom - 28, radius: tR * 0.82, alpha: 1, phase: 4.5, rustleCooldown: 0 }]
+                                : [];
                         this.trees = rawTrees.filter((t) => isClearOfObstacles(t.x, t.y, t.radius));
-                        this.rocksMoss = [{ x: left + 22, y: top + 66, r: 9, angle: 0.4, moss: true }, { x: right - 24, y: top + 32, r: 10, angle: 1.2, moss: true }, { x: right - 22, y: bottom - 68, r: 8.5, angle: 2.3, moss: true },
-                        { x: left + 24, y: bottom - 32, r: 10, angle: 0.8, moss: true }, { x: left + 56, y: bottom - 22, r: 7, angle: 1.7, moss: false }, { x: right - 56, y: top + 22, r: 7, angle: 2.9, moss: false },
-                        ].filter((rm) => isClearOfObstacles(rm.x, rm.y, rm.r));
+                        this.rocksMoss = (this.mapId === 'emerald_turf' || this.mapId === 'jungle_ruins')
+                                ? [{ x: left + 22, y: top + 66, r: 9, angle: 0.4, moss: true }, { x: right - 24, y: top + 32, r: 10, angle: 1.2, moss: true }, { x: right - 22, y: bottom - 68, r: 8.5, angle: 2.3, moss: true },
+                                { x: left + 24, y: bottom - 32, r: 10, angle: 0.8, moss: true }, { x: left + 56, y: bottom - 22, r: 7, angle: 1.7, moss: false }, { x: right - 56, y: top + 22, r: 7, angle: 2.9, moss: false }]
+                                        .filter((rm) => isClearOfObstacles(rm.x, rm.y, rm.r))
+                                : [];
                         this.beacons = [{
                                 x: left + 12, y: top + 12, angle: Math.PI * 0.25, color: this.mapConfig.accent, rgb: this.mapConfig.accentRgb, phase: 0,
                         }, {
@@ -7222,17 +7352,54 @@
                         }, {
                                 x: left + 12, y: bottom - 12, angle: -Math.PI * 0.25, color: this.mapConfig.accentSecondary, rgb: this.mapConfig.accentSecondaryRgb, phase: 4.6,
                         },];
-                        this.ambientMotes = Array.from({ length: 14 }, (_, i) => ({
-                                x: randRange(left + 16, right - 16), y: randRange(top + 16, bottom - 16), vx: randRange(-9, 9), vy: randRange(-8, 8), phase: randRange(0, Math.PI * 2), size: randRange(1.2, 2.3), color: i % 3 === 0
-                                        ? this.mapConfig.accent
-                                        : i % 3 === 1
-                                                ? this.mapConfig.accentSecondary
-                                                : '#e2f2ff',
+                        const moteCol = this.mapId === 'ice_glacier' ? '#ffffff' : this.mapId === 'desert_canyon' ? '#fde68a' : this.mapId === 'magma_keep' ? '#ff7b1c' : this.mapId === 'jungle_ruins' ? '#bef264' : null;
+                        this.ambientMotes = Array.from({ length: 18 }, (_, i) => ({
+                                x: randRange(left + 16, right - 16), y: randRange(top + 16, bottom - 16),
+                                vx: this.mapId === 'desert_canyon' ? randRange(16, 30) : this.mapId === 'ice_glacier' ? randRange(-8, 12) : randRange(-9, 9),
+                                vy: this.mapId === 'ice_glacier' ? randRange(16, 28) : this.mapId === 'magma_keep' ? randRange(-22, -10) : randRange(-8, 8),
+                                phase: randRange(0, Math.PI * 2),
+                                size: this.mapId === 'ice_glacier' ? randRange(1.8, 3.2) : randRange(1.3, 2.4),
+                                color: moteCol || (i % 3 === 0 ? this.mapConfig.accent : i % 3 === 1 ? this.mapConfig.accentSecondary : '#e2f2ff'),
                         }));
-                        this.windLeaves = Array.from({ length: 6 }, () => ({
-                                x: randRange(left, right), y: randRange(top, bottom), vx: randRange(18, 34), vy: randRange(8, 22), rot: randRange(0, Math.PI * 2), rotVel: randRange(-2.6, 2.6), swayPhase: randRange(0, Math.PI * 2), size: randRange(3.2, 5.2),
-                                color: Math.random() < 0.5 ? '#2ec4b6' : '#52b788',
-                        }));
+                        this.windLeaves = (this.mapId === 'emerald_turf' || this.mapId === 'jungle_ruins')
+                                ? Array.from({ length: this.mapId === 'jungle_ruins' ? 10 : 6 }, () => ({
+                                        x: randRange(left, right), y: randRange(top, bottom), vx: randRange(18, 34), vy: randRange(8, 22), rot: randRange(0, Math.PI * 2), rotVel: randRange(-2.6, 2.6), swayPhase: randRange(0, Math.PI * 2), size: randRange(3.2, 5.2),
+                                        color: this.mapId === 'jungle_ruins' ? (Math.random() < 0.45 ? '#84cc16' : '#22c55e') : (Math.random() < 0.5 ? '#2ec4b6' : '#52b788'),
+                                }))
+                                : [];
+                }
+                getSurfaceEffectAt(x, y) {
+                        if (this.mapId === 'emerald_turf') {
+                                return { gripMult: 1.0, speedMult: 1.0, zoneKind: null };
+                        }
+                        let gripMult = (this.surfacePhysics && Number.isFinite(this.surfacePhysics.gripMult)) ? this.surfacePhysics.gripMult : 1.0;
+                        let speedMult = (this.surfacePhysics && Number.isFinite(this.surfacePhysics.speedMult)) ? this.surfacePhysics.speedMult : 1.0;
+                        let zoneKind = null;
+                        for (const z of (this.surfaceZones || [])) {
+                                if (!z) continue;
+                                if (z.shape === 'ellipse') {
+                                        const dx = x - z.x;
+                                        const dy = y - z.y;
+                                        const cos = Math.cos(-(z.angle || 0));
+                                        const sin = Math.sin(-(z.angle || 0));
+                                        const lx = dx * cos - dy * sin;
+                                        const ly = dx * sin + dy * cos;
+                                        const rx = Math.max(1, z.rx || 1);
+                                        const ry = Math.max(1, z.ry || 1);
+                                        if ((lx * lx) / (rx * rx) + (ly * ly) / (ry * ry) <= 1.0) {
+                                                gripMult = Number.isFinite(z.gripMult) ? z.gripMult : gripMult;
+                                                speedMult = Number.isFinite(z.speedMult) ? z.speedMult : speedMult;
+                                                zoneKind = z.kind || null;
+                                                break;
+                                        }
+                                } else if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) {
+                                        gripMult = Number.isFinite(z.gripMult) ? z.gripMult : gripMult;
+                                        speedMult = Number.isFinite(z.speedMult) ? z.speedMult : speedMult;
+                                        zoneKind = z.kind || null;
+                                        break;
+                                }
+                        }
+                        return { gripMult, speedMult, zoneKind };
                 }
                 update(dt, isActive, dangerGrowthProgress = 0, blueCar = null, redCar = null, effects = null) {
                         const gridPeriod = CONFIG.GRID.minorSize * CONFIG.GRID.majorEvery;
@@ -7312,6 +7479,7 @@
                 }
                 drawGroundFeatures(ctx, dangerBox) {
                         if (this.ovalTrack) { this.drawOvalTrack(ctx); }
+                        this.drawExtraHazards(ctx);
                         this.drawRumbleCurbs(ctx);
                         this.drawStartingGridBoxes(ctx, dangerBox);
                         this.drawPuddles(ctx);
@@ -7320,6 +7488,42 @@
                         this.drawBarriers(ctx);
                         this.drawAngledPillars(ctx);
                         this.drawPillars(ctx);
+                }
+                drawExtraHazards(ctx) {
+                        if (!this.extraHazards || this.extraHazards.length === 0) return;
+                        const pulse = 0.5 + 0.5 * Math.sin(this.sceneryTime * 3.4);
+                        ctx.save();
+                        for (const hz of this.extraHazards) {
+                                const cr = hz.cornerR || 8;
+                                // Dark basalt trench rim
+                                traceRoundedRect(ctx, hz.x - 4, hz.y - 4, hz.w + 8, hz.h + 8, cr + 3);
+                                ctx.fillStyle = '#181115';
+                                ctx.fill();
+                                ctx.strokeStyle = 'rgba(255, 138, 0, 0.55)';
+                                ctx.lineWidth = 2;
+                                ctx.stroke();
+                                // Molten glowing lava channel fill
+                                traceRoundedRect(ctx, hz.x, hz.y, hz.w, hz.h, cr);
+                                const lg = ctx.createLinearGradient(hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
+                                lg.addColorStop(0, '#c81d00');
+                                lg.addColorStop(0.5, `rgba(255, ${Math.round(125 + pulse * 45)}, 12, 0.98)`);
+                                lg.addColorStop(1, '#d93800');
+                                ctx.fillStyle = lg;
+                                ctx.fill();
+                                // Animated molten core veins
+                                ctx.strokeStyle = `rgba(255, 240, 150, ${(0.55 + pulse * 0.3).toFixed(2)})`;
+                                ctx.lineWidth = 2.2;
+                                ctx.beginPath();
+                                if (hz.w >= hz.h) {
+                                        ctx.moveTo(hz.x + 8, hz.y + hz.h * 0.5);
+                                        ctx.lineTo(hz.x + hz.w - 8, hz.y + hz.h * 0.5);
+                                } else {
+                                        ctx.moveTo(hz.x + hz.w * 0.5, hz.y + 8);
+                                        ctx.lineTo(hz.x + hz.w * 0.5, hz.y + hz.h - 8);
+                                }
+                                ctx.stroke();
+                        }
+                        ctx.restore();
                 }
                 drawOvalTrack(ctx) {
                         const ov = this.ovalTrack;
@@ -8293,6 +8497,12 @@
                                         for (const b of arena.barriers) {
                                                 const info = pointToAABBDistance(x, y, b.x, b.y, b.x + b.w, b.y + b.h);
                                                 if (info.dist < minBarrierClear) return false;
+                                        }
+                                }
+                                if (arena.extraHazards) {
+                                        for (const hz of arena.extraHazards) {
+                                                const info = pointToAABBDistance(x, y, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
+                                                if (info.inside || info.dist < orbR + 28) return false;
                                         }
                                 }
                                 if (arena.boostPads) {
@@ -9906,6 +10116,9 @@
                         this.wallStabTimer = 0;
                         this.wallTangentAngle = 0;
                         this._steerSmoothed = 0;
+                        this._surfaceSpeedMult = 1;
+                        this._surfaceGripMult = 1;
+                        this._surfaceZoneKind = null;
                         this._stuckTimer = 0;
                         this._lastCheckX = 0;
                         this._lastCheckY = 0;
@@ -10158,6 +10371,9 @@
                         this.wallStabTimer = 0;
                         this.wallTangentAngle = 0;
                         this._steerSmoothed = 0;
+                        this._surfaceSpeedMult = 1;
+                        this._surfaceGripMult = 1;
+                        this._surfaceZoneKind = null;
                         this._stuckTimer = 0;
                         this._lastCheckX = 0;
                         this._lastCheckY = 0;
@@ -10221,6 +10437,9 @@
                         if (isOverdrive) speed *= CONFIG.EVENTS.overdriveSpeedMult;
                         if (this.ghostTimer > 0) speed *= TACTICAL.ghostSpeedMult;
                         if (this.stunTimer > 0) speed *= TACTICAL.stunSpeedMult;
+                        if (Number.isFinite(this._surfaceSpeedMult) && this._surfaceSpeedMult !== 1) {
+                                speed *= this._surfaceSpeedMult;
+                        }
                         return speed;
                 }
                 update(dt, steerInput, arenaBounds, isActive, effects = null, isOverdrive = false, steerMax = 1, isReversing = false) {
@@ -10299,9 +10518,10 @@
                         this.bankAngle = lerp(this.bankAngle, targetBank, bankBlend);
                         this.frontWheelAngle = lerp(this.frontWheelAngle, targetBank * 0.42, 1 - Math.exp(-16 * dt));
                         // Mild lateral grip damping keeps drifts planted instead of icy or twitchy
+                        const surfGrip = (Number.isFinite(this._surfaceGripMult) && this._surfaceGripMult > 0) ? this._surfaceGripMult : 1.0;
                         const gripRate = this.wallStabTimer > 0
                                 ? 8.2
-                                : CONFIG.CAR.driftGrip * lerp(1.0, 1.32, clamp(speedRatio - 0.95, 0, 0.85));
+                                : clamp(CONFIG.CAR.driftGrip * lerp(1.0, 1.32, clamp(speedRatio - 0.95, 0, 0.85)) * surfGrip, 2.0, 18.0);
                         this.travelAngle = lerpAngleExp(this.travelAngle, this.headingAngle, this.skidTimer > 0 ? Math.min(gripRate, 1.3) : gripRate, dt);
                         // Smooth reverse acceleration/deceleration capped at 60% of forward speed (no zero-snap)
                         const targetSpeedFactor = isReversing ? -0.6 : 1.0;
@@ -13207,10 +13427,20 @@
                                         }
                                 }
                                 const rawInfo = pointToDangerShapeDistance(sx, sy, dangerShape, arenaBounds.centerX, arenaBounds.centerY, dangerBox.size);
-                                const edgeDist = rawInfo.inside ? -carWidth * 0.42 : rawInfo.dist - carWidth * 0.42;
+                                let edgeDist = rawInfo.inside ? -carWidth * 0.42 : rawInfo.dist - carWidth * 0.42;
+                                let bufferedDist = rawInfo.inside ? -dangerBuffer : rawInfo.dist - dangerBuffer;
+                                if (arena && arena.extraHazards && arena.extraHazards.length > 0) {
+                                        for (const hz of arena.extraHazards) {
+                                                const hzInfo = pointToAABBDistance(sx, sy, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
+                                                const insideHz = hzInfo.dist <= 1e-4;
+                                                const hEdge = insideHz ? -carWidth * 0.42 : hzInfo.dist - carWidth * 0.42;
+                                                const hBuf = insideHz ? -dangerBuffer : hzInfo.dist - dangerBuffer;
+                                                if (hEdge < edgeDist) edgeDist = hEdge;
+                                                if (hBuf < bufferedDist) bufferedDist = hBuf;
+                                        }
+                                }
                                 if (edgeDist < minRawDangerDist) minRawDangerDist = edgeDist;
                                 if (edgeDist <= 2 && dangerCollisionStep === -1) dangerCollisionStep = step;
-                                const bufferedDist = rawInfo.inside ? -dangerBuffer : rawInfo.dist - dangerBuffer;
                                 if (bufferedDist < minBufferedDist) minBufferedDist = bufferedDist;
                                 for (let i = 0; i < redSafeEnd; i++) {
                                         const dSq = pointToSegmentDistSq(sx, sy, redTrail[i].x, redTrail[i].y, redTrail[i + 1].x, redTrail[i + 1].y);
@@ -15169,52 +15399,7 @@
                 // Distinct per-map procedural floor line work in 3D perspective
                 const minD3 = Math.min(b.width, b.height);
                 const gridCols = 10, gridRows = 8;
-                if (arena.mapId === 'molten_foundry') {
-                        // Steel grate grid + amber/orange emissive conduits + ember glow
-                        for (let i = 1; i < gridCols; i++) {
-                                const gx = lerp(b.left, b.right, i / gridCols);
-                                proj.drawLine(ctx, [gx, b.top, 0.2], [gx, b.bottom, 0.2], i % 2 === 0 ? 'rgba(255,159,28,0.28)' : 'rgba(60,44,36,0.55)', i % 2 === 0 ? 1.8 : 1.0);
-                        }
-                        for (let j = 1; j < gridRows; j++) {
-                                const gy = lerp(b.top, b.bottom, j / gridRows);
-                                proj.drawLine(ctx, [b.left, gy, 0.2], [b.right, gy, 0.2], j % 2 === 0 ? 'rgba(255,77,0,0.26)' : 'rgba(60,44,36,0.55)', j % 2 === 0 ? 1.8 : 1.0);
-                        }
-                        for (const sx of [-1, 1]) {
-                                for (const sy of [-1, 1]) {
-                                        proj.drawLine(ctx, [b.centerX + sx * b.width * 0.48, b.centerY + sy * b.height * 0.24, 0.3], [b.centerX + sx * b.width * 0.24, b.centerY + sy * b.height * 0.24, 0.3], '#ff9f1c', 2.4, 0.6);
-                                        proj.drawLine(ctx, [b.centerX + sx * b.width * 0.24, b.centerY + sy * b.height * 0.24, 0.3], [b.centerX + sx * b.width * 0.14, b.centerY + sy * b.height * 0.1, 0.3], '#ff6a00', 2.2, 0.6);
-                                }
-                        }
-                } else if (arena.mapId === 'glacial_grid') {
-                        // Frosted ice-glass panes + etched hex rings + blue/white specular bands
-                        for (const [f0, f1] of [[0.1, 0.26], [0.56, 0.72]]) {
-                                proj.drawPoly(ctx, [[lerp(b.left, b.right, f0), b.top, 0.16], [lerp(b.left, b.right, f1), b.top, 0.16], [lerp(b.left, b.right, f1 + 0.16), b.bottom, 0.16], [lerp(b.left, b.right, f0 + 0.16), b.bottom, 0.16]], 'rgba(224,247,255,0.08)');
-                        }
-                        for (const [rad, col] of [[0.24, 'rgba(224,247,255,0.42)'], [0.38, 'rgba(110,231,255,0.28)']]) {
-                                for (let k = 0; k < 6; k++) {
-                                        const a0 = (k * Math.PI) / 3 + Math.PI / 6, a1 = ((k + 1) * Math.PI) / 3 + Math.PI / 6;
-                                        proj.drawLine(ctx, [b.centerX + Math.cos(a0) * minD3 * rad, b.centerY + Math.sin(a0) * minD3 * rad, 0.26], [b.centerX + Math.cos(a1) * minD3 * rad, b.centerY + Math.sin(a1) * minD3 * rad, 0.26], col, 1.9);
-                                }
-                        }
-                        for (let i = 1; i < gridCols; i++) {
-                                const gx = lerp(b.left, b.right, i / gridCols);
-                                proj.drawLine(ctx, [gx, b.top, 0.2], [gx, b.bottom, 0.2], i % 2 === 0 ? mc.gridMajor : mc.gridMinor, 1.1);
-                        }
-                } else if (arena.mapId === 'overgrown_dome') {
-                        // Carbon panels + emerald bioluminescent seams + canopy glow
-                        for (let i = 1; i < gridCols; i++) {
-                                const gx = lerp(b.left, b.right, i / gridCols);
-                                proj.drawLine(ctx, [gx, b.top, 0.2], [gx, b.bottom, 0.2], i % 2 === 0 ? 'rgba(16,240,149,0.22)' : 'rgba(16,60,42,0.4)', 1.2);
-                        }
-                        for (let k = 0; k < 8; k++) {
-                                const a = (k / 8) * Math.PI * 2;
-                                proj.drawLine(ctx, [b.centerX + Math.cos(a) * minD3 * 0.18, b.centerY + Math.sin(a) * minD3 * 0.18, 0.28], [b.centerX + Math.cos(a + 0.1) * b.width * 0.48, b.centerY + Math.sin(a - 0.08) * b.height * 0.48, 0.28], k % 2 ? '#10f095' : '#a3f754', 2.0, 0.46);
-                        }
-                        for (let s = 0; s < 24; s++) {
-                                const a0 = (s / 24) * Math.PI * 2, a1 = ((s + 1) / 24) * Math.PI * 2;
-                                proj.drawLine(ctx, [b.centerX + Math.cos(a0) * b.width * 0.36, b.centerY + Math.sin(a0) * b.height * 0.36, 0.25], [b.centerX + Math.cos(a1) * b.width * 0.36, b.centerY + Math.sin(a1) * b.height * 0.36, 0.25], '#10f095', 1.8, 0.34);
-                        }
-                } else if (arena.mapId === 'emerald_turf') {
+                if (arena.mapId === 'emerald_turf') {
                         // Two-tone matte checkered grass grid + crisp cream drive lines & corner chevrons
                         const cols = 12, rows = 8;
                         const cw3 = b.width / cols, ch3 = b.height / rows;
@@ -15235,41 +15420,56 @@
                                 const a0 = (s / 24) * Math.PI * 2, a1 = ((s + 1) / 24) * Math.PI * 2;
                                 proj.drawLine(ctx, [b.centerX + Math.cos(a0) * minD3 * 0.25, b.centerY + Math.sin(a0) * minD3 * 0.25, 0.24], [b.centerX + Math.cos(a1) * minD3 * 0.25, b.centerY + Math.sin(a1) * minD3 * 0.25, 0.24], 'rgba(244,241,222,0.38)', 1.8);
                         }
-                } else if (arena.mapId === 'void_reactor') {
-                        // Obsidian hex panel grid + violet plasma conduits + high-contrast core ring
-                        const rHex = 68, hDx = rHex * 1.5, hDy = rHex * Math.sqrt(3);
-                        for (let row = 0; row * hDy < b.height + hDy; row++) {
-                                for (let col = 0; col * hDx < b.width + hDx; col++) {
-                                        const hx = b.left + col * hDx, hy = b.top + row * hDy + (col % 2 ? hDy * 0.5 : 0);
-                                        if (hx > b.right + rHex || hy > b.bottom + rHex) continue;
-                                        for (let k = 0; k < 3; k++) {
-                                                const a0 = (k * Math.PI) / 3, a1 = ((k + 1) * Math.PI) / 3;
-                                                proj.drawLine(ctx, [hx + Math.cos(a0) * rHex, hy + Math.sin(a0) * rHex, 0.2], [hx + Math.cos(a1) * rHex, hy + Math.sin(a1) * rHex, 0.2], 'rgba(168,85,247,0.22)', 1.1);
-                                        }
+                } else if (arena.mapId === 'ice_glacier') {
+                        // Bright snow field + glossy center frozen-lake ellipse
+                        const lakePts = [];
+                        for (let s = 0; s < 28; s++) {
+                                const a = (s / 28) * Math.PI * 2;
+                                lakePts.push([b.centerX + Math.cos(a) * b.width * 0.30, b.centerY + Math.sin(a) * b.height * 0.32, 0.16]);
+                        }
+                        proj.drawPoly(ctx, lakePts, 'rgba(72, 198, 248, 0.62)', 'rgba(255,255,255,0.85)', 2.4);
+                } else if (arena.mapId === 'desert_canyon') {
+                        // Warm sunlit sandstone flagstones + corner sand-drift zones
+                        for (const z of (arena.surfaceZones || [])) {
+                                if (z.kind !== 'sand') continue;
+                                const pts = [];
+                                for (let s = 0; s < 18; s++) {
+                                        const a = (s / 18) * Math.PI * 2;
+                                        const lx = Math.cos(a) * z.rx, ly = Math.sin(a) * z.ry;
+                                        const ca = Math.cos(z.angle || 0), sa = Math.sin(z.angle || 0);
+                                        pts.push([z.x + lx * ca - ly * sa, z.y + lx * sa + ly * ca, 0.14]);
                                 }
+                                proj.drawPoly(ctx, pts, 'rgba(245, 200, 128, 0.56)', 'rgba(255, 232, 184, 0.42)', 1.6);
                         }
-                        for (const sx of [-1, 1]) {
-                                for (const sy of [-1, 1]) {
-                                        proj.drawLine(ctx, [b.centerX + sx * b.width * 0.48, b.centerY + sy * b.height * 0.42, 0.3], [b.centerX + sx * b.width * 0.12, b.centerY + sy * b.height * 0.12, 0.3], '#a855f7', 2.8, 0.68);
-                                }
+                } else if (arena.mapId === 'magma_keep') {
+                        // Dark basalt grid + recessed glowing lava channels
+                        for (let i = 1; i < gridCols; i++) {
+                                const gx = lerp(b.left, b.right, i / gridCols);
+                                proj.drawLine(ctx, [gx, b.top, 0.2], [gx, b.bottom, 0.2], 'rgba(255,123,28,0.16)', 1.1);
                         }
-                        for (let s = 0; s < 24; s++) {
-                                const a0 = (s / 24) * Math.PI * 2, a1 = ((s + 1) / 24) * Math.PI * 2;
-                                proj.drawLine(ctx, [b.centerX + Math.cos(a0) * minD3 * 0.28, b.centerY + Math.sin(a0) * minD3 * 0.28, 0.32], [b.centerX + Math.cos(a1) * minD3 * 0.28, b.centerY + Math.sin(a1) * minD3 * 0.28, 0.32], s % 2 ? '#38f8ff' : '#a855f7', 2.6, 0.72);
+                        for (const hz of (arena.extraHazards || [])) {
+                                proj.drawPoly(ctx, [[hz.x - 4, hz.y - 4, 0.18], [hz.x + hz.w + 4, hz.y - 4, 0.18], [hz.x + hz.w + 4, hz.y + hz.h + 4, 0.18], [hz.x - 4, hz.y + hz.h + 4, 0.18]], '#1a1114');
+                                proj.drawPoly(ctx, [[hz.x, hz.y, 0.28], [hz.x + hz.w, hz.y, 0.28], [hz.x + hz.w, hz.y + hz.h, 0.28], [hz.x, hz.y + hz.h, 0.28]], '#ff5400', '#ffd166', 2.0);
                         }
-                } else {
-                        // cyber_stadium: dark metallic asphalt panel seams + glowing center ring
+                } else if (arena.mapId === 'neon_rooftop') {
                         for (let i = 1; i < gridCols; i++) {
                                 const gx = lerp(b.left, b.right, i / gridCols);
                                 proj.drawLine(ctx, [gx, b.top, 0.2], [gx, b.bottom, 0.2], i % 2 === 0 ? mc.gridMajor : mc.gridMinor, i % 2 === 0 ? 1.5 : 0.9);
                         }
-                        for (let j = 1; j < gridRows; j++) {
-                                const gy = lerp(b.top, b.bottom, j / gridRows);
-                                proj.drawLine(ctx, [b.left, gy, 0.2], [b.right, gy, 0.2], j % 2 === 0 ? mc.gridMajor : mc.gridMinor, j % 2 === 0 ? 1.5 : 0.9);
-                        }
-                        for (let s = 0; s < 24; s++) {
-                                const a0 = (s / 24) * Math.PI * 2, a1 = ((s + 1) / 24) * Math.PI * 2;
-                                proj.drawLine(ctx, [b.centerX + Math.cos(a0) * minD3 * 0.26, b.centerY + Math.sin(a0) * minD3 * 0.26, 0.3], [b.centerX + Math.cos(a1) * minD3 * 0.26, b.centerY + Math.sin(a1) * minD3 * 0.26, 0.3], s % 2 ? '#ff2fd4' : '#00e5ff', 2.4, 0.64);
+                        proj.drawLine(ctx, [b.left + b.width * 0.14, b.top + b.height * 0.16, 0.26], [b.right - b.width * 0.14, b.bottom - b.height * 0.16, 0.26], '#ff2fd4', 2.2, 0.45);
+                        proj.drawLine(ctx, [b.right - b.width * 0.14, b.top + b.height * 0.16, 0.26], [b.left + b.width * 0.14, b.bottom - b.height * 0.16, 0.26], '#00e5ff', 2.2, 0.45);
+                } else {
+                        // jungle_ruins: temple courtyard ring + shallow mud/water patches
+                        for (const z of (arena.surfaceZones || [])) {
+                                if (z.kind !== 'mud') continue;
+                                const pts = [];
+                                for (let s = 0; s < 18; s++) {
+                                        const a = (s / 18) * Math.PI * 2;
+                                        const lx = Math.cos(a) * z.rx, ly = Math.sin(a) * z.ry;
+                                        const ca = Math.cos(z.angle || 0), sa = Math.sin(z.angle || 0);
+                                        pts.push([z.x + lx * ca - ly * sa, z.y + lx * sa + ly * ca, 0.16]);
+                                }
+                                proj.drawPoly(ctx, pts, 'rgba(42, 68, 48, 0.78)', 'rgba(134, 239, 172, 0.42)', 1.8);
                         }
                 }
                 // Wet/glossy diagonal lane sheen + specular grid sheen & scrolling speed cues
@@ -16123,20 +16323,22 @@
                         pushItem(p.x, p.y, 14, () => {
                                 const isCry = Boolean(p.isCrystal);
                                 const isStump = Boolean(p.isStump);
-                                const sides = isCry ? 6 : 14;
+                                const isCanyon = Boolean(p.isCanyonRock);
+                                const isObs = Boolean(p.isObsidian);
+                                const isTemple = Boolean(p.isTempleStone);
+                                const sides = isCry || isObs ? 6 : isCanyon ? 8 : 14;
                                 const verts = [];
                                 for (let k = 0; k < sides; k++) { const a = (k / sides) * Math.PI * 2 + (isCry ? 0.26 : 0); verts.push({ x: p.x + Math.cos(a) * p.radius, y: p.y + Math.sin(a) * p.radius }); }
                                 const rim = p.flash > 0.2 ? '#ffffff' : (isStump ? '#331b0d' : (p.color || game.arena.mapConfig.accent));
-                                const mId = game.arena.mapId;
                                 const stumpH = 22;
-                                proj.drawExtrudedPoly(ctx, verts, 0, isCry ? 34 : isStump ? stumpH : 26, {
+                                proj.drawExtrudedPoly(ctx, verts, 0, isCry ? 34 : isObs ? 32 : isTemple ? 30 : isStump ? stumpH : 26, {
                                         solidShell: true, shadow: true, shadowScale: 1.24,
-                                        wallAlpha: isCry ? 0.68 : undefined,
-                                        wallTopColor: isStump ? '#7c4b2b' : isCry ? '#c8f6ff' : mId === 'molten_foundry' ? '#523420' : mId === 'overgrown_dome' ? '#244736' : mId === 'void_reactor' ? '#43206a' : '#283f6b',
-                                        wallBotColor: isStump ? '#2c170b' : isCry ? '#124064' : mId === 'molten_foundry' ? '#180d07' : mId === 'overgrown_dome' ? '#0d1a14' : mId === 'void_reactor' ? '#120822' : '#091020',
+                                        wallAlpha: isCry ? 0.72 : undefined,
+                                        wallTopColor: isStump ? '#7c4b2b' : isCry ? '#c8f6ff' : isCanyon ? '#c26939' : isObs ? '#291f28' : isTemple ? '#5c6952' : '#283f6b',
+                                        wallBotColor: isStump ? '#2c170b' : isCry ? '#38bdf8' : isCanyon ? '#7c341b' : isObs ? '#120c12' : isTemple ? '#2c3826' : '#0f172a',
                                         wallStroke: rim, stripeColor: isStump ? 'rgba(42,20,9,0.58)' : isCry ? 'rgba(255,255,255,0.72)' : rim, stripeStep: isStump ? 2 : isCry ? 2 : 4, bevelWidth: 2.1,
-                                        topFill: isStump ? '#e4c28e' : isCry ? '#ecfbff' : mId === 'molten_foundry' ? '#7a451a' : mId === 'overgrown_dome' ? '#2c6c4a' : mId === 'void_reactor' ? '#5a2a96' : '#3b578c',
-                                        topBotColor: isStump ? '#b98850' : isCry ? '#45b8e8' : '#162442', topStroke: rim, topLineWidth: 2.2,
+                                        topFill: isStump ? '#e4c28e' : isCry ? '#ecfbff' : isCanyon ? '#e08b55' : isObs ? '#382633' : isTemple ? '#6d7c62' : '#3b578c',
+                                        topBotColor: isStump ? '#b98850' : isCry ? '#45b8e8' : isCanyon ? '#9a4722' : isObs ? '#1d141b' : isTemple ? '#3d4c36' : '#162442', topStroke: rim, topLineWidth: 2.2,
                                         topInnerStroke: isStump ? 'rgba(255,244,218,0.68)' : 'rgba(255,255,255,0.52)', topCoreFill: isStump ? 'rgba(138,94,48,0.22)' : `rgba(${game.arena.mapConfig.accentRgb},0.3)`,
                                 });
                                 if (isStump) {
@@ -16165,18 +16367,22 @@
                         const verts = [{ x: br.x, y: br.y }, { x: br.x + br.w, y: br.y }, { x: br.x + br.w, y: br.y + br.h }, { x: br.x, y: br.y + br.h }];
                         pushItem(br.x + br.w * 0.5, br.y + br.h * 0.5, 12, () => {
                                 const rim = br.flash > 0.25 ? '#ffffff' : (br.color || game.arena.mapConfig.accent);
-                                const isHaz = br.style === 'hazard';
-                                const isMoss = br.style === 'moss';
+                                const isIce = br.style === 'ice_block';
+                                const isSand = br.style === 'sandstone';
+                                const isObs = br.style === 'obsidian';
+                                const isRuin = br.style === 'ruin_stone';
+                                const isBumper = br.style === 'bumper';
                                 const isLog = br.style === 'log';
                                 const logH = 22;
                                 proj.drawExtrudedPoly(ctx, verts, 0, isLog ? logH : 24, {
                                         solidShell: true, shadow: true, shadowScale: 1.14,
-                                        wallTopColor: isLog ? '#82502f' : isHaz ? '#5a4326' : isMoss ? '#2d5c42' : game.arena.mapId === 'void_reactor' ? '#3a1c5c' : '#264169',
-                                        wallBotColor: isLog ? '#2c170b' : isHaz ? '#1a120a' : isMoss ? '#101d16' : '#091322', wallStroke: isLog ? '#331b0d' : rim,
-                                        stripeColor: isLog ? 'rgba(42,20,9,0.5)' : isHaz ? 'rgba(255,190,40,0.92)' : isMoss ? 'rgba(16,240,149,0.65)' : 'rgba(255,209,102,0.55)', stripeStep: isHaz ? 1 : 2, bevelWidth: 2.2,
-                                        topFill: isLog ? '#8d5834' : isHaz ? '#4a351c' : isMoss ? '#244b35' : game.arena.mapId === 'void_reactor' ? '#4d237d' : '#335584',
-                                        topBotColor: isLog ? '#4a2b17' : isHaz ? '#1f160e' : isMoss ? '#162920' : '#14243d', topStroke: isLog ? '#3b2112' : isMoss ? '#a3f754' : rim, topLineWidth: 2.2,
-                                        topInnerStroke: isLog ? 'rgba(236,204,158,0.55)' : isHaz ? 'rgba(255,214,102,0.68)' : 'rgba(255,255,255,0.35)', topCoreFill: isLog ? 'rgba(62,32,14,0.22)' : `rgba(${game.arena.mapConfig.accentRgb},0.2)`,
+                                        wallAlpha: isIce ? 0.78 : undefined,
+                                        wallTopColor: isLog ? '#82502f' : isIce ? '#bae6fd' : isSand ? '#b85d34' : isObs ? '#291e28' : isRuin ? '#55634b' : '#26344a',
+                                        wallBotColor: isLog ? '#2c170b' : isIce ? '#38bdf8' : isSand ? '#7c341b' : isObs ? '#120b12' : isRuin ? '#283322' : '#0f172a', wallStroke: isLog ? '#331b0d' : rim,
+                                        stripeColor: isLog ? 'rgba(42,20,9,0.5)' : isIce ? 'rgba(255,255,255,0.72)' : isObs ? 'rgba(255,123,28,0.75)' : isRuin ? 'rgba(134,239,172,0.62)' : isBumper ? 'rgba(0,229,255,0.75)' : 'rgba(254,215,170,0.55)', stripeStep: 2, bevelWidth: 2.2,
+                                        topFill: isLog ? '#8d5834' : isIce ? '#e0f7ff' : isSand ? '#d97b48' : isObs ? '#342430' : isRuin ? '#66755b' : '#334155',
+                                        topBotColor: isLog ? '#4a2b17' : isIce ? '#7dd3fc' : isSand ? '#9a4722' : isObs ? '#1a121a' : isRuin ? '#3a4733' : '#1e293b', topStroke: isLog ? '#3b2112' : isRuin ? '#86efac' : rim, topLineWidth: 2.2,
+                                        topInnerStroke: isLog ? 'rgba(236,204,158,0.55)' : 'rgba(255,255,255,0.42)', topCoreFill: isLog ? 'rgba(62,32,14,0.22)' : `rgba(${game.arena.mapConfig.accentRgb},0.2)`,
                                 });
                                 if (isLog) {
                                         const horiz = br.w >= br.h;
@@ -18172,8 +18378,8 @@
                                 this.lobbySettingsBtnEl.setAttribute('aria-expanded', 'false');
                         }
                 }
-                normalizeMapId(id) {
-                        return (typeof id === 'string' && MAPS[id]) ? id : 'emerald_turf';
+                normalizeMapId(id, idx = -1) {
+                        return resolveCanonicalMapId(id, idx);
                 }
                 initMapPickerUi() {
                         if (!this.mapPickerGridEl) return;
@@ -20881,6 +21087,20 @@
                                                         sy = info.closestY + (ny / len) * (carRadius + 12);
                                                 }
                                         }
+                                        for (const hz of (this.arena.extraHazards || [])) {
+                                                const hit = checkCircleAABB(sx, sy, carRadius + 16, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
+                                                if (hit) {
+                                                        const dx = sx - hit.x;
+                                                        const dy = sy - hit.y;
+                                                        const d = Math.hypot(dx, dy);
+                                                        if (d > 1e-4) {
+                                                                sx = hit.x + (dx / d) * (carRadius + 20);
+                                                                sy = hit.y + (dy / d) * (carRadius + 20);
+                                                        } else {
+                                                                sy = sy <= hz.y + hz.h * 0.5 ? hz.y - carRadius - 20 : hz.y + hz.h + carRadius + 20;
+                                                        }
+                                                }
+                                        }
                                         for (const b of this.arena.barriers) {
                                                 const hit = checkCircleAABB(sx, sy, carRadius + 6, b.x, b.y, b.x + b.w, b.y + b.h);
                                                 if (hit) {
@@ -22860,6 +23080,12 @@
                         for (const circle of hullCircles) {
                                 const hit = checkCircleVsDangerShape(circle.cx, circle.cy, circle.r, dangerShape, bounds.centerX, bounds.centerY, this.dangerBox.size);
                                 if (hit) { return hit; }
+                                if (this.arena.extraHazards && this.arena.extraHazards.length > 0) {
+                                        for (const hz of this.arena.extraHazards) {
+                                                const hHit = checkCircleAABB(circle.cx, circle.cy, circle.r * 0.86, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
+                                                if (hHit) { return { x: hHit.x, y: hHit.y, extraHazard: hz }; }
+                                        }
+                                }
                         }
                         return null;
                 }
@@ -22915,7 +23141,31 @@
                         const { length: L } = Car.getDimensions(bounds.minDim);
                         const margin = L * 0.5;
                         const shape = this.dangerBox.shape || this.arena.mapConfig.dangerShape;
-                        const info = pointToDangerShapeDistance(car.x, car.y, shape, bounds.centerX, bounds.centerY, this.dangerBox.size);
+                        let bestInfo = pointToDangerShapeDistance(car.x, car.y, shape, bounds.centerX, bounds.centerY, this.dangerBox.size);
+                        let bestDist = bestInfo.inside ? -1 : bestInfo.dist;
+                        if (this.arena.extraHazards && this.arena.extraHazards.length > 0) {
+                                for (const hz of this.arena.extraHazards) {
+                                        const hzInfo = pointToAABBDistance(car.x, car.y, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
+                                        const insideHz = hzInfo.dist <= 1e-4;
+                                        const d = insideHz ? -1 : hzInfo.dist;
+                                        if (d < bestDist) {
+                                                bestDist = d;
+                                                if (insideHz) {
+                                                        const dL = Math.abs(car.x - hz.x);
+                                                        const dR = Math.abs(hz.x + hz.w - car.x);
+                                                        const dT = Math.abs(car.y - hz.y);
+                                                        const dB = Math.abs(hz.y + hz.h - car.y);
+                                                        const minE = Math.min(dL, dR, dT, dB);
+                                                        const ex = minE === dL ? hz.x : minE === dR ? (hz.x + hz.w) : car.x;
+                                                        const ey = minE === dT ? hz.y : minE === dB ? (hz.y + hz.h) : car.y;
+                                                        bestInfo = { inside: true, dist: 0, closestX: ex, closestY: ey };
+                                                } else {
+                                                        bestInfo = { inside: false, dist: hzInfo.dist, closestX: hzInfo.closestX, closestY: hzInfo.closestY };
+                                                }
+                                        }
+                                }
+                        }
+                        const info = bestInfo;
                         let nx = info.inside ? info.closestX - car.x : car.x - info.closestX;
                         let ny = info.inside ? info.closestY - car.y : car.y - info.closestY;
                         let len = Math.hypot(nx, ny);
@@ -23221,6 +23471,20 @@
                                         }
                                 }
                                 if (!nearAnyObstacle && nearWallEdge) {
+                                        for (const hz of (this.arena.extraHazards || [])) {
+                                                const hit = checkCircleAABB(sx, sy, carRadius + 16, hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
+                                                if (hit) {
+                                                        const dx = sx - hit.x;
+                                                        const dy = sy - hit.y;
+                                                        const d = Math.hypot(dx, dy);
+                                                        if (d > 1e-4) {
+                                                                sx = hit.x + (dx / d) * (carRadius + 20);
+                                                                sy = hit.y + (dy / d) * (carRadius + 20);
+                                                        } else {
+                                                                sy = sy <= hz.y + hz.h * 0.5 ? hz.y - carRadius - 20 : hz.y + hz.h + carRadius + 20;
+                                                        }
+                                                }
+                                        }
                                         for (const b of this.arena.barriers) {
                                                 if (checkCircleAABB(car.x, car.y, carRadius + 14, b.x, b.y, b.x + b.w, b.y + b.h)) { nearAnyObstacle = true; break; }
                                         }
@@ -24755,6 +25019,17 @@
                                 }
                                 // Eliminate remote kart physics-vs-network tug-of-war: local kart runs full physics,
                                 // synced remote karts run visual-only timers and are driven cleanly by interpolateOnlineState!
+                                const applySurf = (car) => {
+                                        if (!car) return;
+                                        const sfx = this.arena.getSurfaceEffectAt(car.x, car.y);
+                                        car._surfaceGripMult = sfx.gripMult;
+                                        car._surfaceSpeedMult = sfx.speedMult;
+                                        car._surfaceZoneKind = sfx.zoneKind;
+                                        if (sfx.zoneKind && this.effects && car.alive && Math.random() < dt * 16) {
+                                                const col = sfx.zoneKind === 'ice' ? '#e0f7ff' : sfx.zoneKind === 'sand' ? '#f5d08a' : '#5e7a4f';
+                                                this.effects.spawnTireSparks(car.x, car.y, car.headingAngle + Math.PI + (Math.random() - 0.5) * 0.6, col);
+                                        }
+                                };
                                 if (isOnline) { this.consumePendingOnlineSnapshot(); }
                                 if (isMultiOnline) {
                                         const localCar = this.getCarBySlot(localOnlineSlot);
@@ -24762,10 +25037,12 @@
                                                 const car = this.getCarBySlot(slot);
                                                 if (!car) continue;
                                                 if (car === localCar) {
+                                                        applySurf(car);
                                                         car.update(dt, localOnlineSteer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, localOnlineRev);
                                                 } else if (this._remoteSyncBuffers && this._remoteSyncBuffers[slot] && this._remoteSyncBuffers[slot].car) {
                                                         car.updateRemoteVisuals(dt, isOverdrive);
                                                 } else {
+                                                        applySurf(car);
                                                         const rSteer = (this.net1v1 && typeof this.net1v1.getRemoteSteer === 'function') ? this.net1v1.getRemoteSteer(slot) : 0;
                                                         const rRev = (this.net1v1 && typeof this.net1v1.getRemoteReversing === 'function') ? this.net1v1.getRemoteReversing(slot) : false;
                                                         car.update(dt, rSteer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, rRev);
@@ -24778,13 +25055,17 @@
                                         if (isOnline && hasRemoteSync) {
                                                 if (isOnlineJoiner) {
                                                         this.blueCar.updateRemoteVisuals(dt, isOverdrive);
+                                                        applySurf(this.redCar);
                                                         this.redCar.update(dt, redDecision.steer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getRedReverseInput());
                                                 } else {
+                                                        applySurf(this.blueCar);
                                                         this.blueCar.update(dt, blueSteer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getBlueReverseInput());
                                                         this.redCar.updateRemoteVisuals(dt, isOverdrive);
                                                 }
                                                 this.interpolateOnlineState(dt);
                                         } else {
+                                                applySurf(this.blueCar);
+                                                applySurf(this.redCar);
                                                 this.blueCar.update(dt, blueSteer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getBlueReverseInput());
                                                 this.redCar.update(dt, redDecision.steer, this.arena.bounds, true, this.effects, isOverdrive, steerMax, this.getRedReverseInput());
                                                 if (isOnline) { this.interpolateOnlineState(dt); }

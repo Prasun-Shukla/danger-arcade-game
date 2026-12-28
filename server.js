@@ -32,14 +32,22 @@ const DEFAULT_MAP_ID = 'emerald_turf';
 const DEFAULT_ARENA_THEME = 'day_turf';
 const DEFAULT_ROUND_DURATION_SEC = 90;
 const DEFAULT_INTRO_BUFFER_MS = 3400;
-const VALID_MAP_IDS = new Set([
+const MAP_ORDER = Object.freeze([
   'emerald_turf',
-  'cyber_stadium',
-  'molten_foundry',
-  'glacial_grid',
-  'overgrown_dome',
-  'void_reactor',
+  'ice_glacier',
+  'desert_canyon',
+  'magma_keep',
+  'neon_rooftop',
+  'jungle_ruins',
 ]);
+const MAP_ID_ALIASES = Object.freeze({
+  glacial_grid: 'ice_glacier',
+  void_reactor: 'desert_canyon',
+  molten_foundry: 'magma_keep',
+  cyber_stadium: 'neon_rooftop',
+  overgrown_dome: 'jungle_ruins',
+});
+const VALID_MAP_IDS = new Set(MAP_ORDER);
 const VALID_ARENA_THEMES = new Set(['day_turf']);
 const VALID_MATCH_MODES = new Set(['1v1', '2v2', 'ffa']);
 const VALID_SLOTS = new Set(['blue', 'cyan', 'red', 'orange']);
@@ -242,9 +250,18 @@ function sanitizeName(raw) {
   return cleaned || 'XYZ';
 }
 
-function sanitizeMapId(raw) {
+function sanitizeMapId(raw, rawIndex = -1) {
   const id = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-  return VALID_MAP_IDS.has(id) ? id : DEFAULT_MAP_ID;
+  const canonical = MAP_ID_ALIASES[id] || id;
+  if (VALID_MAP_IDS.has(canonical)) return canonical;
+  const idx = Number(rawIndex);
+  if (Number.isInteger(idx) && idx >= 0 && idx < MAP_ORDER.length) return MAP_ORDER[idx];
+  return DEFAULT_MAP_ID;
+}
+
+function getMapIndex(mapId) {
+  const idx = MAP_ORDER.indexOf(sanitizeMapId(mapId));
+  return idx >= 0 ? idx : 0;
 }
 
 function sanitizeArenaTheme(raw) {
@@ -331,6 +348,7 @@ function broadcastRoomState(room, eventType = 'room_state', extraBySlot = null) 
       remoteReady: Boolean(matchMode === '1v1' ? (other && other.ready) : allOthersReady),
       started: Boolean(room.started),
       mapId: room.mapId,
+      mapIndex: getMapIndex(room.mapId),
       arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
       rules: room.rules,
       roundEndsAt: Number.isFinite(room.roundEndsAt) ? room.roundEndsAt : 0,
@@ -691,7 +709,7 @@ function handleWsMessage(ws, raw) {
     removeFromQuickQueue(ws);
     const playerName = sanitizeName(msg.playerName);
     const kartId = typeof msg.kartId === 'string' ? msg.kartId.slice(0, 24) : 'default';
-    const mapId = sanitizeMapId(msg.mapId);
+    const mapId = sanitizeMapId(msg.mapId, msg.mapIndex);
     const arenaTheme = sanitizeArenaTheme(msg.arenaTheme);
     const matchMode = sanitizeMatchMode(msg.matchMode);
     const maxPlayers = getMaxPlayersForMode(matchMode);
@@ -731,6 +749,7 @@ function handleWsMessage(ws, raw) {
               maxPlayers: openRoom.maxPlayers,
               hostSlot: openRoom.hostSlot,
               mapId: openRoom.mapId,
+              mapIndex: getMapIndex(openRoom.mapId),
               arenaTheme: openRoom.arenaTheme,
               rules: openRoom.rules,
               roundEndsAt: openRoom.roundEndsAt,
@@ -809,6 +828,7 @@ function handleWsMessage(ws, raw) {
           maxPlayers,
           hostSlot: room.hostSlot,
           mapId: room.mapId,
+          mapIndex: getMapIndex(room.mapId),
           arenaTheme: room.arenaTheme,
           rules: room.rules,
           roundEndsAt,
@@ -857,7 +877,7 @@ function handleWsMessage(ws, raw) {
       matchMode,
       maxPlayers,
       hostSlot: 'blue',
-      mapId: sanitizeMapId(msg.mapId),
+      mapId: sanitizeMapId(msg.mapId, msg.mapIndex),
       arenaTheme: sanitizeArenaTheme(msg.arenaTheme),
       rules: sanitizeRules(msg.rules),
       roundEndsAt: 0,
@@ -931,8 +951,8 @@ function handleWsMessage(ws, raw) {
       safeSend(ws, { type: 'error', message: 'HOST ONLY' });
       return;
     }
-    if (typeof msg.mapId === 'string') {
-      room.mapId = sanitizeMapId(msg.mapId);
+    if (typeof msg.mapId === 'string' || Number.isInteger(msg.mapIndex)) {
+      room.mapId = sanitizeMapId(msg.mapId, msg.mapIndex);
     }
     if (typeof msg.arenaTheme === 'string') {
       room.arenaTheme = sanitizeArenaTheme(msg.arenaTheme);
@@ -980,6 +1000,7 @@ function handleWsMessage(ws, raw) {
         maxPlayers: maxP,
         hostSlot: room.hostSlot || 'blue',
         mapId: room.mapId,
+        mapIndex: getMapIndex(room.mapId),
         arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
         rules: room.rules,
         roundEndsAt: room.roundEndsAt,
@@ -1024,6 +1045,7 @@ function handleWsMessage(ws, raw) {
       maxPlayers: maxP,
       hostSlot: room.hostSlot || 'blue',
       mapId: room.mapId,
+      mapIndex: getMapIndex(room.mapId),
       arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
       rules: room.rules,
       roundEndsAt: room.roundEndsAt,

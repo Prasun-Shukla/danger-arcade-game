@@ -48,53 +48,66 @@
     ctx.closePath();
   }
 
+  const MAP_ID_ALIASES = Object.freeze({
+    glacial_grid: 'ice_glacier',
+    void_reactor: 'desert_canyon',
+    molten_foundry: 'magma_keep',
+    cyber_stadium: 'neon_rooftop',
+    overgrown_dome: 'jungle_ruins',
+  });
+  function resolveMapId(rawId) {
+    const k = typeof rawId === 'string' ? rawId.trim().toLowerCase() : '';
+    const mapped = MAP_ID_ALIASES[k] || k;
+    return MAP_LIGHTING[mapped] ? mapped : 'emerald_turf';
+  }
+
   const MAP_LIGHTING = Object.freeze({
-    cyber_stadium: {
-      bg: 0x162b5c, fog: 0x1e3c78, fogDensity: 0.00012, exposure: 1.04,
-      hemiSky: 0x99d1ff, hemiGround: 0x1a2848, hemiInt: 0.72,
-      keyColor: 0xfff3dc, keyInt: 2.20,
-      rimColor: 0x00e5ff, rimInt: 0.88,
-      standCol: 0x223862, curbA: '#00ecff', curbB: '#ff2ba6', wallColor: 0x243b66, apronColor: 0x0e1d3d,
-      skyZenith: '#0f2354', skyMid: '#1f4e8f', skyHorizon: '#3cc8ff', skyGlow: '#ff49b0',
-    },
-    molten_foundry: {
-      bg: 0x3b1812, fog: 0x5c2414, fogDensity: 0.00013, exposure: 1.02,
-      hemiSky: 0xffd099, hemiGround: 0x2e140a, hemiInt: 0.66,
-      keyColor: 0xffe2b8, keyInt: 2.28,
-      rimColor: 0xff7b1c, rimInt: 0.92,
-      standCol: 0x3d241b, curbA: '#ff9e00', curbB: '#261e1a', wallColor: 0x3d2b22, apronColor: 0x240e09,
-      skyZenith: '#261016', skyMid: '#6e2a18', skyHorizon: '#ff8a33', skyGlow: '#ffd166',
-    },
-    glacial_grid: {
-      bg: 0x1b4d7a, fog: 0x3d82b0, fogDensity: 0.00011, exposure: 1.00,
-      hemiSky: 0xe6f9ff, hemiGround: 0x1d4f73, hemiInt: 0.80,
-      keyColor: 0xfffdf5, keyInt: 2.08,
-      rimColor: 0x5eeaff, rimInt: 0.78,
-      standCol: 0x244e75, curbA: '#2ee5ff', curbB: '#ffffff', wallColor: 0x215580, apronColor: 0x143b5e,
-      skyZenith: '#0d3b6b', skyMid: '#2f82bd', skyHorizon: '#a8ecff', skyGlow: '#ffffff',
-    },
-    overgrown_dome: {
-      bg: 0x113d2e, fog: 0x1f664b, fogDensity: 0.00012, exposure: 1.02,
-      hemiSky: 0xc2ffdf, hemiGround: 0x193d29, hemiInt: 0.74,
-      keyColor: 0xfffde6, keyInt: 2.12,
-      rimColor: 0x34f090, rimInt: 0.76,
-      standCol: 0x1f4232, curbA: '#14eb80', curbB: '#b8ff38', wallColor: 0x254f3c, apronColor: 0x103023,
-      skyZenith: '#0b2f2a', skyMid: '#1c6d52', skyHorizon: '#6ef2b4', skyGlow: '#e8ffb0',
-    },
-    void_reactor: {
-      bg: 0x24124a, fog: 0x3a1c75, fogDensity: 0.00012, exposure: 1.04,
-      hemiSky: 0xd4b8ff, hemiGround: 0x211142, hemiInt: 0.68,
-      keyColor: 0xf7edff, keyInt: 2.18,
-      rimColor: 0x26ecff, rimInt: 0.90,
-      standCol: 0x2d1a56, curbA: '#b44cff', curbB: '#00f0ff', wallColor: 0x311a5c, apronColor: 0x180a36,
-      skyZenith: '#140836', skyMid: '#432085', skyHorizon: '#a65cff', skyGlow: '#3be8ff',
-    },
     emerald_turf: {
       bg: 0x6ec1f5, fog: 0xaad9f7, fogDensity: 0.00008, exposure: 1.00,
       hemiSky: 0xdff2ff, hemiGround: 0x2e803a, hemiInt: 0.78,
       keyColor: 0xfff6e0, keyInt: 1.88,
       rimColor: 0x99dcff, rimInt: 0.54,
       standCol: 0x5c6d7e, curbA: '#e01b24', curbB: '#ffffff', wallColor: 0x265436, apronColor: 0x2c823b,
+    },
+    ice_glacier: {
+      bg: 0x8cd5fa, fog: 0xc8eeff, fogDensity: 0.00009, exposure: 1.00,
+      hemiSky: 0xf0fbff, hemiGround: 0x5ca4cc, hemiInt: 0.86,
+      keyColor: 0xfffef8, keyInt: 1.92,
+      rimColor: 0x7ae4ff, rimInt: 0.62,
+      standCol: 0x6088a6, curbA: '#2dd4ff', curbB: '#ffffff', wallColor: 0x7cb8d8, apronColor: 0xcbeeff,
+      skyZenith: '#1c6ec4', skyMid: '#6cc8ff', skyHorizon: '#e8f9ff', skyGlow: '#ffffff',
+    },
+    desert_canyon: {
+      bg: 0xdca064, fog: 0xe8c496, fogDensity: 0.00009, exposure: 1.00,
+      hemiSky: 0xffecc9, hemiGround: 0x8f4e27, hemiInt: 0.80,
+      keyColor: 0xfff0cc, keyInt: 2.02,
+      rimColor: 0xff9b42, rimInt: 0.62,
+      standCol: 0x8a4d2f, curbA: '#d95d39', curbB: '#f5deb3', wallColor: 0x9e4b28, apronColor: 0xb8703b,
+      skyZenith: '#2a72b8', skyMid: '#d9a46c', skyHorizon: '#ffe4a8', skyGlow: '#fff4d4',
+    },
+    magma_keep: {
+      bg: 0x331410, fog: 0x4d1d12, fogDensity: 0.00012, exposure: 1.04,
+      hemiSky: 0xffc896, hemiGround: 0x29110d, hemiInt: 0.68,
+      keyColor: 0xffe6c7, keyInt: 2.24,
+      rimColor: 0xff6d1c, rimInt: 0.94,
+      standCol: 0x302327, curbA: '#ff7b1c', curbB: '#261e24', wallColor: 0x2d2329, apronColor: 0x1a0d0b,
+      skyZenith: '#1c0a12', skyMid: '#5e1d12', skyHorizon: '#e8621c', skyGlow: '#ffb74d',
+    },
+    neon_rooftop: {
+      bg: 0x112247, fog: 0x193161, fogDensity: 0.00010, exposure: 1.04,
+      hemiSky: 0x99d1ff, hemiGround: 0x1b2640, hemiInt: 0.74,
+      keyColor: 0xf4f8ff, keyInt: 2.18,
+      rimColor: 0x00e5ff, rimInt: 0.90,
+      standCol: 0x24314a, curbA: '#00e5ff', curbB: '#ff2fd4', wallColor: 0x25324a, apronColor: 0x0d1526,
+      skyZenith: '#0a1530', skyMid: '#1a3568', skyHorizon: '#38bdf8', skyGlow: '#ff49b0',
+    },
+    jungle_ruins: {
+      bg: 0x5ab8a8, fog: 0x8bc9ad, fogDensity: 0.00010, exposure: 1.00,
+      hemiSky: 0xdffce8, hemiGround: 0x2f5e36, hemiInt: 0.80,
+      keyColor: 0xfff6d8, keyInt: 1.94,
+      rimColor: 0x6ee798, rimInt: 0.58,
+      standCol: 0x4c5d48, curbA: '#22c55e', curbB: '#eab308', wallColor: 0x4a5944, apronColor: 0x2c4f31,
+      skyZenith: '#1b6d78', skyMid: '#5ac0b0', skyHorizon: '#d6f5c6', skyGlow: '#f7ffd9',
     },
   });
 
@@ -1140,118 +1153,153 @@
           }
           ctx.restore();
         }
-      } else if (mapId === 'molten_foundry') {
-        const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, cw * 0.65);
-        bg.addColorStop(0, '#231712'); bg.addColorStop(1, '#0e0907');
+      } else if (mapId === 'ice_glacier') {
+        // Bright alpine packed snowfield + glossy arctic frozen-lake center drifting oval
+        const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, cw * 0.70);
+        bg.addColorStop(0, '#eaf9ff'); bg.addColorStop(1, '#bde6fa');
         ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
-        // Steel grates
-        ctx.strokeStyle = 'rgba(255, 159, 28, 0.14)'; ctx.lineWidth = 1.6;
-        for (let x = 0; x <= cw; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke(); }
-        for (let y = 0; y <= ch; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke(); }
-        for (const sx of [-1, 1]) {
-          for (const sy of [-1, 1]) {
-            ctx.strokeStyle = 'rgba(255, 130, 20, 0.42)'; ctx.lineWidth = 8;
-            ctx.beginPath();
-            ctx.moveTo(cx + sx * cw * 0.48, cy + sy * ch * 0.24);
-            ctx.lineTo(cx + sx * cw * 0.24, cy + sy * ch * 0.24);
-            ctx.lineTo(cx + sx * cw * 0.12, cy + sy * ch * 0.1);
-            ctx.stroke();
-            ctx.strokeStyle = 'rgba(255, 224, 150, 0.52)'; ctx.lineWidth = 2.2; ctx.stroke();
-          }
+        // Sculpted snow drift bands & subtle frost sparkle
+        for (let i = 0; i < 60; i++) {
+          const sx = hash2(i, 1, 31) * cw, sy = hash2(i, 2, 31) * ch, sr = 28 + hash2(i, 3, 31) * 56;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.45)' : 'rgba(125,211,252,0.22)';
+          ctx.beginPath(); ctx.ellipse(sx, sy, sr, sr * 0.48, 0.3, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.strokeStyle = 'rgba(255, 159, 28, 0.26)'; ctx.lineWidth = 4;
-        ctx.setLineDash([18, 14]); ctx.strokeRect(26, 26, cw - 52, ch - 52); ctx.setLineDash([]);
-      } else if (mapId === 'glacial_grid') {
-        const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, cw * 0.65);
-        bg.addColorStop(0, '#13324d'); bg.addColorStop(1, '#071726');
-        ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
-        for (const [f0, f1] of [[0.08, 0.24], [0.5, 0.66]]) {
-          const g = ctx.createLinearGradient(cw * f0, 0, cw * f1, ch);
-          g.addColorStop(0, 'rgba(224,247,255,0)'); g.addColorStop(0.5, 'rgba(224,247,255,0.12)'); g.addColorStop(1, 'rgba(110,231,255,0)');
-          ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
-        }
-        ctx.strokeStyle = 'rgba(110, 231, 255, 0.16)'; ctx.lineWidth = 1.4;
-        for (let x = 0; x <= cw; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke(); }
-        for (let y = 0; y <= ch; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke(); }
-        for (const [rad, col] of [[0.24, 'rgba(224,247,255,0.38)'], [0.38, 'rgba(110,231,255,0.26)']]) {
-          ctx.strokeStyle = col; ctx.lineWidth = 2.8;
-          ctx.beginPath();
-          for (let k = 0; k < 6; k++) {
-            const a = (k * Math.PI) / 3 + Math.PI / 6;
-            const px = cx + Math.cos(a) * minD * rad, py = cy + Math.sin(a) * minD * rad;
-            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-          }
-          ctx.closePath(); ctx.stroke();
-        }
-      } else if (mapId === 'overgrown_dome') {
-        const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, cw * 0.65);
-        bg.addColorStop(0, '#0f251c'); bg.addColorStop(1, '#06110d');
-        ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
-        const sq = 24;
-        for (let y = 0; y < ch; y += sq) {
-          for (let x = 0; x < cw; x += sq) {
-            ctx.fillStyle = ((x / sq) + (y / sq)) % 2 === 0 ? 'rgba(24, 60, 44, 0.28)' : 'rgba(6, 18, 12, 0.34)';
-            ctx.fillRect(x, y, sq - 1, sq - 1);
-          }
-        }
-        ctx.lineCap = 'round';
+        // Dashed arctic track line around outer snow loop
+        traceRoundRect(ctx, cw * 0.055, ch * 0.065, cw * 0.89, ch * 0.87, minD * 0.16);
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.30)'; ctx.lineWidth = 4.0;
+        ctx.setLineDash([24, 20]); ctx.stroke(); ctx.setLineDash([]);
+        // Center glossy frozen-lake drifting sheet
+        const lakeG = ctx.createRadialGradient(cx, cy, 20, cx, cy, cw * 0.32);
+        lakeG.addColorStop(0, '#72e0ff'); lakeG.addColorStop(0.72, '#38bdf8'); lakeG.addColorStop(1, '#bae6fd');
+        ctx.fillStyle = lakeG;
+        ctx.beginPath(); ctx.ellipse(cx, cy, cw * 0.30, ch * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.90)'; ctx.lineWidth = 6.0; ctx.stroke();
+        // Diagonal specular sheen & fracture veins across the frozen lake
+        ctx.strokeStyle = 'rgba(240, 253, 255, 0.56)'; ctx.lineWidth = 2.2;
         for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2;
-          ctx.strokeStyle = 'rgba(16, 240, 149, 0.26)'; ctx.lineWidth = 4.6;
-          ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * minD * 0.18, cy + Math.sin(a) * minD * 0.18);
-          ctx.lineTo(cx + Math.cos(a + 0.12) * cw * 0.48, cy + Math.sin(a - 0.1) * ch * 0.48); ctx.stroke();
+          const a = (k / 8) * Math.PI * 2 + 0.2;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * minD * 0.11, cy + Math.sin(a) * minD * 0.11);
+          ctx.lineTo(cx + Math.cos(a + 0.18) * cw * 0.26, cy + Math.sin(a + 0.18) * ch * 0.27);
+          ctx.stroke();
         }
-        ctx.strokeStyle = 'rgba(163, 247, 84, 0.30)'; ctx.lineWidth = 2.8;
-        ctx.beginPath(); ctx.ellipse(cx, cy, cw * 0.36, ch * 0.36, 0, 0, Math.PI * 2); ctx.stroke();
-      } else if (mapId === 'void_reactor') {
-        const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, cw * 0.65);
-        bg.addColorStop(0, '#1e0f38'); bg.addColorStop(1, '#090414');
+      } else if (mapId === 'desert_canyon') {
+        // Warm sunlit sandstone flagstones + terracotta canyon seams + outer golden sand-drift dunes
+        const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, cw * 0.72);
+        bg.addColorStop(0, '#dfa564'); bg.addColorStop(1, '#b8763e');
         ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
-        const r = 34, dx = r * 1.5, dy = r * Math.sqrt(3);
-        ctx.strokeStyle = 'rgba(168, 85, 247, 0.22)'; ctx.lineWidth = 1.6;
-        for (let row = -1; row <= Math.ceil(ch / dy) + 1; row++) {
-          for (let col = -1; col <= Math.ceil(cw / dx) + 1; col++) {
-            const hx = col * dx, hy = row * dy + (col % 2 ? dy * 0.5 : 0);
-            ctx.beginPath();
-            for (let k = 0; k < 6; k++) {
-              const a = (k * Math.PI) / 3;
-              const px = hx + Math.cos(a) * (r - 1.5), py = hy + Math.sin(a) * (r - 1.5);
-              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-            }
-            ctx.closePath(); ctx.stroke();
+        const stW = 64, stH = 48;
+        for (let r = 0; r < ch / stH; r++) {
+          const off = (r % 2) * (stW * 0.5);
+          for (let c = -1; c <= cw / stW; c++) {
+            const sh = hash2(c, r, 61);
+            ctx.fillStyle = sh > 0.55 ? 'rgba(248,205,146,0.24)' : 'rgba(148,72,30,0.16)';
+            ctx.fillRect(c * stW + off + 2, r * stH + 2, stW - 4, stH - 4);
           }
         }
-        for (const sx of [-1, 1]) {
-          for (const sy of [-1, 1]) {
-            ctx.strokeStyle = 'rgba(168, 85, 247, 0.42)'; ctx.lineWidth = 7;
-            ctx.beginPath(); ctx.moveTo(cx + sx * cw * 0.48, cy + sy * ch * 0.42); ctx.lineTo(cx + sx * cw * 0.12, cy + sy * ch * 0.12); ctx.stroke();
-            ctx.strokeStyle = 'rgba(56, 248, 255, 0.56)'; ctx.lineWidth = 2; ctx.stroke();
-          }
+        for (let i = 0; i < 1800; i++) {
+          const x = hash2(i, 1, 63) * cw, y = hash2(i, 2, 63) * ch, v = hash2(i, 3, 63);
+          ctx.fillStyle = v > 0.55 ? 'rgba(255,235,196,0.18)' : 'rgba(120,48,18,0.22)';
+          ctx.fillRect(x, y, 2.2, 1.8);
         }
-        ctx.strokeStyle = 'rgba(168, 85, 247, 0.52)'; ctx.lineWidth = 4.6;
-        ctx.beginPath(); ctx.arc(cx, cy, minD * 0.28, 0, Math.PI * 2); ctx.stroke();
-      } else {
-        // cyber_stadium: matte metallic asphalt panel seams + neon curbs & center ring
+        // Outer golden sand-drift patches with dune ripples
+        for (const [fx, fy, rot] of [[0.13, 0.15, -0.22], [0.87, 0.15, 0.22], [0.13, 0.85, 0.22], [0.87, 0.85, -0.22]]) {
+          ctx.save(); ctx.translate(cw * fx, ch * fy); ctx.rotate(rot);
+          const sg = ctx.createRadialGradient(0, 0, 8, 0, 0, cw * 0.16);
+          sg.addColorStop(0, 'rgba(248, 206, 134, 0.80)'); sg.addColorStop(1, 'rgba(222, 158, 86, 0.10)');
+          ctx.fillStyle = sg;
+          ctx.beginPath(); ctx.ellipse(0, 0, cw * 0.155, ch * 0.175, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 236, 194, 0.48)'; ctx.lineWidth = 2.6;
+          for (let w = -2; w <= 2; w++) {
+            ctx.beginPath(); ctx.moveTo(-cw * 0.095, w * 14); ctx.quadraticCurveTo(0, w * 14 - 8, cw * 0.095, w * 14); ctx.stroke();
+          }
+          ctx.restore();
+        }
+        traceRoundRect(ctx, cw * 0.055, ch * 0.065, cw * 0.89, ch * 0.87, minD * 0.12);
+        ctx.strokeStyle = 'rgba(124, 45, 18, 0.36)'; ctx.lineWidth = 4.0; ctx.stroke();
+      } else if (mapId === 'magma_keep') {
+        // Dark volcanic basalt stone tiles + stone bridge paving + glowing magma cracks
         const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, cw * 0.68);
-        bg.addColorStop(0, '#13203a'); bg.addColorStop(1, '#080e1b');
+        bg.addColorStop(0, '#2a2228'); bg.addColorStop(1, '#141015');
         ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
-        ctx.strokeStyle = 'rgba(0, 229, 255, 0.14)'; ctx.lineWidth = 1.6;
+        const bs = 64;
+        for (let r = 0; r < ch / bs; r++) {
+          for (let c = 0; c < cw / bs; c++) {
+            const sh = hash2(c, r, 23);
+            ctx.fillStyle = sh > 0.55 ? '#2f272d' : '#211b20';
+            ctx.fillRect(c * bs + 2, r * bs + 2, bs - 4, bs - 4);
+            ctx.strokeStyle = sh > 0.72 ? 'rgba(255, 98, 12, 0.34)' : 'rgba(10, 7, 10, 0.72)';
+            ctx.lineWidth = 2.0; ctx.strokeRect(c * bs + 2, r * bs + 2, bs - 4, bs - 4);
+          }
+        }
+        // Carved stone bridge approaches on all 4 cardinal crossings
+        ctx.fillStyle = 'rgba(78, 66, 74, 0.58)';
+        ctx.fillRect(cx - cw * 0.068, 0, cw * 0.136, ch * 0.16);
+        ctx.fillRect(cx - cw * 0.068, ch * 0.84, cw * 0.136, ch * 0.16);
+        ctx.fillRect(0, cy - ch * 0.075, cw * 0.15, ch * 0.15);
+        ctx.fillRect(cw * 0.85, cy - ch * 0.075, cw * 0.15, ch * 0.15);
+        ctx.strokeStyle = 'rgba(255, 130, 24, 0.44)'; ctx.lineWidth = 4.0;
+        ctx.strokeRect(26, 26, cw - 52, ch - 52);
+        ctx.beginPath(); ctx.arc(cx, cy, minD * 0.27, 0, Math.PI * 2); ctx.stroke();
+      } else if (mapId === 'neon_rooftop') {
+        // Sleek brushed metallic slate rooftop deck + diagonal neon ribbons + side corridor racing lanes
+        const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, cw * 0.68);
+        bg.addColorStop(0, '#232e42'); bg.addColorStop(1, '#121824');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.15)'; ctx.lineWidth = 1.8;
         for (let x = 0; x <= cw; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke(); }
         for (let y = 0; y <= ch; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke(); }
-        ctx.strokeStyle = 'rgba(0, 229, 255, 0.22)'; ctx.lineWidth = 3.2;
-        ctx.strokeRect(cw * 0.06, ch * 0.08, cw * 0.88, ch * 0.84);
-        ctx.strokeStyle = 'rgba(255, 47, 212, 0.20)';
-        ctx.strokeRect(cw * 0.12, ch * 0.16, cw * 0.76, ch * 0.68);
-        ctx.strokeStyle = 'rgba(0, 229, 255, 0.36)'; ctx.lineWidth = 4.0;
+        // Side corridor racing stripes
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.40)'; ctx.lineWidth = 4.2;
+        ctx.setLineDash([28, 22]);
+        ctx.beginPath(); ctx.moveTo(cw * 0.10, ch * 0.085); ctx.lineTo(cw * 0.90, ch * 0.085); ctx.moveTo(cw * 0.10, ch * 0.915); ctx.lineTo(cw * 0.90, ch * 0.915); ctx.stroke();
+        ctx.setLineDash([]);
+        // Diagonal glowing cyber attack lanes
+        ctx.strokeStyle = 'rgba(255, 47, 212, 0.34)'; ctx.lineWidth = 4.6;
+        ctx.beginPath(); ctx.moveTo(cw * 0.14, ch * 0.16); ctx.lineTo(cw * 0.86, ch * 0.84); ctx.stroke();
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.34)';
+        ctx.beginPath(); ctx.moveTo(cw * 0.86, ch * 0.16); ctx.lineTo(cw * 0.14, ch * 0.84); ctx.stroke();
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.44)'; ctx.lineWidth = 4.4;
         ctx.beginPath(); ctx.arc(cx, cy, minD * 0.26, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 47, 212, 0.30)'; ctx.lineWidth = 2.4;
+        ctx.strokeStyle = 'rgba(255, 47, 212, 0.36)'; ctx.lineWidth = 2.6;
         ctx.beginPath(); ctx.arc(cx, cy, minD * 0.31, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        // jungle_ruins: mossy weathered stone temple courtyard + carved center pillar ring + 4 mud/water pools
+        const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, cw * 0.70);
+        bg.addColorStop(0, '#5c6a51'); bg.addColorStop(1, '#394734');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
+        const fs = 64;
+        for (let r = 0; r < ch / fs; r++) {
+          for (let c = 0; c < cw / fs; c++) {
+            const sh = hash2(c, r, 47);
+            ctx.fillStyle = sh > 0.6 ? '#67755c' : sh > 0.3 ? '#55644c' : '#45543e';
+            ctx.fillRect(c * fs + 2, r * fs + 2, fs - 4, fs - 4);
+            ctx.strokeStyle = 'rgba(34, 108, 48, 0.50)'; ctx.lineWidth = 3.0;
+            ctx.strokeRect(c * fs + 2, r * fs + 2, fs - 4, fs - 4);
+          }
+        }
+        // Ancient temple carved stone-ring guideline
+        ctx.strokeStyle = 'rgba(234, 179, 8, 0.44)'; ctx.lineWidth = 5.0;
+        ctx.beginPath(); ctx.ellipse(cx, cy, cw * 0.205, ch * 0.275, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(134, 239, 172, 0.34)'; ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.ellipse(cx, cy, cw * 0.245, ch * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
+        // 4 shallow mud/water patches
+        for (const [mx, my, ang] of [[0.16, 0.24, -0.32], [0.84, 0.24, 0.32], [0.16, 0.76, 0.32], [0.84, 0.76, -0.32]]) {
+          ctx.save(); ctx.translate(cw * mx, ch * my); ctx.rotate(ang);
+          const mg = ctx.createRadialGradient(0, 0, 6, 0, 0, cw * 0.095);
+          mg.addColorStop(0, 'rgba(48, 68, 40, 0.90)'); mg.addColorStop(0.7, 'rgba(34, 64, 52, 0.76)'); mg.addColorStop(1, 'rgba(36, 70, 44, 0.08)');
+          ctx.fillStyle = mg;
+          ctx.beginPath(); ctx.ellipse(0, 0, cw * 0.088, ch * 0.105, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(134, 239, 172, 0.42)'; ctx.lineWidth = 2.6; ctx.stroke();
+          ctx.restore();
+        }
       }
 
       // Soft directional edge vignette so center playfield reads crisply
+      const isBrightMap = mapId === 'emerald_turf' || mapId === 'ice_glacier' || mapId === 'desert_canyon' || mapId === 'jungle_ruins';
       const vig = ctx.createRadialGradient(cx, cy, minD * 0.28, cx, cy, Math.max(cw, ch) * 0.68);
       vig.addColorStop(0, 'rgba(0,0,0,0)');
-      vig.addColorStop(1, mapId === 'emerald_turf' ? 'rgba(8,32,14,0.12)' : 'rgba(2,4,10,0.34)');
+      vig.addColorStop(1, mapId === 'emerald_turf' ? 'rgba(8,32,14,0.12)' : (isBrightMap ? 'rgba(10,18,24,0.14)' : 'rgba(2,4,10,0.32)'));
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, cw, ch);
 
@@ -2008,11 +2056,12 @@
       return this.trails[slot];
     }
 
-    _getSkyTexture(mapId) {
+    _getSkyTexture(rawMapId) {
+      const mapId = resolveMapId(rawMapId);
       if (mapId === 'emerald_turf' && this.sharedTex.daySky) return this.sharedTex.daySky;
       if (this.skyTexCache && this.skyTexCache.has(mapId)) return this.skyTexCache.get(mapId);
       const THREE = this.THREE;
-      const theme = MAP_LIGHTING[mapId] || MAP_LIGHTING.cyber_stadium;
+      const theme = MAP_LIGHTING[mapId] || MAP_LIGHTING.neon_rooftop;
       try {
         const cv = document.createElement('canvas');
         cv.width = 256; cv.height = 128;
@@ -2046,9 +2095,10 @@
       const THREE = this.THREE;
       if (!THREE.InstancedMesh) return;
       const isDay = mapId === 'emerald_turf';
-      const riserCol = isDay ? 0x3b4958 : (mapId === 'molten_foundry' ? 0x241612 : mapId === 'glacial_grid' ? 0x12304c : mapId === 'overgrown_dome' ? 0x112a1f : mapId === 'void_reactor' ? 0x190d34 : 0x121e38);
-      const deckCol = isDay ? 0x627385 : (mapId === 'molten_foundry' ? 0x422a21 : mapId === 'glacial_grid' ? 0x275780 : mapId === 'overgrown_dome' ? 0x1f4a37 : mapId === 'void_reactor' ? 0x2f1b5c : 0x22365e);
-      const lipCol = isDay ? 0x1c2530 : 0x070b14;
+      const isBrightStands = isDay || mapId === 'ice_glacier' || mapId === 'desert_canyon' || mapId === 'jungle_ruins';
+      const riserCol = isDay ? 0x3b4958 : (mapId === 'ice_glacier' ? 0x4b7496 : mapId === 'desert_canyon' ? 0x6e3a20 : mapId === 'magma_keep' ? 0x24181c : mapId === 'jungle_ruins' ? 0x394a36 : 0x162238);
+      const deckCol = isDay ? 0x627385 : (mapId === 'ice_glacier' ? 0x89bad8 : mapId === 'desert_canyon' ? 0xa8603a : mapId === 'magma_keep' ? 0x3b2a30 : mapId === 'jungle_ruins' ? 0x576b51 : 0x283858);
+      const lipCol = isBrightStands ? 0x1c2530 : 0x070b14;
       const railHex = hexToInt(theme.curbA, 0x00e5ff);
       const riserMat = new THREE.MeshStandardMaterial({ color: riserCol, roughness: 0.90, metalness: 0.08 });
       const deckMat = new THREE.MeshStandardMaterial({ color: deckCol, roughness: 0.78, metalness: 0.10 });
@@ -2312,13 +2362,16 @@
     _rebuildArena(arena) {
       const THREE = this.THREE;
       const b = arena.bounds;
-      const mapId = arena.mapId || 'emerald_turf';
+      const mapId = resolveMapId(arena.mapId);
       const theme = MAP_LIGHTING[mapId] || MAP_LIGHTING.emerald_turf;
       this.arenaTheme = DEFAULT_ARENA_THEME;
 
       this._clearGroup(this.mapGroup);
       this.boostMats = [];
       this.cornerTorches = [];
+      this.extraHazardTexs = [];
+      this.extraHazardMats = [];
+      this.mapParticles = null;
       this.crowdData = null;
       this._crowdAnimAccum = 0;
       this.pillarMeshes = [];
@@ -2351,13 +2404,113 @@
       const floorTex = this._getFloorTexture(mapId, b.width, b.height);
       const floorMat = new THREE.MeshStandardMaterial({
         map: floorTex,
-        roughness: mapId === 'glacial_grid' ? 0.34 : mapId === 'emerald_turf' ? 0.84 : 0.72,
-        metalness: mapId === 'cyber_stadium' ? 0.24 : mapId === 'glacial_grid' ? 0.18 : 0.06,
+        roughness: mapId === 'ice_glacier' ? 0.42 : mapId === 'emerald_turf' ? 0.84 : mapId === 'desert_canyon' ? 0.90 : mapId === 'neon_rooftop' ? 0.56 : 0.78,
+        metalness: mapId === 'neon_rooftop' ? 0.28 : mapId === 'ice_glacier' ? 0.14 : 0.06,
       });
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(b.width, b.height), floorMat);
       floor.rotation.x = -Math.PI * 0.5;
       floor.receiveShadow = true;
       this.mapGroup.add(floor);
+
+      // 3D Surface Zone Overlays (frozen lake on ICE GLACIER, sand drifts on DESERT CANYON, mud pools on JUNGLE RUINS)
+      if (mapId !== 'emerald_turf' && Array.isArray(arena.surfaceZones) && arena.surfaceZones.length > 0) {
+        for (const z of arena.surfaceZones) {
+          if (!z || z.shape !== 'ellipse') continue;
+          const zx = z.x - b.centerX, zz = z.y - b.centerY;
+          if (z.kind === 'ice') {
+            const iceMat = new THREE.MeshStandardMaterial({
+              color: 0x8be9ff, emissive: 0x1e88b8, emissiveIntensity: 0.14,
+              roughness: 0.08, metalness: 0.26, transparent: true, opacity: 0.44,
+            });
+            const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 36), iceMat);
+            disc.rotation.x = -Math.PI * 0.5;
+            disc.scale.set(z.rx, z.ry, 1);
+            disc.position.set(zx, 0.28, zz);
+            disc.receiveShadow = true;
+            this.mapGroup.add(disc);
+          } else if (z.kind === 'sand') {
+            const sandMat = new THREE.MeshStandardMaterial({
+              color: 0xe8b574, roughness: 0.96, metalness: 0.02, transparent: true, opacity: 0.52,
+            });
+            const patch = new THREE.Mesh(new THREE.CircleGeometry(1, 24), sandMat);
+            patch.rotation.x = -Math.PI * 0.5;
+            patch.rotation.z = -(z.angle || 0);
+            patch.scale.set(z.rx, z.ry, 1);
+            patch.position.set(zx, 0.24, zz);
+            patch.receiveShadow = true;
+            this.mapGroup.add(patch);
+          } else if (z.kind === 'mud') {
+            const bankMat = new THREE.MeshStandardMaterial({ color: 0x3b4d32, roughness: 0.94, metalness: 0.02 });
+            const bank = new THREE.Mesh(new THREE.CircleGeometry(1, 24), bankMat);
+            bank.rotation.x = -Math.PI * 0.5;
+            bank.rotation.z = -(z.angle || 0);
+            bank.scale.set(z.rx * 1.08, z.ry * 1.08, 1);
+            bank.position.set(zx, 0.20, zz);
+            bank.receiveShadow = true;
+            this.mapGroup.add(bank);
+            const mudMat = new THREE.MeshStandardMaterial({
+              color: 0x3a5a46, emissive: 0x10281c, emissiveIntensity: 0.14,
+              roughness: 0.14, metalness: 0.18, transparent: true, opacity: 0.82,
+            });
+            const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 24), mudMat);
+            pool.rotation.x = -Math.PI * 0.5;
+            pool.rotation.z = -(z.angle || 0);
+            pool.scale.set(z.rx, z.ry, 1);
+            pool.position.set(zx, 0.34, zz);
+            pool.receiveShadow = true;
+            this.mapGroup.add(pool);
+          }
+        }
+      }
+
+      // 3D Recessed Lava Channels (MAGMA KEEP multi-island / bridge channels — empty on EMERALD TURF)
+      if (mapId !== 'emerald_turf' && Array.isArray(arena.extraHazards) && arena.extraHazards.length > 0) {
+        const rimMat = new THREE.MeshStandardMaterial({ color: 0x1c1418, roughness: 0.88, metalness: 0.18 });
+        const glowEdgeMat = new THREE.MeshStandardMaterial({ color: 0xff7b1c, emissive: 0xff4500, emissiveIntensity: 0.72, roughness: 0.4 });
+        const bridgeCurbMat = new THREE.MeshStandardMaterial({ color: 0x453942, roughness: 0.78, metalness: 0.22 });
+        for (const hz of arena.extraHazards) {
+          const hx = hz.x + hz.w * 0.5 - b.centerX;
+          const hzPos = hz.y + hz.h * 0.5 - b.centerY;
+          const rim = new THREE.Mesh(new THREE.BoxGeometry(hz.w + 10, 3.0, hz.h + 10), rimMat);
+          rim.position.set(hx, 0.8, hzPos);
+          rim.receiveShadow = true;
+          this.mapGroup.add(rim);
+          const lavaTex = this.sharedTex && this.sharedTex.lava ? this.sharedTex.lava.clone() : null;
+          if (lavaTex) {
+            lavaTex.needsUpdate = true;
+            lavaTex.wrapS = lavaTex.wrapT = THREE.RepeatWrapping;
+            lavaTex.repeat.set(Math.max(1, hz.w / 64), Math.max(1, hz.h / 64));
+            this.extraHazardTexs.push(lavaTex);
+          }
+          const lavaMat = new THREE.MeshStandardMaterial({
+            color: 0xff6200,
+            map: lavaTex || undefined,
+            emissive: 0xff4800,
+            emissiveMap: lavaTex || undefined,
+            emissiveIntensity: 1.25,
+            roughness: 0.32,
+          });
+          this.extraHazardMats.push(lavaMat);
+          const plane = new THREE.Mesh(new THREE.PlaneGeometry(hz.w, hz.h), lavaMat);
+          plane.rotation.x = -Math.PI * 0.5;
+          plane.position.set(hx, 2.42, hzPos);
+          this.mapGroup.add(plane);
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(hz.w + 4, 0.8, hz.h + 4), glowEdgeMat);
+          trim.position.set(hx, 1.95, hzPos);
+          this.mapGroup.add(trim);
+          // Stone bridge abutment posts at both ends of each lava channel
+          const horiz = hz.w >= hz.h;
+          const postPts = horiz
+            ? [[hx - hz.w * 0.5 - 4, hzPos - hz.h * 0.5 - 4], [hx - hz.w * 0.5 - 4, hzPos + hz.h * 0.5 + 4], [hx + hz.w * 0.5 + 4, hzPos - hz.h * 0.5 - 4], [hx + hz.w * 0.5 + 4, hzPos + hz.h * 0.5 + 4]]
+            : [[hx - hz.w * 0.5 - 4, hzPos - hz.h * 0.5 - 4], [hx + hz.w * 0.5 + 4, hzPos - hz.h * 0.5 - 4], [hx - hz.w * 0.5 - 4, hzPos + hz.h * 0.5 + 4], [hx + hz.w * 0.5 + 4, hzPos + hz.h * 0.5 + 4]];
+          for (const [px, pz] of postPts) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(8, 7, 8), bridgeCurbMat);
+            post.position.set(px, 3.5, pz);
+            post.castShadow = true;
+            this.mapGroup.add(post);
+          }
+        }
+      }
 
       // Vibrant stylized sky gradient dome across ALL 6 maps (replaces flat dark horizons)
       const skyTex = this._getSkyTexture(mapId);
@@ -2507,7 +2660,7 @@
         this.cornerTorches.push({ group: tg, flame: fPivot, outerMat, coreMat, halo, idx: i });
       }
 
-      // Map-specific solid 3D pillars / tree stumps / crystals
+      // Map-specific solid 3D pillars / tree stumps / crystals / canyon rocks / obsidian / temple columns
       for (const p of arena.pillars || []) {
         const px = p.x - b.centerX, pz = p.y - b.centerY;
         const g = new THREE.Group();
@@ -2529,24 +2682,67 @@
         } else if (p.isCrystal) {
           const h = 42;
           const cryMat = new THREE.MeshStandardMaterial({
-            color: 0x93e9ff, emissive: 0x1a84b8, emissiveIntensity: 0.36, roughness: 0.16, metalness: 0.25, transparent: true, opacity: 0.86,
+            color: 0x9beaff, emissive: 0x2ca4db, emissiveIntensity: 0.30, roughness: 0.14, metalness: 0.22, transparent: true, opacity: 0.84,
           });
-          const cry = new THREE.Mesh(new THREE.CylinderGeometry(p.radius * 0.72, p.radius * 1.02, h, 6), cryMat);
+          const cry = new THREE.Mesh(new THREE.CylinderGeometry(p.radius * 0.74, p.radius * 1.02, h, 6), cryMat);
           cry.position.y = h * 0.5;
           cry.castShadow = true; cry.receiveShadow = true;
           g.add(cry);
-          const tip = new THREE.Mesh(new THREE.ConeGeometry(p.radius * 0.72, 16, 6), cryMat);
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(p.radius * 0.74, 16, 6), cryMat);
           tip.position.y = h + 8;
           g.add(tip);
-          const sh = new THREE.Mesh(new THREE.PlaneGeometry(p.radius * 3.1, p.radius * 3.1), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.68, depthWrite: false }));
+          const sh = new THREE.Mesh(new THREE.PlaneGeometry(p.radius * 3.1, p.radius * 3.1), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.58, depthWrite: false }));
           sh.rotation.x = -Math.PI * 0.5; sh.position.y = 0.25;
           g.add(sh);
+        } else if (p.isCanyonRock) {
+          // Layered terracotta canyon sandstone mesa pillar
+          const h = 34;
+          const baseMat = new THREE.MeshStandardMaterial({ color: 0xa84c27, roughness: 0.92, metalness: 0.03 });
+          const midMat = new THREE.MeshStandardMaterial({ color: 0xc96b3b, roughness: 0.88, metalness: 0.03 });
+          const capMat = new THREE.MeshStandardMaterial({ color: 0xe39b5e, roughness: 0.86, metalness: 0.02 });
+          const low = new THREE.Mesh(new THREE.CylinderGeometry(p.radius * 0.98, p.radius * 1.12, h * 0.48, 8), baseMat);
+          low.position.y = h * 0.24; low.castShadow = true; low.receiveShadow = true; g.add(low);
+          const mid = new THREE.Mesh(new THREE.CylinderGeometry(p.radius * 0.86, p.radius * 0.96, h * 0.36, 8), midMat);
+          mid.position.y = h * 0.66; mid.castShadow = true; mid.receiveShadow = true; g.add(mid);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(p.radius * 0.94, p.radius * 0.82, h * 0.20, 8), capMat);
+          cap.position.y = h * 0.92; cap.castShadow = true; g.add(cap);
+          const sh = new THREE.Mesh(new THREE.PlaneGeometry(p.radius * 3.2, p.radius * 3.2), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.66, depthWrite: false }));
+          sh.rotation.x = -Math.PI * 0.5; sh.position.y = 0.25; g.add(sh);
+        } else if (p.isObsidian) {
+          // Jagged volcanic dark obsidian obelisk with molten orange vein ring
+          const h = 40;
+          const obsMat = new THREE.MeshStandardMaterial({ color: 0x221822, roughness: 0.34, metalness: 0.45 });
+          const veinMat = new THREE.MeshStandardMaterial({ color: 0xff7b1c, emissive: 0xff4500, emissiveIntensity: 1.05, roughness: 0.3 });
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(p.radius * 0.78, p.radius * 1.06, h, 6), obsMat);
+          body.position.y = h * 0.5; body.castShadow = true; body.receiveShadow = true; g.add(body);
+          const peak = new THREE.Mesh(new THREE.ConeGeometry(p.radius * 0.78, 12, 6), obsMat);
+          peak.position.y = h + 6; peak.castShadow = true; g.add(peak);
+          const band = new THREE.Mesh(new THREE.TorusGeometry(p.radius * 0.90, 1.9, 6, 6), veinMat);
+          band.rotation.x = Math.PI * 0.5; band.position.y = h * 0.55; g.add(band);
+          const sh = new THREE.Mesh(new THREE.PlaneGeometry(p.radius * 3.2, p.radius * 3.2), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.76, depthWrite: false }));
+          sh.rotation.x = -Math.PI * 0.5; sh.position.y = 0.25; g.add(sh);
+        } else if (p.isTempleStone) {
+          // Weathered ancient stone temple ring column with stepped plinth, mossy band & carved capital
+          const h = 36;
+          const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6c7461, roughness: 0.90, metalness: 0.04 });
+          const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x4b5443, roughness: 0.92, metalness: 0.04 });
+          const mossMat = new THREE.MeshStandardMaterial({ color: 0x2f8544, roughness: 0.88 });
+          const plinth = new THREE.Mesh(new THREE.BoxGeometry(p.radius * 2.1, 6, p.radius * 2.1), darkStoneMat);
+          plinth.position.y = 3; plinth.castShadow = true; plinth.receiveShadow = true; g.add(plinth);
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(p.radius * 0.82, p.radius * 0.92, h - 10, 12), stoneMat);
+          shaft.position.y = 6 + (h - 10) * 0.5; shaft.castShadow = true; shaft.receiveShadow = true; g.add(shaft);
+          const capital = new THREE.Mesh(new THREE.BoxGeometry(p.radius * 2.15, 5.5, p.radius * 2.15), stoneMat);
+          capital.position.y = h - 1.5; capital.castShadow = true; g.add(capital);
+          const mossRing = new THREE.Mesh(new THREE.TorusGeometry(p.radius * 0.88, 2.2, 6, 14), mossMat);
+          mossRing.rotation.x = Math.PI * 0.5; mossRing.position.y = h - 6; g.add(mossRing);
+          const sh = new THREE.Mesh(new THREE.PlaneGeometry(p.radius * 3.2, p.radius * 3.2), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.70, depthWrite: false }));
+          sh.rotation.x = -Math.PI * 0.5; sh.position.y = 0.25; g.add(sh);
         } else {
           const h = 30;
           const rimCol = hexToInt(p.color, 0x00e5ff);
           const pMat = new THREE.MeshStandardMaterial({
-            color: mapId === 'molten_foundry' ? 0x3b2c25 : mapId === 'overgrown_dome' ? 0x244234 : mapId === 'void_reactor' ? 0x2d174c : 0x1f3254,
-            roughness: 0.46, metalness: 0.42,
+            color: mapId === 'neon_rooftop' ? 0x222d42 : 0x1f3254,
+            roughness: 0.42, metalness: 0.48,
           });
           const body = new THREE.Mesh(new THREE.CylinderGeometry(p.radius * 0.96, p.radius * 1.04, h, 18), pMat);
           body.position.y = h * 0.5;
@@ -2563,7 +2759,7 @@
         this.pillarMeshes.push({ data: p, group: g });
       }
 
-      // Angled capsule barriers (glacial / void_reactor)
+      // Angled bumper / capsule barriers (NEON ROOFTOP diagonal deflectors)
       for (const ap of arena.angledPillars || []) {
         const len = Math.hypot(ap.bx - ap.ax, ap.by - ap.ay);
         const midX = (ap.ax + ap.bx) * 0.5 - b.centerX;
@@ -2571,13 +2767,13 @@
         const g = new THREE.Group();
         g.position.set(midX, 0, midZ);
         g.rotation.y = -ap.angle;
-        const rimCol = hexToInt(ap.color, 0xa855f7);
-        const mat = new THREE.MeshStandardMaterial({ color: mapId === 'glacial_grid' ? 0x5cc5ea : 0x3a1c5e, roughness: 0.4, metalness: 0.35 });
+        const rimCol = hexToInt(ap.color, 0x00e5ff);
+        const mat = new THREE.MeshStandardMaterial({ color: mapId === 'ice_glacier' ? 0x8be4ff : 0x243147, roughness: 0.36, metalness: 0.44 });
         const box = new THREE.Mesh(new THREE.BoxGeometry(len + ap.radius * 2, 24, ap.radius * 2), mat);
         box.position.y = 12;
         box.castShadow = true; box.receiveShadow = true;
         g.add(box);
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(len + ap.radius * 1.9, 2.5, ap.radius * 2.08), new THREE.MeshStandardMaterial({ color: rimCol, emissive: rimCol, emissiveIntensity: 0.85 }));
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(len + ap.radius * 1.9, 2.6, ap.radius * 2.08), new THREE.MeshStandardMaterial({ color: rimCol, emissive: rimCol, emissiveIntensity: 0.88 }));
         trim.position.y = 24.5;
         g.add(trim);
         const apSh = new THREE.Mesh(new THREE.PlaneGeometry(len + ap.radius * 3.2, ap.radius * 3.2), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.68, depthWrite: false }));
@@ -2587,7 +2783,7 @@
         this.angledMeshes.push({ data: ap, group: g });
       }
 
-      // Map-specific solid barriers (including fallen wooden tree logs on EMERALD TURF!)
+      // Map-specific solid barriers (fallen logs on EMERALD TURF untouched; bespoke styles for Maps 1-5)
       for (const br of arena.barriers || []) {
         const cx = br.x + br.w * 0.5 - b.centerX;
         const cz = br.y + br.h * 0.5 - b.centerY;
@@ -2612,40 +2808,69 @@
           const sh = new THREE.Mesh(new THREE.PlaneGeometry(br.w + 22, br.h + 22), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.72, depthWrite: false }));
           sh.rotation.x = -Math.PI * 0.5; sh.position.y = 0.25;
           g.add(sh);
-        } else {
+        } else if (br.style === 'ice_block') {
           const h = 26;
-          let mat;
-          if (br.style === 'hazard') {
-            mat = new THREE.MeshStandardMaterial({ map: this.sharedTex.hazard, roughness: 0.58, metalness: 0.34 });
-          } else if (br.style === 'moss') {
-            mat = new THREE.MeshStandardMaterial({ color: 0x264836, roughness: 0.86, metalness: 0.08 });
-          } else {
-            mat = new THREE.MeshStandardMaterial({ color: 0x1a2e4f, roughness: 0.48, metalness: 0.42 });
-          }
-          const body = new THREE.Mesh(new THREE.BoxGeometry(br.w, h, br.h), mat);
-          body.position.y = h * 0.5;
-          body.castShadow = true; body.receiveShadow = true;
-          g.add(body);
+          const iceMat = new THREE.MeshStandardMaterial({ color: 0xa6ecff, emissive: 0x2b9ed4, emissiveIntensity: 0.18, roughness: 0.14, metalness: 0.22, transparent: true, opacity: 0.84 });
+          const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.86, metalness: 0.02 });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(br.w, h, br.h), iceMat);
+          body.position.y = h * 0.5; body.castShadow = true; body.receiveShadow = true; g.add(body);
+          const snowCap = new THREE.Mesh(new THREE.BoxGeometry(br.w * 0.96, 3.8, br.h * 0.96), snowCapMat);
+          snowCap.position.y = h + 1.8; snowCap.receiveShadow = true; g.add(snowCap);
+          const bSh = new THREE.Mesh(new THREE.PlaneGeometry(br.w + 20, br.h + 20), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.54, depthWrite: false }));
+          bSh.rotation.x = -Math.PI * 0.5; bSh.position.y = 0.25; g.add(bSh);
+        } else if (br.style === 'sandstone') {
+          const h = 28;
+          const wallM = new THREE.MeshStandardMaterial({ color: 0xb55930, roughness: 0.92, metalness: 0.03 });
+          const capM = new THREE.MeshStandardMaterial({ color: 0xdca064, roughness: 0.86, metalness: 0.02 });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(br.w, h, br.h), wallM);
+          body.position.y = h * 0.5; body.castShadow = true; body.receiveShadow = true; g.add(body);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(br.w * 1.03, 4.2, br.h * 1.03), capM);
+          cap.position.y = h + 2.0; cap.castShadow = true; g.add(cap);
+          const bSh = new THREE.Mesh(new THREE.PlaneGeometry(br.w + 22, br.h + 22), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.66, depthWrite: false }));
+          bSh.rotation.x = -Math.PI * 0.5; bSh.position.y = 0.25; g.add(bSh);
+        } else if (br.style === 'obsidian') {
+          const h = 25;
+          const obsM = new THREE.MeshStandardMaterial({ color: 0x261d26, roughness: 0.44, metalness: 0.38 });
+          const glowM = new THREE.MeshStandardMaterial({ color: 0xff7b1c, emissive: 0xff4500, emissiveIntensity: 0.85, roughness: 0.3 });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(br.w, h, br.h), obsM);
+          body.position.y = h * 0.5; body.castShadow = true; body.receiveShadow = true; g.add(body);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(br.w * 0.96, 2.8, br.h * 0.96), glowM);
+          cap.position.y = h + 1.4; g.add(cap);
+          const bSh = new THREE.Mesh(new THREE.PlaneGeometry(br.w + 22, br.h + 22), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.74, depthWrite: false }));
+          bSh.rotation.x = -Math.PI * 0.5; bSh.position.y = 0.25; g.add(bSh);
+        } else if (br.style === 'ruin_stone') {
+          const h = 26;
+          const stM = new THREE.MeshStandardMaterial({ color: 0x5c6652, roughness: 0.92, metalness: 0.04 });
+          const mossM = new THREE.MeshStandardMaterial({ color: 0x2f8544, roughness: 0.88 });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(br.w, h, br.h), stM);
+          body.position.y = h * 0.5; body.castShadow = true; body.receiveShadow = true; g.add(body);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(br.w * 1.02, 3.6, br.h * 1.02), mossM);
+          cap.position.y = h + 1.8; g.add(cap);
+          const bSh = new THREE.Mesh(new THREE.PlaneGeometry(br.w + 22, br.h + 22), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.68, depthWrite: false }));
+          bSh.rotation.x = -Math.PI * 0.5; bSh.position.y = 0.25; g.add(bSh);
+        } else {
+          // NEON ROOFTOP sleek metallic bumper barriers
+          const h = 24;
+          const body = new THREE.Mesh(new THREE.BoxGeometry(br.w, h, br.h), new THREE.MeshStandardMaterial({ color: 0x222e42, roughness: 0.38, metalness: 0.54 }));
+          body.position.y = h * 0.5; body.castShadow = true; body.receiveShadow = true; g.add(body);
           const rimCol = hexToInt(br.color, 0x00e5ff);
           const cap = new THREE.Mesh(
-            new THREE.BoxGeometry(br.w * 0.96, 2.6, br.h * 0.96),
-            new THREE.MeshStandardMaterial({ color: br.style === 'moss' ? 0x3ba86b : rimCol, emissive: rimCol, emissiveIntensity: br.style === 'moss' ? 0.25 : 0.6, roughness: 0.4 })
+            new THREE.BoxGeometry(br.w * 0.98, 2.8, br.h * 0.98),
+            new THREE.MeshStandardMaterial({ color: rimCol, emissive: rimCol, emissiveIntensity: 0.78, roughness: 0.3 })
           );
-          cap.position.y = h + 1.3;
-          g.add(cap);
+          cap.position.y = h + 1.4; g.add(cap);
           const bSh = new THREE.Mesh(new THREE.PlaneGeometry(br.w + 22, br.h + 22), new THREE.MeshBasicMaterial({ map: this.sharedTex.shadow, transparent: true, opacity: 0.68, depthWrite: false }));
-          bSh.rotation.x = -Math.PI * 0.5; bSh.position.y = 0.25;
-          g.add(bSh);
+          bSh.rotation.x = -Math.PI * 0.5; bSh.position.y = 0.25; g.add(bSh);
         }
         this.mapGroup.add(g);
         this.barrierMeshes.push({ data: br, group: g });
       }
 
-      // Stylized outdoor decorative corner trees & outer perimeter park trees (outside curb)
-      if (mapId === 'emerald_turf' || mapId === 'overgrown_dome') {
+      // Stylized outdoor decorative trees & perimeter props (EMERALD TURF kept 100% untouched; bespoke worlds for Maps 1-5)
+      if (mapId === 'emerald_turf') {
         const trunkMat = new THREE.MeshStandardMaterial({ map: this.sharedTex.bark, roughness: 0.94 });
-        const leafMatA = new THREE.MeshStandardMaterial({ color: mapId === 'emerald_turf' ? 0x1f8536 : 0x1b5e46, roughness: 0.88 });
-        const leafMatB = new THREE.MeshStandardMaterial({ color: mapId === 'emerald_turf' ? 0x36ab44 : 0x247353, roughness: 0.88 });
+        const leafMatA = new THREE.MeshStandardMaterial({ color: 0x1f8536, roughness: 0.88 });
+        const leafMatB = new THREE.MeshStandardMaterial({ color: 0x36ab44, roughness: 0.88 });
         const addTree = (tx, tz, rad, height = 26, tiered = false) => {
           const tg = new THREE.Group();
           tg.position.set(tx, 0, tz);
@@ -2665,24 +2890,301 @@
         for (const t of arena.trees || []) {
           addTree(t.x - b.centerX, t.y - b.centerY, Math.max(14, t.radius * 0.82), 26, false);
         }
-        if (mapId === 'emerald_turf') {
-          const hwA = b.width * 0.5 + 48;
-          const hhA = b.height * 0.5 + 48;
-          const outerTrees = [
-            [-hwA, -hhA + 20, 26, 34], [-hwA + 160, -hhA - 2, 22, 30], [hwA - 160, -hhA - 2, 24, 32], [hwA, -hhA + 20, 27, 36],
-            [-hwA, hhA - 20, 25, 32], [hwA, hhA - 20, 26, 34],
-            [-hwA - 10, -b.height * 0.22, 23, 30], [-hwA - 10, b.height * 0.24, 24, 32],
-            [hwA + 10, -b.height * 0.24, 24, 30], [hwA + 10, b.height * 0.22, 23, 32],
-            [-b.width * 0.24, -hhA - 6, 20, 28], [b.width * 0.24, -hhA - 6, 21, 28],
-            [-b.width * 0.12, hhA + 2, 20, 26], [b.width * 0.12, hhA + 2, 22, 28],
-          ];
-          for (const [tx, tz, tr, th] of outerTrees) addTree(tx, tz, tr, th, true);
-        }
+        const hwA = b.width * 0.5 + 48;
+        const hhA = b.height * 0.5 + 48;
+        const outerTrees = [
+          [-hwA, -hhA + 20, 26, 34], [-hwA + 160, -hhA - 2, 22, 30], [hwA - 160, -hhA - 2, 24, 32], [hwA, -hhA + 20, 27, 36],
+          [-hwA, hhA - 20, 25, 32], [hwA, hhA - 20, 26, 34],
+          [-hwA - 10, -b.height * 0.22, 23, 30], [-hwA - 10, b.height * 0.24, 24, 32],
+          [hwA + 10, -b.height * 0.24, 24, 30], [hwA + 10, b.height * 0.22, 23, 32],
+          [-b.width * 0.24, -hhA - 6, 20, 28], [b.width * 0.24, -hhA - 6, 21, 28],
+          [-b.width * 0.12, hhA + 2, 20, 26], [b.width * 0.12, hhA + 2, 22, 28],
+        ];
+        for (const [tx, tz, tr, th] of outerTrees) addTree(tx, tz, tr, th, true);
+      } else {
+        this._buildMapWorldProps3D(b, mapId, arena);
+        this._buildMapParticles3D(b, mapId);
       }
 
       this.currentMapId = mapId;
       this.currentBoundsKey = `${Math.round(b.width)}x${Math.round(b.height)}`;
       this.currentDangerKey = '';
+    }
+
+    _buildMapWorldProps3D(b, mapId, arena) {
+      const THREE = this.THREE;
+      const hwA = b.width * 0.5 + 46;
+      const hhA = b.height * 0.5 + 46;
+      if (mapId === 'ice_glacier') {
+        // Outer sculpted snowbanks + snow-covered alpine pine trees
+        const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.88, metalness: 0.02 });
+        const pineMat = new THREE.MeshStandardMaterial({ color: 0x1b5e4a, roughness: 0.88 });
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.94 });
+        const bankPositions = [
+          [-hwA + 80, -hhA + 12, 46], [0, -hhA + 8, 54], [hwA - 80, -hhA + 12, 48],
+          [-hwA + 90, hhA - 12, 44], [hwA - 90, hhA - 12, 46],
+          [-hwA + 10, 0, 48], [hwA - 10, 0, 48],
+        ];
+        for (const [bx, bz, br] of bankPositions) {
+          const mound = new THREE.Mesh(new THREE.SphereGeometry(br, 10, 8), snowMat);
+          mound.scale.set(1.5, 0.36, 1.0);
+          mound.position.set(bx, br * 0.12, bz);
+          mound.receiveShadow = true;
+          this.mapGroup.add(mound);
+        }
+        const pineSpots = [
+          [-hwA, -hhA + 18, 22], [-hwA + 170, -hhA - 2, 19], [hwA - 170, -hhA - 2, 20], [hwA, -hhA + 18, 23],
+          [-hwA, hhA - 18, 21], [hwA, hhA - 18, 22], [-hwA - 8, -b.height * 0.24, 19], [-hwA - 8, b.height * 0.24, 20],
+          [hwA + 8, -b.height * 0.24, 20], [hwA + 8, b.height * 0.24, 19],
+        ];
+        for (const [px, pz, rad] of pineSpots) {
+          const pg = new THREE.Group();
+          pg.position.set(px, 0, pz);
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.18, rad * 0.26, 22, 7), trunkMat);
+          tr.position.y = 11; pg.add(tr);
+          for (let tier = 0; tier < 3; tier++) {
+            const rT = rad * (1.0 - tier * 0.24);
+            const yT = 26 + tier * 15;
+            const c = new THREE.Mesh(new THREE.ConeGeometry(rT, 22, 8), pineMat);
+            c.position.y = yT; c.castShadow = true; pg.add(c);
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(rT * 0.66, 10, 8), snowMat);
+            cap.position.y = yT + 7; pg.add(cap);
+          }
+          this.mapGroup.add(pg);
+        }
+      } else if (mapId === 'desert_canyon') {
+        // Terracotta boulders/mesas + iconic green saguaro cacti lining outer canyon rim
+        const rockMatA = new THREE.MeshStandardMaterial({ color: 0xb8592e, roughness: 0.92 });
+        const rockMatB = new THREE.MeshStandardMaterial({ color: 0xd68549, roughness: 0.90 });
+        const cactusMat = new THREE.MeshStandardMaterial({ color: 0x2f8544, roughness: 0.82 });
+        const rocks = [
+          [-hwA - 6, -hhA + 22, 30], [hwA + 6, -hhA + 22, 32], [-hwA - 6, hhA - 22, 28], [hwA + 6, hhA - 22, 30],
+          [-b.width * 0.22, -hhA - 4, 24], [b.width * 0.22, -hhA - 4, 26],
+        ];
+        for (let i = 0; i < rocks.length; i++) {
+          const [rx, rz, rr] = rocks[i];
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), i % 2 === 0 ? rockMatA : rockMatB);
+          rock.scale.set(1.25, 0.78, 1.05);
+          rock.position.set(rx, rr * 0.42, rz);
+          rock.castShadow = true;
+          this.mapGroup.add(rock);
+        }
+        const cacti = [
+          [-hwA + 150, -hhA - 2], [hwA - 150, -hhA - 2], [-hwA - 8, -b.height * 0.18], [-hwA - 8, b.height * 0.22],
+          [hwA + 8, -b.height * 0.22], [hwA + 8, b.height * 0.18], [-b.width * 0.14, hhA + 2], [b.width * 0.14, hhA + 2],
+        ];
+        for (let i = 0; i < cacti.length; i++) {
+          const [cx, cz] = cacti[i];
+          const cg = new THREE.Group();
+          cg.position.set(cx, 0, cz);
+          cg.rotation.y = i * 1.1;
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6.2, 40, 8), cactusMat);
+          stem.position.y = 20; stem.castShadow = true; cg.add(stem);
+          const armL = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.2, 16, 7), cactusMat);
+          armL.position.set(-9, 25, 0); cg.add(armL);
+          const jL = new THREE.Mesh(new THREE.BoxGeometry(9, 4.5, 4.5), cactusMat);
+          jL.position.set(-5, 19, 0); cg.add(jL);
+          const armR = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.0, 14, 7), cactusMat);
+          armR.position.set(9, 29, 0); cg.add(armR);
+          const jR = new THREE.Mesh(new THREE.BoxGeometry(9, 4.5, 4.5), cactusMat);
+          jR.position.set(5, 24, 0); cg.add(jR);
+          this.mapGroup.add(cg);
+        }
+      } else if (mapId === 'magma_keep') {
+        // Jagged outer volcanic obsidian rock spires framing the fortress caldera
+        const spireMat = new THREE.MeshStandardMaterial({ color: 0x201720, roughness: 0.46, metalness: 0.34 });
+        const lavaCrackMat = new THREE.MeshStandardMaterial({ color: 0xff6d00, emissive: 0xff3d00, emissiveIntensity: 0.95 });
+        const spires = [
+          [-hwA - 4, -hhA + 18, 22, 68], [hwA + 4, -hhA + 18, 24, 74], [-hwA - 4, hhA - 18, 22, 64], [hwA + 4, hhA - 18, 24, 70],
+          [-b.width * 0.24, -hhA - 6, 18, 56], [b.width * 0.24, -hhA - 6, 19, 58],
+          [-hwA - 10, -b.height * 0.24, 18, 52], [hwA + 10, b.height * 0.24, 18, 54],
+        ];
+        for (const [sx, sz, sr, sh] of spires) {
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(sr, sh, 6), spireMat);
+          sp.position.set(sx, sh * 0.48, sz); sp.castShadow = true;
+          this.mapGroup.add(sp);
+          const glow = new THREE.Mesh(new THREE.TorusGeometry(sr * 0.72, 1.5, 5, 6), lavaCrackMat);
+          glow.rotation.x = Math.PI * 0.5; glow.position.set(sx, 8, sz);
+          this.mapGroup.add(glow);
+        }
+      } else if (mapId === 'neon_rooftop') {
+        // Dramatic 3D City Skyline backdrop rising beyond the stadium stands!
+        if (!this.sharedTex.skylineWin) {
+          const cv = document.createElement('canvas');
+          cv.width = 128; cv.height = 256;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#0e172a'; ctx.fillRect(0, 0, 128, 256);
+          for (let y = 10; y < 246; y += 16) {
+            for (let x = 8; x < 120; x += 16) {
+              const lit = hash2(x, y, 91);
+              if (lit > 0.36) {
+                ctx.fillStyle = lit > 0.82 ? '#ff49b0' : lit > 0.58 ? '#38bdf8' : '#fef08a';
+                ctx.fillRect(x, y, 9, 8);
+              } else {
+                ctx.fillStyle = '#18243d';
+                ctx.fillRect(x, y, 9, 8);
+              }
+            }
+          }
+          this.sharedTex.skylineWin = this._configureTex(new THREE.CanvasTexture(cv), 1, 2, true);
+        }
+        const bldgMat = new THREE.MeshStandardMaterial({
+          map: this.sharedTex.skylineWin,
+          emissiveMap: this.sharedTex.skylineWin,
+          emissive: 0x88ccff,
+          emissiveIntensity: 0.48,
+          roughness: 0.5, metalness: 0.35,
+        });
+        const spireGlowC = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+        const spireGlowM = new THREE.MeshBasicMaterial({ color: 0xff2fd4 });
+        const ringX = b.width * 0.5 + 310;
+        const ringZ = b.height * 0.5 + 310;
+        const towers = [];
+        for (let i = -3; i <= 3; i++) {
+          towers.push([i * (b.width * 0.26), -ringZ - (Math.abs(i) % 2) * 55, 110, 260 + ((i + 5) % 3) * 110, 110]);
+          towers.push([i * (b.width * 0.26), ringZ + (Math.abs(i) % 2) * 55, 110, 240 + ((i + 4) % 3) * 95, 110]);
+        }
+        for (let j = -2; j <= 2; j++) {
+          towers.push([-ringX - (Math.abs(j) % 2) * 45, j * (b.height * 0.32), 110, 250 + ((j + 3) % 3) * 105, 110]);
+          towers.push([ringX + (Math.abs(j) % 2) * 45, j * (b.height * 0.32), 110, 250 + ((j + 4) % 3) * 100, 110]);
+        }
+        for (let i = 0; i < towers.length; i++) {
+          const [tx, tz, tw, th, td] = towers[i];
+          const box = new THREE.Mesh(new THREE.BoxGeometry(tw, th, td), bldgMat);
+          box.position.set(tx, th * 0.5 - 30, tz);
+          this.mapGroup.add(box);
+          const ant = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.5, 42, 5), i % 2 === 0 ? spireGlowC : spireGlowM);
+          ant.position.set(tx, th - 10, tz);
+          this.mapGroup.add(ant);
+        }
+      } else if (mapId === 'jungle_ruins') {
+        // Lush tropical rainforest trees + perimeter hanging vines along the courtyard walls
+        const trunkMat = new THREE.MeshStandardMaterial({ map: this.sharedTex.bark, roughness: 0.94 });
+        const leafMatA = new THREE.MeshStandardMaterial({ color: 0x16803d, roughness: 0.84 });
+        const leafMatB = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.84 });
+        const vineMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.86 });
+        const addJungleTree = (tx, tz, rad, height = 34) => {
+          const tg = new THREE.Group();
+          tg.position.set(tx, 0, tz);
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.22, rad * 0.36, height, 8), trunkMat);
+          tr.position.y = height * 0.5; tr.castShadow = true; tg.add(tr);
+          const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * 1.08, 0), leafMatA);
+          crown.scale.set(1.25, 0.72, 1.25);
+          crown.position.y = height + rad * 0.4; crown.castShadow = true; tg.add(crown);
+          const topCrown = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * 0.72, 0), leafMatB);
+          topCrown.position.y = height + rad * 0.98; tg.add(topCrown);
+          this.mapGroup.add(tg);
+        };
+        for (const t of arena.trees || []) {
+          addJungleTree(t.x - b.centerX, t.y - b.centerY, Math.max(14, t.radius * 0.80), 28);
+        }
+        const outerJungle = [
+          [-hwA, -hhA + 18, 26, 38], [-hwA + 170, -hhA - 2, 23, 34], [hwA - 170, -hhA - 2, 24, 36], [hwA, -hhA + 18, 27, 40],
+          [-hwA, hhA - 18, 25, 36], [hwA, hhA - 18, 26, 38],
+          [-hwA - 8, -b.height * 0.22, 24, 34], [-hwA - 8, b.height * 0.22, 24, 34],
+          [hwA + 8, -b.height * 0.22, 24, 34], [hwA + 8, b.height * 0.22, 24, 34],
+        ];
+        for (const [tx, tz, tr, th] of outerJungle) addJungleTree(tx, tz, tr, th);
+        // Draped vines hanging over the inner wall crests
+        const vineCount = 14;
+        for (let i = 0; i < vineCount; i++) {
+          const frac = (i + 0.5) / vineCount - 0.5;
+          for (const sz of [-1, 1]) {
+            const vH = 12 + (i % 3) * 5;
+            const v = new THREE.Mesh(new THREE.BoxGeometry(5, vH, 3.2), vineMat);
+            v.position.set(frac * b.width * 0.88, 26 - vH * 0.45, sz * (b.height * 0.5 + 1.5));
+            this.mapGroup.add(v);
+          }
+        }
+      }
+    }
+
+    _buildMapParticles3D(b, mapId) {
+      const THREE = this.THREE;
+      if (mapId === 'emerald_turf' || typeof THREE.Points !== 'function' || typeof THREE.PointsMaterial !== 'function') return;
+      const count = 96;
+      const positions = new Float32Array(count * 3);
+      const vels = new Float32Array(count * 3);
+      const hw = b.width * 0.55;
+      const hh = b.height * 0.55;
+      let col = 0xffffff, size = 7, opacity = 0.72;
+      if (mapId === 'ice_glacier') { col = 0xffffff; size = 7.5; opacity = 0.82; }
+      else if (mapId === 'desert_canyon') { col = 0xfde68a; size = 6.0; opacity = 0.55; }
+      else if (mapId === 'magma_keep') { col = 0xff8a1c; size = 7.2; opacity = 0.86; }
+      else if (mapId === 'neon_rooftop') { col = 0x38e8ff; size = 5.5; opacity = 0.62; }
+      else if (mapId === 'jungle_ruins') { col = 0xbef264; size = 7.0; opacity = 0.78; }
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = (hash2(i, 1, 101) * 2 - 1) * hw;
+        positions[i * 3 + 1] = 14 + hash2(i, 2, 101) * 145;
+        positions[i * 3 + 2] = (hash2(i, 3, 101) * 2 - 1) * hh;
+        if (mapId === 'ice_glacier') {
+          vels[i * 3] = -12 + hash2(i, 4, 101) * 24;
+          vels[i * 3 + 1] = -(24 + hash2(i, 5, 101) * 26);
+          vels[i * 3 + 2] = -8 + hash2(i, 6, 101) * 16;
+        } else if (mapId === 'desert_canyon') {
+          vels[i * 3] = 32 + hash2(i, 4, 101) * 34;
+          vels[i * 3 + 1] = -3 + hash2(i, 5, 101) * 6;
+          vels[i * 3 + 2] = -10 + hash2(i, 6, 101) * 20;
+        } else if (mapId === 'magma_keep') {
+          vels[i * 3] = -10 + hash2(i, 4, 101) * 20;
+          vels[i * 3 + 1] = 22 + hash2(i, 5, 101) * 30;
+          vels[i * 3 + 2] = -10 + hash2(i, 6, 101) * 20;
+        } else if (mapId === 'jungle_ruins') {
+          vels[i * 3] = -12 + hash2(i, 4, 101) * 24;
+          vels[i * 3 + 1] = -6 + hash2(i, 5, 101) * 14;
+          vels[i * 3 + 2] = -12 + hash2(i, 6, 101) * 24;
+        } else {
+          vels[i * 3] = -14 + hash2(i, 4, 101) * 28;
+          vels[i * 3 + 1] = 8 + hash2(i, 5, 101) * 14;
+          vels[i * 3 + 2] = -14 + hash2(i, 6, 101) * 28;
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const mat = new THREE.PointsMaterial({
+        color: col, size, transparent: true, opacity, depthWrite: false,
+        map: this.sharedTex && this.sharedTex.rocketGlow ? this.sharedTex.rocketGlow : null,
+        blending: (mapId === 'magma_keep' || mapId === 'neon_rooftop' || mapId === 'jungle_ruins') ? THREE.AdditiveBlending : THREE.NormalBlending,
+      });
+      const points = new THREE.Points(geo, mat);
+      points.frustumCulled = false;
+      this.mapGroup.add(points);
+      this.mapParticles = { points, geo, mat, positions, vels, count, hw, hh, mapId };
+    }
+
+    _updateMapParticles3D(dt, time) {
+      if (this.extraHazardTexs && this.extraHazardTexs.length > 0) {
+        for (let i = 0; i < this.extraHazardTexs.length; i++) {
+          this.extraHazardTexs[i].offset.x = (time * 0.045 + i * 0.13) % 1;
+          this.extraHazardTexs[i].offset.y = (time * 0.035) % 1;
+        }
+      }
+      if (this.extraHazardMats && this.extraHazardMats.length > 0) {
+        const em = 1.15 + 0.35 * Math.sin(time * 3.4);
+        for (let i = 0; i < this.extraHazardMats.length; i++) {
+          this.extraHazardMats[i].emissiveIntensity = em;
+        }
+      }
+      const mp = this.mapParticles;
+      if (!mp || !mp.positions || !mp.geo) return;
+      const pos = mp.positions;
+      const vel = mp.vels;
+      const hw = mp.hw, hh = mp.hh;
+      for (let i = 0; i < mp.count; i++) {
+        const idx = i * 3;
+        const sway = Math.sin(time * 1.8 + i * 0.7) * 8;
+        pos[idx] += (vel[idx] + sway) * dt;
+        pos[idx + 1] += vel[idx + 1] * dt;
+        pos[idx + 2] += vel[idx + 2] * dt;
+        if (pos[idx] > hw) pos[idx] = -hw;
+        else if (pos[idx] < -hw) pos[idx] = hw;
+        if (pos[idx + 2] > hh) pos[idx + 2] = -hh;
+        else if (pos[idx + 2] < -hh) pos[idx + 2] = hh;
+        if (pos[idx + 1] < 8) pos[idx + 1] = 158;
+        else if (pos[idx + 1] > 165) pos[idx + 1] = 10;
+      }
+      const attr = mp.geo.attributes && mp.geo.attributes.position;
+      if (attr) attr.needsUpdate = true;
     }
 
     _buildDangerShape(THREE, shapeKind) {
@@ -3173,7 +3675,8 @@
       if (this.vw !== vw || this.vh !== vh) this.handleResize(vw, vh);
 
       const bKey = `${Math.round(b.width)}x${Math.round(b.height)}`;
-      if (this.currentMapId !== game.arena.mapId || this.currentBoundsKey !== bKey) {
+      const resolvedMapId = resolveMapId(game.arena.mapId);
+      if (this.currentMapId !== resolvedMapId || this.currentBoundsKey !== bKey) {
         this._rebuildArena(game.arena);
       }
 
@@ -3232,9 +3735,10 @@
         }
       }
 
-      // Pulse boost pads
+      // Pulse boost pads & animate map-specific lava channels + ambient particles
       const bpPulse = 0.5 + 0.5 * Math.sin(time * 5.0);
       for (const bm of this.boostMats) bm.emissiveIntensity = 0.55 + bpPulse * 0.45;
+      this._updateMapParticles3D(safeDt, time);
       const isVictoryLap = Boolean(game.state === 'celebration' && game.celebrationIsFinal);
       this._updateCornerTorches(game, time, isVictoryLap ? 1.85 : 1.0);
       this._crowdAnimAccum = (this._crowdAnimAccum || 0) + safeDt;
@@ -4196,7 +4700,8 @@
       if (this.vw !== vw || this.vh !== vh) this.handleResize(vw, vh);
 
       const bKey = `${Math.round(b.width)}x${Math.round(b.height)}`;
-      if (this.currentMapId !== game.arena.mapId || this.currentBoundsKey !== bKey) {
+      const resolvedMapId = resolveMapId(game.arena.mapId);
+      if (this.currentMapId !== resolvedMapId || this.currentBoundsKey !== bKey) {
         this._rebuildArena(game.arena);
       }
 
@@ -4622,7 +5127,8 @@
       if (this.vw !== vw || this.vh !== vh) this.handleResize(vw, vh);
 
       const bKey = `${Math.round(b.width)}x${Math.round(b.height)}`;
-      if (this.currentMapId !== game.arena.mapId || this.currentBoundsKey !== bKey) {
+      const resolvedMapId = resolveMapId(game.arena.mapId);
+      if (this.currentMapId !== resolvedMapId || this.currentBoundsKey !== bKey) {
         this._rebuildArena(game.arena);
       }
 

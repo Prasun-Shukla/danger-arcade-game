@@ -11,6 +11,37 @@
   const LOCAL_FALLBACK_WS_URL = 'ws://localhost:3000';
   const DEFAULT_MAP_ID = 'emerald_turf';
   const DEFAULT_ARENA_THEME = 'day_turf';
+  const MAP_ORDER = Object.freeze([
+    'emerald_turf',
+    'ice_glacier',
+    'desert_canyon',
+    'magma_keep',
+    'neon_rooftop',
+    'jungle_ruins',
+  ]);
+  const MAP_ID_ALIASES = Object.freeze({
+    glacial_grid: 'ice_glacier',
+    void_reactor: 'desert_canyon',
+    molten_foundry: 'magma_keep',
+    cyber_stadium: 'neon_rooftop',
+    overgrown_dome: 'jungle_ruins',
+  });
+  function normalizeMapId(rawId, rawIndex = -1) {
+    if (typeof rawId === 'string') {
+      const key = rawId.trim().toLowerCase();
+      const canonical = MAP_ID_ALIASES[key] || key;
+      if (MAP_ORDER.includes(canonical)) return canonical;
+    }
+    const idx = Number(rawIndex);
+    if (Number.isInteger(idx) && idx >= 0 && idx < MAP_ORDER.length) {
+      return MAP_ORDER[idx];
+    }
+    return DEFAULT_MAP_ID;
+  }
+  function getMapIndex(mapId) {
+    const idx = MAP_ORDER.indexOf(normalizeMapId(mapId));
+    return idx >= 0 ? idx : 0;
+  }
   const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const INPUT_SEND_INTERVAL_MS = 50; // 20 Hz input relay cap (movement is owner-authoritative)
   const INPUT_KEEPALIVE_MS = 250; // 4 Hz idle keepalive
@@ -524,7 +555,7 @@
       this.remoteRevs = {};
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
-      this.mapId = meta.mapId || DEFAULT_MAP_ID;
+      this.mapId = normalizeMapId(meta.mapId, meta.mapIndex);
       this.arenaTheme = meta.arenaTheme || DEFAULT_ARENA_THEME;
       this.rules = meta.rules || { bestOf: 5, maxRounds: 5, targetScore: 3 };
       return this.connectAndRun({
@@ -533,6 +564,7 @@
         playerName: meta.playerName || 'XYZ',
         kartId: meta.kartId || 'default',
         mapId: this.mapId,
+        mapIndex: getMapIndex(this.mapId),
         arenaTheme: this.arenaTheme,
         rules: this.rules,
       });
@@ -544,10 +576,6 @@
       }
       if (this.status === 'queueing') {
         this.status = 'idle';
-        if (Number.isFinite(Number(data.serverTime)) && Number(data.serverTime) > 0 && !this._clockSynced) {
-          this.applyServerTimeSample(Number(data.serverTime), this.rttMs || 0, 0);
-          this.sendPing(); // immediate RTT-corrected clock offset probe on room join
-        }
         this.message = '';
         this.emitState();
       }
@@ -574,7 +602,7 @@
       this.remoteRevs = {};
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
-      this.mapId = meta.mapId || DEFAULT_MAP_ID;
+      this.mapId = normalizeMapId(meta.mapId, meta.mapIndex);
       this.arenaTheme = meta.arenaTheme || DEFAULT_ARENA_THEME;
       this.rules = meta.rules || { bestOf: 5, maxRounds: 5, targetScore: 3 };
       this.connectAndRun({
@@ -584,6 +612,7 @@
         playerName: meta.playerName || 'XYZ',
         kartId: meta.kartId || 'default',
         mapId: this.mapId,
+        mapIndex: getMapIndex(this.mapId),
         arenaTheme: this.arenaTheme,
         rules: this.rules,
         autoReady: Boolean(meta.autoReady),
@@ -627,7 +656,9 @@
 
     updateRoom(meta = {}) {
       if (!this.isConnected() || !this.roomCode || !this.isHost()) return false;
-      if (typeof meta.mapId === 'string') this.mapId = meta.mapId;
+      if (typeof meta.mapId === 'string' || Number.isInteger(meta.mapIndex)) {
+        this.mapId = normalizeMapId(meta.mapId, meta.mapIndex);
+      }
       if (typeof meta.arenaTheme === 'string') this.arenaTheme = meta.arenaTheme;
       if (typeof meta.matchMode === 'string') {
         this.matchMode = sanitizeMatchMode(meta.matchMode);
@@ -639,6 +670,7 @@
         roomCode: this.roomCode,
         matchMode: this.matchMode,
         mapId: this.mapId,
+        mapIndex: getMapIndex(this.mapId),
         arenaTheme: this.arenaTheme,
         rules: this.rules,
       });
@@ -881,8 +913,8 @@
         if (Array.isArray(data.roster)) {
           this.roster = data.roster;
         }
-        if (typeof data.mapId === 'string' && data.mapId) {
-          this.mapId = data.mapId;
+        if ((typeof data.mapId === 'string' && data.mapId) || Number.isInteger(data.mapIndex)) {
+          this.mapId = normalizeMapId(data.mapId, data.mapIndex);
         }
         if (typeof data.arenaTheme === 'string' && data.arenaTheme) {
           this.arenaTheme = data.arenaTheme;
@@ -969,8 +1001,8 @@
         if (data.roomMode === 'quick' || data.roomMode === 'custom') {
           this.roomMode = data.roomMode;
         }
-        if (typeof data.mapId === 'string' && data.mapId) {
-          this.mapId = data.mapId;
+        if ((typeof data.mapId === 'string' && data.mapId) || Number.isInteger(data.mapIndex)) {
+          this.mapId = normalizeMapId(data.mapId, data.mapIndex);
         }
         if (typeof data.arenaTheme === 'string' && data.arenaTheme) {
           this.arenaTheme = data.arenaTheme;
