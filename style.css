@@ -36,6 +36,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
   user-select: none;
   -webkit-user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+html,
+body,
+canvas {
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 .game-shell {

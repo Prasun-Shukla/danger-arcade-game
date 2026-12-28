@@ -18816,6 +18816,7 @@
                                         this.toggleHudSensPopover(false);
                                 }, { passive: true });
                         });
+                        this.bindZoomLockGuards();
                         window.addEventListener('keydown', this.handleKeyDown);
                         window.addEventListener('keyup', this.handleKeyUp);
                         window.addEventListener('blur', this.handleWindowBlur);
@@ -18832,6 +18833,58 @@
                         }
                         if (document.fonts && document.fonts.ready) { document.fonts.ready.then(() => this.handleResize()).catch(() => { }); }
                         this.ensureMainLoop();
+                }
+                bindZoomLockGuards() {
+                        if (typeof window === 'undefined' || window.__dangerZoomLockBound) return;
+                        window.__dangerZoomLockBound = true;
+                        const onWheelGuard = (ev) => {
+                                if (!ev || typeof ev.preventDefault !== 'function') return;
+                                if (ev.ctrlKey || ev.metaKey) {
+                                        ev.preventDefault();
+                                        return;
+                                }
+                                const target = ev.target;
+                                const scrollable = target && typeof target.closest === 'function'
+                                        ? target.closest('.lobby-modal-dialog, .map-picker-dialog, .friends-list')
+                                        : null;
+                                if (!scrollable || scrollable.scrollHeight <= scrollable.clientHeight + 1) {
+                                        ev.preventDefault();
+                                }
+                        };
+                        const onKeyZoomGuard = (ev) => {
+                                if (!ev || (!ev.ctrlKey && !ev.metaKey)) return;
+                                const k = ev.key;
+                                const c = ev.code;
+                                if (
+                                        k === '+' || k === '-' || k === '=' || k === '_' || k === '0' ||
+                                        c === 'Equal' || c === 'Minus' || c === 'Digit0' ||
+                                        c === 'NumpadAdd' || c === 'NumpadSubtract' || c === 'Numpad0'
+                                ) {
+                                        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+                                }
+                        };
+                        const onGestureGuard = (ev) => {
+                                if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+                        };
+                        const onPinchTouchGuard = (ev) => {
+                                if (ev && ev.touches && ev.touches.length > 1 && typeof ev.preventDefault === 'function') {
+                                        ev.preventDefault();
+                                }
+                        };
+                        if (typeof window.addEventListener === 'function') {
+                                window.addEventListener('wheel', onWheelGuard, { passive: false });
+                                window.addEventListener('keydown', onKeyZoomGuard, { capture: true, passive: false });
+                                window.addEventListener('gesturestart', onGestureGuard, { passive: false });
+                                window.addEventListener('gesturechange', onGestureGuard, { passive: false });
+                                window.addEventListener('gestureend', onGestureGuard, { passive: false });
+                                window.addEventListener('touchstart', onPinchTouchGuard, { passive: false });
+                                window.addEventListener('touchmove', onPinchTouchGuard, { passive: false });
+                        }
+                        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+                                document.addEventListener('gesturestart', onGestureGuard, { passive: false });
+                                document.addEventListener('gesturechange', onGestureGuard, { passive: false });
+                                document.addEventListener('gestureend', onGestureGuard, { passive: false });
+                        }
                 }
                 ensureMainLoop() {
                         if (this.rafId !== null && typeof cancelAnimationFrame === 'function') {

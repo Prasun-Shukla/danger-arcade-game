@@ -354,6 +354,7 @@
         scene.fog = new THREE.FogExp2(0x060b16, 0.00042);
 
         const camera = new THREE.PerspectiveCamera(52, 16 / 9, 4, 9000);
+        camera.zoom = 1;
         camera.position.set(0, 650, 120);
         camera.lookAt(0, 0, 0);
 
@@ -410,12 +411,37 @@
         }
         this._initPools();
         this._bindContextRecovery();
+        this._bindZoomLock();
         this.available = true;
         this.fallbackReason = '';
       } catch (err) {
         this.available = false;
         this._logFallback(err && err.message ? err.message : String(err));
       }
+    }
+
+    _bindZoomLock() {
+      if (!this.canvas || this._zoomLockBound) return;
+      this._zoomLockBound = true;
+      if (this.canvas.style) {
+        this.canvas.style.touchAction = 'none';
+        this.canvas.style.overscrollBehavior = 'none';
+      }
+      if (typeof this.canvas.addEventListener !== 'function') return;
+      const blockZoom = (ev) => {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      };
+      const blockPinch = (ev) => {
+        if (ev && ev.touches && ev.touches.length > 1 && typeof ev.preventDefault === 'function') {
+          ev.preventDefault();
+        }
+      };
+      this.canvas.addEventListener('wheel', blockZoom, { passive: false });
+      this.canvas.addEventListener('gesturestart', blockZoom, { passive: false });
+      this.canvas.addEventListener('gesturechange', blockZoom, { passive: false });
+      this.canvas.addEventListener('gestureend', blockZoom, { passive: false });
+      this.canvas.addEventListener('touchstart', blockPinch, { passive: false });
+      this.canvas.addEventListener('touchmove', blockPinch, { passive: false });
     }
 
     _bindContextRecovery() {
