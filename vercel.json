@@ -1,26 +1,39 @@
 {
   "version": 2,
-  "cleanUrls": false,
-  "trailingSlash": false,
-  "headers": [
+  "builds": [
+    { "src": "index.html", "use": "@vercel/static" },
+    { "src": "style.css", "use": "@vercel/static" },
+    { "src": "game.js", "use": "@vercel/static" },
+    { "src": "renderer3d.js", "use": "@vercel/static" },
+    { "src": "net1v1.js", "use": "@vercel/static" },
+    { "src": "vendor/**", "use": "@vercel/static" }
+  ],
+  "routes": [
     {
-      "source": "/(.*)\\.(html|js|css)",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-cache" }
-      ]
+      "src": "^/vendor/(.*)$",
+      "headers": {
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff"
+      },
+      "dest": "/vendor/$1"
     },
     {
-      "source": "/vendor/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=86400" }
-      ]
+      "src": "^/(index\\.html|style\\.css|game\\.js|renderer3d\\.js|net1v1\\.js)$",
+      "headers": {
+        "Cache-Control": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin"
+      },
+      "dest": "/$1"
     },
     {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
-      ]
+      "src": "^/$",
+      "headers": {
+        "Cache-Control": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin"
+      },
+      "dest": "/index.html"
     }
   ]
 }
