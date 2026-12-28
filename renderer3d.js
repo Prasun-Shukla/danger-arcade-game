@@ -98,6 +98,8 @@
     },
   });
 
+  const DEFAULT_ARENA_THEME = 'day_turf';
+
   const PICKUP_COLORS = Object.freeze({
     bomb: '#ff2a55',
     ghost: '#6dffc9',
@@ -892,7 +894,7 @@
       const cx = cw * 0.5, cy = ch * 0.5, minD = Math.min(cw, ch);
 
       if (mapId === 'emerald_turf') {
-        // Rich saturated emerald & lime checkered grass (matte finish so pickups & drive lines pop!)
+        // Rich saturated emerald & lime checkered grass (bright daytime stadium look)
         const cols = 12, rows = 8;
         const sqW = cw / cols, sqH = ch / rows;
         for (let r = 0; r < rows; r++) {
@@ -2117,8 +2119,9 @@
     _rebuildArena(arena) {
       const THREE = this.THREE;
       const b = arena.bounds;
-      const mapId = arena.mapId || 'cyber_stadium';
-      const theme = MAP_LIGHTING[mapId] || MAP_LIGHTING.cyber_stadium;
+      const mapId = arena.mapId || 'emerald_turf';
+      const theme = MAP_LIGHTING[mapId] || MAP_LIGHTING.emerald_turf;
+      this.arenaTheme = DEFAULT_ARENA_THEME;
 
       this._clearGroup(this.mapGroup);
       this.boostMats = [];

@@ -29,6 +29,9 @@ const ALLOWED_ORIGIN_RAW = String(process.env.ALLOWED_ORIGIN || '').trim();
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SERVICE_ID = 'danger-unified-server';
 const DEFAULT_MAP_ID = 'emerald_turf';
+const DEFAULT_ARENA_THEME = 'day_turf';
+const DEFAULT_ROUND_DURATION_SEC = 90;
+const DEFAULT_INTRO_BUFFER_MS = 3400;
 const VALID_MAP_IDS = new Set([
   'emerald_turf',
   'cyber_stadium',
@@ -37,6 +40,7 @@ const VALID_MAP_IDS = new Set([
   'overgrown_dome',
   'void_reactor',
 ]);
+const VALID_ARENA_THEMES = new Set(['day_turf']);
 const VALID_BEST_OF = new Set([3, 5, 7]);
 const STALE_ROOM_MS = 10 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 60 * 1000;
@@ -174,6 +178,11 @@ function sanitizeMapId(raw) {
   return VALID_MAP_IDS.has(id) ? id : DEFAULT_MAP_ID;
 }
 
+function sanitizeArenaTheme(raw) {
+  const theme = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return VALID_ARENA_THEMES.has(theme) ? theme : DEFAULT_ARENA_THEME;
+}
+
 function sanitizeRules(raw) {
   const bestOfRaw = raw && Number.isFinite(Number(raw.bestOf)) ? Math.floor(Number(raw.bestOf)) : 5;
   const bestOf = VALID_BEST_OF.has(bestOfRaw) ? bestOfRaw : 5;
@@ -237,7 +246,9 @@ function broadcastRoomState(room, eventType = 'room_state', extraBySlot = null) 
       remoteReady: Boolean(other && other.ready),
       started: Boolean(room.started),
       mapId: room.mapId,
+      arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
       rules: room.rules,
+      roundEndsAt: Number.isFinite(room.roundEndsAt) ? room.roundEndsAt : 0,
       hostName: room.players.has('blue') ? room.players.get('blue').playerName : '',
       opponentName: other ? other.playerName : '',
       opponentKartId: other ? other.kartId : '',
@@ -364,6 +375,10 @@ function sanitizeStateSnapshot(raw) {
     redScore: Math.max(0, Math.min(9, Math.floor(Number(raw.redScore) || 0))),
     isOvertime: Boolean(raw.isOvertime),
     isSuddenDeath: Boolean(raw.isSuddenDeath),
+    roundEndsAt: Number.isFinite(Number(raw.roundEndsAt)) ? Math.floor(Number(raw.roundEndsAt)) : 0,
+    activeEvent: raw.activeEvent && typeof raw.activeEvent === 'object' && (raw.activeEvent.type === 'overdrive' || raw.activeEvent.type === 'surge')
+      ? { type: raw.activeEvent.type, remaining: Number(clampNum(raw.activeEvent.remaining, 0, 30, 0).toFixed(2)) }
+      : null,
     powerUps,
   };
 }
@@ -390,6 +405,7 @@ function handleWsMessage(ws, raw) {
     const playerName = sanitizeName(msg.playerName);
     const kartId = typeof msg.kartId === 'string' ? msg.kartId.slice(0, 24) : 'default';
     const mapId = sanitizeMapId(msg.mapId);
+    const arenaTheme = sanitizeArenaTheme(msg.arenaTheme);
     const rules = sanitizeRules(msg.rules);
 
     // Pair immediately with the oldest waiting live socket
@@ -405,11 +421,14 @@ function handleWsMessage(ws, raw) {
     if (partner) {
       const code = generateRoomCode();
       const now = Date.now();
+      const roundEndsAt = now + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
       const room = {
         code,
         roomMode: 'quick',
         mapId: partner.mapId || mapId || DEFAULT_MAP_ID,
+        arenaTheme: partner.arenaTheme || arenaTheme || DEFAULT_ARENA_THEME,
         rules: partner.rules || rules,
+        roundEndsAt,
         started: true,
         createdAt: now,
         lastActivityAt: now,
@@ -438,18 +457,22 @@ function handleWsMessage(ws, raw) {
         roomCode: room.code,
         roomMode: 'quick',
         mapId: room.mapId,
+        arenaTheme: room.arenaTheme,
         rules: room.rules,
+        roundEndsAt,
+        roundDuration: DEFAULT_ROUND_DURATION_SEC,
       });
       return;
     }
 
-    quickMatchQueue.push({ ws, playerName, kartId, mapId, rules, joinedAt: Date.now() });
+    quickMatchQueue.push({ ws, playerName, kartId, mapId, arenaTheme, rules, joinedAt: Date.now() });
     safeSend(ws, {
       type: 'queued',
       roomMode: 'quick',
       position: quickMatchQueue.length,
       queueSize: quickMatchQueue.length,
       mapId,
+      arenaTheme,
       rules,
     });
     return;
@@ -473,7 +496,9 @@ function handleWsMessage(ws, raw) {
       code,
       roomMode: 'custom',
       mapId: sanitizeMapId(msg.mapId),
+      arenaTheme: sanitizeArenaTheme(msg.arenaTheme),
       rules: sanitizeRules(msg.rules),
+      roundEndsAt: 0,
       started: false,
       createdAt: now,
       lastActivityAt: now,
@@ -537,6 +562,9 @@ function handleWsMessage(ws, raw) {
     if (typeof msg.mapId === 'string') {
       room.mapId = sanitizeMapId(msg.mapId);
     }
+    if (typeof msg.arenaTheme === 'string') {
+      room.arenaTheme = sanitizeArenaTheme(msg.arenaTheme);
+    }
     if (msg.rules && typeof msg.rules === 'object') {
       room.rules = sanitizeRules(msg.rules);
     }
@@ -560,12 +588,16 @@ function handleWsMessage(ws, raw) {
     broadcastRoomState(room, 'room_state');
     if (room.players.size === 2 && getReadyCount(room) === 2 && !room.started) {
       room.started = true;
+      room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
       broadcastAll(room, {
         type: 'start',
         roomCode: room.code,
         roomMode: room.roomMode || 'custom',
         mapId: room.mapId,
+        arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
         rules: room.rules,
+        roundEndsAt: room.roundEndsAt,
+        roundDuration: DEFAULT_ROUND_DURATION_SEC,
       });
     }
     return;
@@ -584,12 +616,16 @@ function handleWsMessage(ws, raw) {
       return;
     }
     room.started = true;
+    room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
     broadcastAll(room, {
       type: 'start',
       roomCode: room.code,
       roomMode: room.roomMode || 'custom',
       mapId: room.mapId,
+      arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
       rules: room.rules,
+      roundEndsAt: room.roundEndsAt,
+      roundDuration: DEFAULT_ROUND_DURATION_SEC,
     });
     return;
   }
@@ -641,17 +677,37 @@ function handleWsMessage(ws, raw) {
     if (!room || !slot) return;
     touchRoom(room);
     const eventName = typeof msg.event === 'string' ? msg.event.toLowerCase().slice(0, 24) : '';
-    const allowedEvents = new Set(['round_over', 'next_round', 'match_end', 'rematch', 'sudden_death']);
+    const allowedEvents = new Set(['round_over', 'round_started', 'next_round', 'match_end', 'rematch', 'sudden_death']);
     if (!allowedEvents.has(eventName)) return;
+    const rawPayload = msg.payload && typeof msg.payload === 'object' ? { ...msg.payload } : {};
+    if (eventName === 'round_started') {
+      if (slot !== 'blue') return; // host-authoritative round clock anchor
+      const dur = clampNum(rawPayload.roundDuration, 10, 600, DEFAULT_ROUND_DURATION_SEC);
+      room.roundEndsAt = Date.now() + Math.round(dur * 1000);
+      rawPayload.roundEndsAt = room.roundEndsAt;
+      rawPayload.roundDuration = dur;
+      broadcastAll(room, {
+        type: 'match_event',
+        roomCode: room.code,
+        fromSlot: slot,
+        event: eventName,
+        payload: rawPayload,
+      });
+      return;
+    }
     if (eventName === 'rematch' || eventName === 'next_round' || eventName === 'sudden_death') {
       room.started = true;
+      room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
+      rawPayload.roundEndsAt = room.roundEndsAt;
+      rawPayload.mapId = room.mapId;
+      rawPayload.arenaTheme = room.arenaTheme || DEFAULT_ARENA_THEME;
     }
     const payload = {
       type: 'match_event',
       roomCode: room.code,
       fromSlot: slot,
       event: eventName,
-      payload: msg.payload && typeof msg.payload === 'object' ? msg.payload : {},
+      payload: rawPayload,
     };
     const otherSlot = slot === 'blue' ? 'red' : 'blue';
     const other = room.players.get(otherSlot);

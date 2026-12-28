@@ -10,6 +10,7 @@
   const PROD_BACKEND_URL = 'https://danger-arcade-ws.onrender.com';
   const LOCAL_FALLBACK_WS_URL = 'ws://localhost:3000';
   const DEFAULT_MAP_ID = 'emerald_turf';
+  const DEFAULT_ARENA_THEME = 'day_turf';
   const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const INPUT_HEARTBEAT_MS = 55;
   const STATE_SYNC_INTERVAL_MS = 66; // ~15 Hz host state snapshot sync
@@ -103,7 +104,9 @@
       this.roomMode = 'custom'; // 'quick' | 'custom'
       this.roomCode = '';
       this.mapId = DEFAULT_MAP_ID;
+      this.arenaTheme = DEFAULT_ARENA_THEME;
       this.rules = { bestOf: 5, maxRounds: 5, targetScore: 3 };
+      this.roundEndsAt = 0;
       this.slot = null;
       this.players = 0;
       this.readyCount = 0;
@@ -194,7 +197,9 @@
         isPlaceholder: this.isPlaceholderUrl(),
         roomCode: this.roomCode,
         mapId: this.mapId,
+        arenaTheme: this.arenaTheme,
         rules: this.rules,
+        roundEndsAt: this.roundEndsAt,
         slot: this.slot,
         players: this.players,
         readyCount: this.readyCount,
@@ -383,12 +388,14 @@
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
       this.mapId = meta.mapId || DEFAULT_MAP_ID;
+      this.arenaTheme = meta.arenaTheme || DEFAULT_ARENA_THEME;
       this.rules = meta.rules || { bestOf: 5, maxRounds: 5, targetScore: 3 };
       return this.connectAndRun({
         type: 'quick_match',
         playerName: meta.playerName || 'XYZ',
         kartId: meta.kartId || 'default',
         mapId: this.mapId,
+        arenaTheme: this.arenaTheme,
         rules: this.rules,
       });
     }
@@ -420,6 +427,7 @@
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
       this.mapId = meta.mapId || DEFAULT_MAP_ID;
+      this.arenaTheme = meta.arenaTheme || DEFAULT_ARENA_THEME;
       this.rules = meta.rules || { bestOf: 5, maxRounds: 5, targetScore: 3 };
       this.connectAndRun({
         type: 'create',
@@ -427,6 +435,7 @@
         playerName: meta.playerName || 'XYZ',
         kartId: meta.kartId || 'default',
         mapId: this.mapId,
+        arenaTheme: this.arenaTheme,
         rules: this.rules,
         autoReady: Boolean(meta.autoReady),
       });
@@ -467,11 +476,13 @@
     updateRoom(meta = {}) {
       if (!this.isConnected() || !this.roomCode || this.slot !== 'blue') return false;
       if (typeof meta.mapId === 'string') this.mapId = meta.mapId;
+      if (typeof meta.arenaTheme === 'string') this.arenaTheme = meta.arenaTheme;
       if (meta.rules && typeof meta.rules === 'object') this.rules = meta.rules;
       return this.safeSend({
         type: 'update_room',
         roomCode: this.roomCode,
         mapId: this.mapId,
+        arenaTheme: this.arenaTheme,
         rules: this.rules,
       });
     }
@@ -623,8 +634,14 @@
         if (typeof data.mapId === 'string' && data.mapId) {
           this.mapId = data.mapId;
         }
+        if (typeof data.arenaTheme === 'string' && data.arenaTheme) {
+          this.arenaTheme = data.arenaTheme;
+        }
         if (data.rules && typeof data.rules === 'object') {
           this.rules = data.rules;
+        }
+        if (Number.isFinite(Number(data.roundEndsAt)) && Number(data.roundEndsAt) > 0) {
+          this.roundEndsAt = Math.floor(Number(data.roundEndsAt));
         }
         if (typeof data.opponentName === 'string') {
           this.opponentName = data.opponentName;
@@ -686,8 +703,14 @@
         if (typeof data.mapId === 'string' && data.mapId) {
           this.mapId = data.mapId;
         }
+        if (typeof data.arenaTheme === 'string' && data.arenaTheme) {
+          this.arenaTheme = data.arenaTheme;
+        }
         if (data.rules && typeof data.rules === 'object') {
           this.rules = data.rules;
+        }
+        if (Number.isFinite(Number(data.roundEndsAt)) && Number(data.roundEndsAt) > 0) {
+          this.roundEndsAt = Math.floor(Number(data.roundEndsAt));
         }
         this.status = 'playing';
         this.message = '';
@@ -721,6 +744,9 @@
       }
 
       if (type === 'match_event') {
+        if (data.payload && Number.isFinite(Number(data.payload.roundEndsAt)) && Number(data.payload.roundEndsAt) > 0) {
+          this.roundEndsAt = Math.floor(Number(data.payload.roundEndsAt));
+        }
         if (this.onMatchEvent && data.event) {
           try { this.onMatchEvent(data.event, data.payload || {}, data.fromSlot || ''); } catch (_) {}
         }
@@ -789,6 +815,8 @@
       this.remoteReversing = false;
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
+      this.roundEndsAt = 0;
+      this.arenaTheme = DEFAULT_ARENA_THEME;
       this.message = '';
       this.emitState();
     }
@@ -796,6 +824,7 @@
 
   DangerNet1v1.PROD_BACKEND_URL = PROD_BACKEND_URL;
   DangerNet1v1.DEFAULT_WS_URL = LOCAL_FALLBACK_WS_URL;
+  DangerNet1v1.DEFAULT_ARENA_THEME = DEFAULT_ARENA_THEME;
   DangerNet1v1.normalizeRoomCode = normalizeRoomCode;
   DangerNet1v1.generateRoomCode = generateRoomCode;
   DangerNet1v1.resolveWsUrl = resolveWsUrl;
