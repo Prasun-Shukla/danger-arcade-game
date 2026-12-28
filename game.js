@@ -1527,9 +1527,9 @@
                                 ctx.fillStyle = '#ff5700';
                                 ctx.fill();
                                 if (hz.glassCover) {
-                                        ctx.fillStyle = 'rgba(205, 238, 255, 0.28)';
+                                        ctx.fillStyle = 'rgba(203, 213, 225, 0.10)';
                                         ctx.fill();
-                                        ctx.strokeStyle = 'rgba(203, 213, 225, 0.78)';
+                                        ctx.strokeStyle = 'rgba(148, 163, 184, 0.85)';
                                         ctx.lineWidth = 1.2;
                                         ctx.stroke();
                                 } else {
@@ -7531,20 +7531,20 @@
                                         ctx.lineTo(hz.x + hz.w * 0.5, hz.y + hz.h - 8);
                                 }
                                 ctx.stroke();
-                                // Sleek driveable translucent reinforced glass deck overlay
+                                // Crystal-clear driveable glass overlay (faint <= 0.10 sheen + crisp frame & cross-seams over full-contrast lava)
                                 if (hz.glassCover) {
                                         ctx.save();
                                         traceRoundedRect(ctx, hz.x - 1, hz.y - 1, hz.w + 2, hz.h + 2, cr);
                                         ctx.clip();
                                         const glassG = ctx.createLinearGradient(hz.x, hz.y, hz.x + hz.w, hz.y + hz.h);
-                                        glassG.addColorStop(0, 'rgba(214, 242, 255, 0.28)');
-                                        glassG.addColorStop(0.42, 'rgba(186, 224, 245, 0.14)');
-                                        glassG.addColorStop(0.54, 'rgba(255, 255, 255, 0.30)');
-                                        glassG.addColorStop(1, 'rgba(186, 224, 245, 0.20)');
+                                        glassG.addColorStop(0, 'rgba(203, 213, 225, 0.10)');
+                                        glassG.addColorStop(0.45, 'rgba(30, 41, 59, 0.04)');
+                                        glassG.addColorStop(0.55, 'rgba(226, 232, 240, 0.11)');
+                                        glassG.addColorStop(1, 'rgba(30, 41, 59, 0.05)');
                                         ctx.fillStyle = glassG;
                                         ctx.fillRect(hz.x - 1, hz.y - 1, hz.w + 2, hz.h + 2);
-                                        // Subtle reinforced cross-pane seams along the glass strip
-                                        ctx.strokeStyle = 'rgba(203, 213, 225, 0.42)';
+                                        // Crisp cross-pane seams along the glass bridge
+                                        ctx.strokeStyle = 'rgba(148, 163, 184, 0.56)';
                                         ctx.lineWidth = 1.4;
                                         const horiz = hz.w >= hz.h;
                                         const span = horiz ? hz.w : hz.h;
@@ -7562,14 +7562,14 @@
                                                 ctx.stroke();
                                         }
                                         ctx.restore();
-                                        // Crisp thin metallic-slate flush edge rails
+                                        // Thin metallic-slate flush edge rails
                                         traceRoundedRect(ctx, hz.x - 1.5, hz.y - 1.5, hz.w + 3, hz.h + 3, cr);
-                                        ctx.strokeStyle = 'rgba(148, 163, 184, 0.82)';
+                                        ctx.strokeStyle = 'rgba(100, 116, 139, 0.90)';
                                         ctx.lineWidth = 2.6;
                                         ctx.stroke();
                                         traceRoundedRect(ctx, hz.x + 1, hz.y + 1, Math.max(2, hz.w - 2), Math.max(2, hz.h - 2), Math.max(2, cr - 1));
-                                        ctx.strokeStyle = 'rgba(226, 242, 255, 0.42)';
-                                        ctx.lineWidth = 1.0;
+                                        ctx.strokeStyle = 'rgba(203, 213, 225, 0.30)';
+                                        ctx.lineWidth = 0.9;
                                         ctx.stroke();
                                 }
                         }
@@ -15503,17 +15503,17 @@
                                 proj.drawPoly(ctx, [[hz.x - 4, hz.y - 4, 0.14], [hz.x + hz.w + 4, hz.y - 4, 0.14], [hz.x + hz.w + 4, hz.y + hz.h + 4, 0.14], [hz.x - 4, hz.y + hz.h + 4, 0.14]], '#1a1114');
                                 proj.drawPoly(ctx, [[hz.x, hz.y, 0.22], [hz.x + hz.w, hz.y, 0.22], [hz.x + hz.w, hz.y + hz.h, 0.22], [hz.x, hz.y + hz.h, 0.22]], '#ff5400', hz.glassCover ? null : '#ffd166', 2.0);
                                 if (hz.glassCover) {
-                                        proj.drawPoly(ctx, [[hz.x - 1, hz.y - 1, 0.42], [hz.x + hz.w + 1, hz.y - 1, 0.42], [hz.x + hz.w + 1, hz.y + hz.h + 1, 0.42], [hz.x - 1, hz.y + hz.h + 1, 0.42]], 'rgba(205, 238, 255, 0.26)', 'rgba(148, 163, 184, 0.85)', 2.2);
+                                        proj.drawPoly(ctx, [[hz.x - 1, hz.y - 1, 0.42], [hz.x + hz.w + 1, hz.y - 1, 0.42], [hz.x + hz.w + 1, hz.y + hz.h + 1, 0.42], [hz.x - 1, hz.y + hz.h + 1, 0.42]], 'rgba(203, 213, 225, 0.09)', 'rgba(100, 116, 139, 0.88)', 2.2);
                                         const horiz = hz.w >= hz.h;
                                         const segs = Math.max(2, Math.round((horiz ? hz.w : hz.h) / 52));
                                         for (let k = 1; k < segs; k++) {
                                                 const f = k / segs;
                                                 if (horiz) {
                                                         const sx = hz.x + hz.w * f;
-                                                        proj.drawLine(ctx, [sx, hz.y, 0.45], [sx, hz.y + hz.h, 0.45], 'rgba(226, 242, 255, 0.45)', 1.3);
+                                                        proj.drawLine(ctx, [sx, hz.y, 0.45], [sx, hz.y + hz.h, 0.45], 'rgba(148, 163, 184, 0.56)', 1.3);
                                                 } else {
                                                         const sy = hz.y + hz.h * f;
-                                                        proj.drawLine(ctx, [hz.x, sy, 0.45], [hz.x + hz.w, sy, 0.45], 'rgba(226, 242, 255, 0.45)', 1.3);
+                                                        proj.drawLine(ctx, [hz.x, sy, 0.45], [hz.x + hz.w, sy, 0.45], 'rgba(148, 163, 184, 0.56)', 1.3);
                                                 }
                                         }
                                 }
