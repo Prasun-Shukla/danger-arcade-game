@@ -18779,13 +18779,18 @@
                                 this.syncOnlineRoomUi();
                                 return;
                         }
+                        if (this.net1v1) {
+                                // Prevent duplicate DangerNet1v1 listeners if initOnline1v1 is ever re-entered
+                                this.syncOnlineRoomUi(this.net1v1.getState());
+                                return;
+                        }
                         this.net1v1 = new NetCtor({
                                 element: this.onlineRoomBarEl,
                                 onStateChange: (netState) => {
                                         this.syncOnlineRoomUi(netState);
                                         this.syncCustomModalUi(netState);
                                         this.syncLobbyVsLabels();
-                                        if (netState && netState.slot === 'red' && typeof netState.mapId === 'string' && MAPS[netState.mapId] && (netState.mapId !== this.selectedMapId || (netState.arenaTheme && netState.arenaTheme !== this.arenaTheme))) {
+                                        if (this.state === 'idle' && netState && netState.slot === 'red' && typeof netState.mapId === 'string' && MAPS[netState.mapId] && (netState.mapId !== this.selectedMapId || (netState.arenaTheme && netState.arenaTheme !== this.arenaTheme))) {
                                                 this.applyOnlineArenaConfig(netState.mapId, netState.arenaTheme || 'day_turf');
                                         }
                                         if (netState && netState.rules) {
@@ -18813,6 +18818,7 @@
                                                 this.syncControlModeHud();
                                         }
                                         this.closeCustomModal();
+                                        this.ensureMainLoop();
                                         this.startNewMatch(true);
                                 },
                                 onStateSync: (snapshot) => {
@@ -18981,32 +18987,41 @@
                 applyOnlineStateSnapshot(snapshot) {
                         if (!snapshot || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || this.getLocalOnlineSlot() !== 'red') return;
                         if (this.state !== 'active') return;
-                        // Buffer latest target coordinates for smooth per-frame 60 FPS interpolation (no WS-jitter snaps)
+                        // Strictly read-only (never triggers send() / echo). Validate finite coordinates before buffering.
+                        const validCarSnap = (c) => (c && Number.isFinite(c.x) && Number.isFinite(c.y)) ? c : null;
+                        const safeBlue = validCarSnap(snapshot.blue);
+                        const safeRed = validCarSnap(snapshot.red);
                         this._remoteSyncBuffer = {
-                                blue: snapshot.blue || null,
-                                red: snapshot.red || null,
+                                blue: safeBlue,
+                                red: safeRed,
                                 dangerSize: Number.isFinite(snapshot.dangerSize) ? snapshot.dangerSize : null,
                         };
-                        const applyFlags = (car, src) => {
+                        const applyFlags = (car, src, isLocalCar) => {
                                 if (!car || !src) return;
                                 car.alive = Boolean(src.alive);
                                 car.hasShield = Boolean(src.sh);
-                                car.ghostTimer = src.gh;
-                                car.stunTimer = src.st;
-                                car.turboTimer = src.tb;
-                                car.boostPadTimer = src.bp;
-                                car.rocketVariant = src.rv || null;
-                                car.bombAmmo = src.bm || 0;
-                                car.tacticalSkill = src.ts || null;
+                                if (Number.isFinite(src.gh)) car.ghostTimer = src.gh;
+                                if (Number.isFinite(src.st)) car.stunTimer = src.st;
+                                if (Number.isFinite(src.tb)) car.turboTimer = src.tb;
+                                if (Number.isFinite(src.bp)) car.boostPadTimer = src.bp;
+                                if (!isLocalCar) {
+                                        car.rocketVariant = src.rv || null;
+                                        car.bombAmmo = Number.isFinite(src.bm) ? src.bm : 0;
+                                        car.tacticalSkill = src.ts || null;
+                                } else if (src.rv !== undefined && src.bm !== undefined) {
+                                        car.rocketVariant = src.rv || null;
+                                        car.bombAmmo = Number.isFinite(src.bm) ? src.bm : 0;
+                                        car.tacticalSkill = src.ts || null;
+                                }
                         };
-                        applyFlags(this.blueCar, snapshot.blue);
-                        applyFlags(this.redCar, snapshot.red);
-                        if (Number.isFinite(snapshot.dangerProgress)) this.dangerBox.growthProgress = snapshot.dangerProgress;
+                        applyFlags(this.blueCar, safeBlue, false);
+                        applyFlags(this.redCar, safeRed, true);
+                        if (Number.isFinite(snapshot.dangerProgress)) this.dangerBox.growthProgress = clamp(snapshot.dangerProgress, 0, 1);
                         if (Number.isFinite(snapshot.roundEndsAt) && snapshot.roundEndsAt > 0) {
                                 this.onlineRoundEndsAt = snapshot.roundEndsAt;
                                 this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - Date.now()) / 1000, 0, CONFIG.ROUND_DURATION);
                         } else if (Number.isFinite(snapshot.roundTime)) {
-                                this.roundTimeRemaining = snapshot.roundTime;
+                                this.roundTimeRemaining = clamp(snapshot.roundTime, 0, CONFIG.ROUND_DURATION);
                         }
                         if (snapshot.activeEvent && (snapshot.activeEvent.type === 'overdrive' || snapshot.activeEvent.type === 'surge')) {
                                 this.activeEvent = { type: snapshot.activeEvent.type, remaining: clamp(Number(snapshot.activeEvent.remaining) || 0, 0, CONFIG.EVENTS.duration) };
@@ -19019,55 +19034,68 @@
                                 if (snapshot.blueScore !== this.blueScore || snapshot.redScore !== this.redScore || snapshot.currentRound !== this.currentRound) {
                                         this.blueScore = snapshot.blueScore;
                                         this.redScore = snapshot.redScore;
-                                        this.currentRound = snapshot.currentRound || this.currentRound;
+                                        this.currentRound = Number.isFinite(snapshot.currentRound) ? snapshot.currentRound : this.currentRound;
                                         this.syncScoreHud();
                                 }
                         }
                         if (Array.isArray(snapshot.powerUps) && this.powerUps && Array.isArray(this.powerUps.items)) {
-                                this.powerUps.items = snapshot.powerUps.map((p) => {
-                                        const it = { type: p.k, x: p.x, y: p.y, age: 0, ttl: CONFIG.POWERUPS.orbTTL, pulsePhase: 0, spawnScale: 1 };
-                                        if (p.k === 'rocket' && p.id) it.rocketVariant = p.id;
-                                        return it;
-                                });
+                                this.powerUps.items = snapshot.powerUps
+                                        .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+                                        .map((p) => {
+                                                const it = { type: p.k, x: p.x, y: p.y, age: 0, ttl: CONFIG.POWERUPS.orbTTL, pulsePhase: 0, spawnScale: 1 };
+                                                if (p.k === 'rocket' && p.id) it.rocketVariant = p.id;
+                                                return it;
+                                        });
                         }
                 }
                 interpolateOnlineState(dt) {
                         const buf = this._remoteSyncBuffer;
                         if (!buf || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || this.getLocalOnlineSlot() !== 'red') return;
-                        const safeDt = Math.min(Math.max(dt, 0), 0.05);
-                        // Remote opponent (blue): smooth 60 FPS exponential interpolation toward buffered target
-                        if (buf.blue && this.blueCar) {
-                                const dist = Math.hypot(buf.blue.x - this.blueCar.x, buf.blue.y - this.blueCar.y);
-                                if (dist > 140) {
+                        const safeDt = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.05) : 0;
+                        // Remote opponent (blue): smooth 60 FPS exponential interpolation toward buffered target (NaN-safe)
+                        if (buf.blue && this.blueCar && Number.isFinite(buf.blue.x) && Number.isFinite(buf.blue.y)) {
+                                if (!Number.isFinite(this.blueCar.x) || !Number.isFinite(this.blueCar.y)) {
                                         this.blueCar.x = buf.blue.x;
                                         this.blueCar.y = buf.blue.y;
-                                        this.blueCar.headingAngle = buf.blue.h;
-                                        this.blueCar.travelAngle = buf.blue.t;
                                 } else {
-                                        const pa = 1 - Math.exp(-14 * safeDt);
-                                        this.blueCar.x = lerp(this.blueCar.x, buf.blue.x, pa);
-                                        this.blueCar.y = lerp(this.blueCar.y, buf.blue.y, pa);
-                                        this.blueCar.headingAngle = lerpAngleExp(this.blueCar.headingAngle, buf.blue.h, 15, safeDt);
-                                        this.blueCar.travelAngle = lerpAngleExp(this.blueCar.travelAngle, buf.blue.t, 15, safeDt);
+                                        const dist = Math.hypot(buf.blue.x - this.blueCar.x, buf.blue.y - this.blueCar.y);
+                                        if (dist > 140) {
+                                                this.blueCar.x = buf.blue.x;
+                                                this.blueCar.y = buf.blue.y;
+                                                if (Number.isFinite(buf.blue.h)) this.blueCar.headingAngle = buf.blue.h;
+                                                if (Number.isFinite(buf.blue.t)) this.blueCar.travelAngle = buf.blue.t;
+                                        } else {
+                                                const pa = 1 - Math.exp(-14 * safeDt);
+                                                this.blueCar.x = lerp(this.blueCar.x, buf.blue.x, pa);
+                                                this.blueCar.y = lerp(this.blueCar.y, buf.blue.y, pa);
+                                                if (Number.isFinite(buf.blue.h)) this.blueCar.headingAngle = lerpAngleExp(this.blueCar.headingAngle, buf.blue.h, 15, safeDt);
+                                                if (Number.isFinite(buf.blue.t)) this.blueCar.travelAngle = lerpAngleExp(this.blueCar.travelAngle, buf.blue.t, 15, safeDt);
+                                        }
                                 }
-                                this.blueCar._speedFactor = lerp(Number.isFinite(this.blueCar._speedFactor) ? this.blueCar._speedFactor : 1, buf.blue.sf, 1 - Math.exp(-12 * safeDt));
+                                if (Number.isFinite(buf.blue.sf)) {
+                                        this.blueCar._speedFactor = lerp(Number.isFinite(this.blueCar._speedFactor) ? this.blueCar._speedFactor : 1, buf.blue.sf, 1 - Math.exp(-12 * safeDt));
+                                }
                                 this.blueCar.isReversing = Boolean(buf.blue.rev);
                         }
-                        // Local kart (red): keep 100% immediate prediction; only soft-correct drift > 18px, snap > 140px
-                        if (buf.red && this.redCar) {
-                                const dist = Math.hypot(buf.red.x - this.redCar.x, buf.red.y - this.redCar.y);
-                                if (dist > 140) {
+                        // Local kart (red): 100% immediate client-side prediction — never dragged back by normal RTT drift!
+                        // Only recover if local coordinates became NaN or suffered a massive > 260px teleport/desync.
+                        if (buf.red && this.redCar && Number.isFinite(buf.red.x) && Number.isFinite(buf.red.y)) {
+                                if (!Number.isFinite(this.redCar.x) || !Number.isFinite(this.redCar.y)) {
                                         this.redCar.x = buf.red.x;
                                         this.redCar.y = buf.red.y;
-                                        this.redCar.headingAngle = buf.red.h;
-                                        this.redCar.travelAngle = buf.red.t;
-                                } else if (dist > 18) {
-                                        const ca = 1 - Math.exp(-3.2 * safeDt);
-                                        this.redCar.x = lerp(this.redCar.x, buf.red.x, ca);
-                                        this.redCar.y = lerp(this.redCar.y, buf.red.y, ca);
+                                        if (Number.isFinite(buf.red.h)) this.redCar.headingAngle = buf.red.h;
+                                        if (Number.isFinite(buf.red.t)) this.redCar.travelAngle = buf.red.t;
+                                } else {
+                                        const dist = Math.hypot(buf.red.x - this.redCar.x, buf.red.y - this.redCar.y);
+                                        if (dist > 260) {
+                                                this.redCar.x = buf.red.x;
+                                                this.redCar.y = buf.red.y;
+                                                if (Number.isFinite(buf.red.h)) this.redCar.headingAngle = buf.red.h;
+                                                if (Number.isFinite(buf.red.t)) this.redCar.travelAngle = buf.red.t;
+                                        }
                                 }
                         }
-                        if (Number.isFinite(buf.dangerSize)) {
+                        if (Number.isFinite(buf.dangerSize) && buf.dangerSize > 0) {
                                 this.dangerBox.size = lerp(this.dangerBox.size, buf.dangerSize, 1 - Math.exp(-10 * safeDt));
                         }
                 }

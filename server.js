@@ -340,27 +340,29 @@ function cleanupStaleRooms() {
 
 function sanitizeStateSnapshot(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const snapCar = (c) => {
-    if (!c || typeof c !== 'object') return null;
-    return {
-      x: round2(clampNum(c.x, -5000, 10000, 0)),
-      y: round2(clampNum(c.y, -5000, 10000, 0)),
-      h: round2(clampNum(c.h, -Math.PI * 4, Math.PI * 4, 0)),
-      t: round2(clampNum(c.t, -Math.PI * 4, Math.PI * 4, 0)),
-      av: round2(clampNum(c.av, -20, 20, 0)),
-      sf: round2(clampNum(c.sf, -1.2, 1.8, 1)),
-      rev: Boolean(c.rev),
-      alive: Boolean(c.alive),
-      sh: Boolean(c.sh),
-      gh: round2(clampNum(c.gh, 0, 30, 0)),
-      st: round2(clampNum(c.st, 0, 15, 0)),
-      tb: round2(clampNum(c.tb, 0, 30, 0)),
-      bp: round2(clampNum(c.bp, 0, 30, 0)),
-      rv: typeof c.rv === 'string' ? c.rv.slice(0, 12) : '',
-      bm: Math.max(0, Math.min(9, Math.floor(Number(c.bm) || 0))),
-      ts: typeof c.ts === 'string' ? c.ts.slice(0, 16) : '',
+    const snapCar = (c) => {
+      if (!c || typeof c !== 'object') return null;
+      const numOrNull = (v) => (v !== undefined && v !== null && Number.isFinite(Number(v)));
+      if (!numOrNull(c.x) || !numOrNull(c.y)) return null;
+      return {
+        x: round2(clampNum(c.x, -5000, 10000, 0)),
+        y: round2(clampNum(c.y, -5000, 10000, 0)),
+        h: round2(clampNum(c.h, -Math.PI * 4, Math.PI * 4, 0)),
+        t: round2(clampNum(c.t, -Math.PI * 4, Math.PI * 4, 0)),
+        av: round2(clampNum(c.av, -20, 20, 0)),
+        sf: round2(clampNum(c.sf, -1.2, 1.8, 1)),
+        rev: Boolean(c.rev),
+        alive: Boolean(c.alive),
+        sh: Boolean(c.sh),
+        gh: round2(clampNum(c.gh, 0, 30, 0)),
+        st: round2(clampNum(c.st, 0, 15, 0)),
+        tb: round2(clampNum(c.tb, 0, 30, 0)),
+        bp: round2(clampNum(c.bp, 0, 30, 0)),
+        rv: typeof c.rv === 'string' ? c.rv.slice(0, 12) : '',
+        bm: Math.max(0, Math.min(9, Math.floor(Number(c.bm) || 0))),
+        ts: typeof c.ts === 'string' ? c.ts.slice(0, 16) : '',
+      };
     };
-  };
   const blue = snapCar(raw.blue);
   const red = snapCar(raw.red);
   if (!blue || !red) return null;
@@ -688,8 +690,12 @@ function handleWsMessage(ws, raw) {
     const rawPayload = msg.payload && typeof msg.payload === 'object' ? { ...msg.payload } : {};
     if (eventName === 'round_started') {
       if (slot !== 'blue') return; // host-authoritative round clock anchor
+      const nowMs = Date.now();
+      // Guard against duplicate round_started packets inside the same second
+      if (room.roundStartedAt && nowMs - room.roundStartedAt < 1000) return;
+      room.roundStartedAt = nowMs;
       const dur = clampNum(rawPayload.roundDuration, 10, 600, DEFAULT_ROUND_DURATION_SEC);
-      room.roundEndsAt = Date.now() + Math.round(dur * 1000);
+      room.roundEndsAt = nowMs + Math.round(dur * 1000);
       rawPayload.roundEndsAt = room.roundEndsAt;
       rawPayload.roundDuration = dur;
       broadcastAll(room, {
@@ -703,6 +709,7 @@ function handleWsMessage(ws, raw) {
     }
     if (eventName === 'rematch' || eventName === 'next_round' || eventName === 'sudden_death') {
       room.started = true;
+      room.roundStartedAt = 0;
       room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
       rawPayload.roundEndsAt = room.roundEndsAt;
       rawPayload.mapId = room.mapId;

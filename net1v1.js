@@ -16,6 +16,7 @@
   const INPUT_KEEPALIVE_MS = 500; // 2 Hz keepalive when input is unchanged
   const STATE_SYNC_INTERVAL_MS = 66; // ~15 Hz host state snapshot cap
   const STATE_KEEPALIVE_MS = 500; // 2 Hz keepalive when snapshot is unchanged
+  const MAX_CLIENT_BUFFERED_BYTES = 32768; // drop stale intermediate frames instead of queueing
   const CONNECT_RETRY_DELAYS_MS = [2500, 4500, 7000]; // Render free-tier cold-start retries
 
   function round2(n) {
@@ -137,6 +138,8 @@
       this.retryCount = 0;
       this.lastAttemptAction = null;
       this.hasLoggedWsUrl = false;
+      this._lastStartedKey = '';
+      this._lastRoundStartedTs = 0;
     }
 
     clearRetryTimer() {
@@ -229,8 +232,11 @@
       }
     }
 
-    safeSend(payload) {
+    safeSend(payload, dropIfBusy = false) {
       if (!this.isConnected()) return false;
+      if (dropIfBusy && Number.isFinite(this.ws.bufferedAmount) && this.ws.bufferedAmount > MAX_CLIENT_BUFFERED_BYTES) {
+        return false; // drop stale intermediate frame when socket buffer is congested
+      }
       try {
         this.ws.send(JSON.stringify(payload));
         return true;
@@ -541,7 +547,7 @@
         reversing: rev,
         fireSkill: Boolean(fireSkill),
         skillSeq: this.localSkillSeq,
-      });
+      }, !fireSkill);
     }
 
     sendStateSync(snapshot, force = false) {
@@ -556,7 +562,7 @@
       return this.safeSend({
         type: 'state_sync',
         snapshot,
-      });
+      }, true);
     }
 
     sendMatchEvent(eventName, payload = {}) {
@@ -727,8 +733,12 @@
         this.status = 'playing';
         this.message = '';
         this.emitState();
-        if (this.onMatchStart) {
-          try { this.onMatchStart(data); } catch (_) {}
+        const startKey = `${this.roomCode}|${this.roundEndsAt || 0}|${this.mapId}`;
+        if (this._lastStartedKey !== startKey) {
+          this._lastStartedKey = startKey;
+          if (this.onMatchStart) {
+            try { this.onMatchStart(data); } catch (_) {}
+          }
         }
         return;
       }
@@ -756,8 +766,15 @@
       }
 
       if (type === 'match_event') {
-        if (data.payload && Number.isFinite(Number(data.payload.roundEndsAt)) && Number(data.payload.roundEndsAt) > 0) {
-          this.roundEndsAt = Math.floor(Number(data.payload.roundEndsAt));
+        const nextRoundEnds = data.payload && Number.isFinite(Number(data.payload.roundEndsAt)) && Number(data.payload.roundEndsAt) > 0
+          ? Math.floor(Number(data.payload.roundEndsAt))
+          : 0;
+        if (data.event === 'round_started' && nextRoundEnds > 0) {
+          if (nextRoundEnds === this._lastRoundStartedTs) return; // dedupe duplicate round_started
+          this._lastRoundStartedTs = nextRoundEnds;
+        }
+        if (nextRoundEnds > 0) {
+          this.roundEndsAt = nextRoundEnds;
         }
         if (this.onMatchEvent && data.event) {
           try { this.onMatchEvent(data.event, data.payload || {}, data.fromSlot || ''); } catch (_) {}
@@ -830,6 +847,8 @@
       this.lastSentAt = 0;
       this.lastStateSyncAt = 0;
       this.lastStateSig = '';
+      this._lastStartedKey = '';
+      this._lastRoundStartedTs = 0;
       this.roundEndsAt = 0;
       this.arenaTheme = DEFAULT_ARENA_THEME;
       this.message = '';
