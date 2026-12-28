@@ -166,6 +166,8 @@
       this._lastStartedKey = '';
       this._lastRoundStartedTs = 0;
       this.rttMs = null;
+      this.serverClockOffsetMs = 0;
+      this._clockSynced = false;
       this.pingTimer = null;
       this._diagTx = 0;
       this._diagRx = 0;
@@ -176,7 +178,27 @@
     sendPing() {
       if (!this.isConnected()) return false;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      return this.safeSend({ type: 'ping', ct: Math.round(now) });
+      return this.safeSend({ type: 'ping', ct: Math.round(now), cws: Date.now() });
+    }
+
+    getServerNow() {
+      return Math.round(Date.now() + (Number.isFinite(this.serverClockOffsetMs) ? this.serverClockOffsetMs : 0));
+    }
+
+    applyServerTimeSample(serverTime, rttSampleMs = 0, clientWallSendMs = 0) {
+      const st = Number(serverTime);
+      if (!Number.isFinite(st) || st <= 0) return;
+      const halfRtt = Number.isFinite(rttSampleMs) ? Math.max(0, Math.min(400, rttSampleMs * 0.5)) : 0;
+      const refWall = (Number.isFinite(clientWallSendMs) && clientWallSendMs > 0)
+        ? (clientWallSendMs + halfRtt)
+        : Date.now();
+      const offsetSample = Math.round(st - refWall);
+      if (!this._clockSynced || Math.abs(offsetSample - this.serverClockOffsetMs) > 500) {
+        this.serverClockOffsetMs = offsetSample;
+        this._clockSynced = true;
+      } else {
+        this.serverClockOffsetMs = Math.round(this.serverClockOffsetMs * 0.75 + offsetSample * 0.25);
+      }
     }
 
     startPingLoop() {
@@ -522,6 +544,10 @@
       }
       if (this.status === 'queueing') {
         this.status = 'idle';
+        if (Number.isFinite(Number(data.serverTime)) && Number(data.serverTime) > 0 && !this._clockSynced) {
+          this.applyServerTimeSample(Number(data.serverTime), this.rttMs || 0, 0);
+          this.sendPing(); // immediate RTT-corrected clock offset probe on room join
+        }
         this.message = '';
         this.emitState();
       }
@@ -685,7 +711,7 @@
       this.localStateSeq += 1;
       const monoTs = Math.max(Math.round(now), (this._lastStateSentTs || 0) + 1);
       this._lastStateSentTs = monoTs;
-      const halfRttMs = Number.isFinite(this.rttMs) ? Math.min(120, Math.max(0, Math.round(this.rttMs * 0.5))) : 0;
+      const halfRttMs = Number.isFinite(this.rttMs) ? Math.min(140, Math.max(0, Math.round(this.rttMs * 0.5))) : 0;
       const sent = this.safeSend({
         type: 'state_sync',
         seq: this.localStateSeq,
@@ -698,7 +724,7 @@
     }
 
     getHalfRttMs() {
-      return Number.isFinite(this.rttMs) ? Math.min(120, Math.max(0, Math.round(this.rttMs * 0.5))) : 0;
+      return Number.isFinite(this.rttMs) ? Math.min(140, Math.max(0, Math.round(this.rttMs * 0.5))) : 0;
     }
 
     resetSyncSeqs(fullReset = false) {
@@ -720,11 +746,11 @@
       if (!this.isConnected() || !this.roomCode) return false;
       const evName = String(eventName || '');
       const cleanPayload = payload && typeof payload === 'object' ? { ...payload } : {};
-      if ((evName === 'projectile_fired' || evName === 'skill_used') && !cleanPayload.owner && VALID_SLOTS.has(this.slot)) {
+      if ((evName === 'projectile_fired' || evName === 'projectile_spawn' || evName === 'skill_used' || evName === 'skill_fired') && !cleanPayload.owner && VALID_SLOTS.has(this.slot)) {
         cleanPayload.owner = this.slot;
       }
-      if (evName === 'powerup_spawn' && !Number.isFinite(Number(cleanPayload.createdAt))) {
-        cleanPayload.createdAt = Date.now();
+      if ((evName === 'powerup_spawn' || evName === 'projectile_spawn' || evName === 'skill_fired' || evName === 'projectile_fired' || evName === 'skill_used') && !Number.isFinite(Number(cleanPayload.createdAt))) {
+        cleanPayload.createdAt = this.getServerNow();
       }
       const sent = this.safeSend({
         type: 'match_event',
@@ -759,6 +785,9 @@
     setPlaying(playing) {
       if (!this.isConnected() && this.players < 2) return;
       if (playing) {
+        if (Number.isFinite(Number(data.serverTime)) && Number(data.serverTime) > 0 && !this._clockSynced) {
+          this.applyServerTimeSample(Number(data.serverTime), this.rttMs || 0, 0);
+        }
         this.status = 'playing';
         this.startPingLoop();
       } else {
@@ -789,10 +818,16 @@
 
       if (type === 'pong') {
         const ct = Number(data.ct);
+        const cws = Number(data.cws);
+        let sample = 0;
         if (Number.isFinite(ct) && ct > 0) {
           const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-          const sample = Math.max(0, Math.round(now - ct));
+          sample = Math.max(0, Math.round(now - ct));
           this.rttMs = this.rttMs === null ? sample : Math.round(this.rttMs * 0.7 + sample * 0.3);
+        }
+        const st = Number.isFinite(Number(data.serverTime)) ? Number(data.serverTime) : Number(data.ts);
+        if (Number.isFinite(st) && st > 0) {
+          this.applyServerTimeSample(st, sample, Number.isFinite(cws) ? cws : 0);
         }
         return;
       }
@@ -801,6 +836,10 @@
         this.roomMode = 'quick';
         this.status = 'queueing';
         this.players = 1;
+        if (Number.isFinite(Number(data.serverTime)) && Number(data.serverTime) > 0 && !this._clockSynced) {
+          this.applyServerTimeSample(Number(data.serverTime), this.rttMs || 0, 0);
+          this.sendPing(); // immediate RTT-corrected clock offset probe on room join
+        }
         this.message = '';
         this.emitState();
         return;
@@ -809,6 +848,10 @@
       if (type === 'queue_cancelled') {
         this.status = 'idle';
         this.players = 0;
+        if (Number.isFinite(Number(data.serverTime)) && Number(data.serverTime) > 0 && !this._clockSynced) {
+          this.applyServerTimeSample(Number(data.serverTime), this.rttMs || 0, 0);
+          this.sendPing(); // immediate RTT-corrected clock offset probe on room join
+        }
         this.message = '';
         this.emitState();
         return;
@@ -884,9 +927,16 @@
           this.localReady = true;
           this.remoteReady = true;
         }
+        if (Number.isFinite(Number(data.serverTime)) && Number(data.serverTime) > 0 && !this._clockSynced) {
+          this.applyServerTimeSample(Number(data.serverTime), this.rttMs || 0, 0);
+          this.sendPing(); // immediate RTT-corrected clock offset probe on room join
+        }
         this.message = '';
         if (data.started) {
-          this.status = 'playing';
+          if (Number.isFinite(Number(data.serverTime)) && Number(data.serverTime) > 0 && !this._clockSynced) {
+          this.applyServerTimeSample(Number(data.serverTime), this.rttMs || 0, 0);
+        }
+        this.status = 'playing';
           this.emitState();
           // Wait for explicit 'start' event to launch match once
           return;
@@ -931,7 +981,14 @@
         if (Number.isFinite(Number(data.roundEndsAt)) && Number(data.roundEndsAt) > 0) {
           this.roundEndsAt = Math.floor(Number(data.roundEndsAt));
         }
+        if (Number.isFinite(Number(data.serverTime)) && Number(data.serverTime) > 0 && !this._clockSynced) {
+          this.applyServerTimeSample(Number(data.serverTime), this.rttMs || 0, 0);
+        }
         this.status = 'playing';
+        if (Number.isFinite(Number(data.serverTime)) && Number(data.serverTime) > 0 && !this._clockSynced) {
+          this.applyServerTimeSample(Number(data.serverTime), this.rttMs || 0, 0);
+          this.sendPing(); // immediate RTT-corrected clock offset probe on room join
+        }
         this.message = '';
         this.resetSyncSeqs(false);
         this.resetDiagnostics();
@@ -994,7 +1051,7 @@
           if (stSeq > this.lastRemoteStateSeq) this.lastRemoteStateSeq = stSeq;
         }
         if (this.onStateSync && data.snapshot) {
-          const senderHalfRtt = Number.isFinite(Number(data.hr)) ? Math.min(120, Math.max(0, Math.round(Number(data.hr)))) : 0;
+          const senderHalfRtt = Number.isFinite(Number(data.hr)) ? Math.min(140, Math.max(0, Math.round(Number(data.hr)))) : 0;
           try { this.onStateSync(data.snapshot, fromSlot, Number(data.t) || 0, senderHalfRtt); } catch (_) {}
         }
         return;
@@ -1034,7 +1091,7 @@
         }
         if (this.onMatchEvent && data.event) {
           const evPayload = data.payload && typeof data.payload === 'object' ? { ...data.payload } : {};
-          if (data.event === 'projectile_fired' || data.event === 'skill_used') {
+          if (data.event === 'projectile_fired' || data.event === 'projectile_spawn' || data.event === 'skill_used' || data.event === 'skill_fired') {
             const rawOwner = typeof evPayload.owner === 'string' ? evPayload.owner.toLowerCase() : '';
             if (rawOwner === 'host') evPayload.owner = this.hostSlot || 'blue';
             else if (rawOwner === 'joiner') evPayload.owner = 'red';
@@ -1160,6 +1217,8 @@
       this.resetSyncSeqs(true);
       this.resetDiagnostics();
       this.rttMs = null;
+      this.serverClockOffsetMs = 0;
+      this._clockSynced = false;
       this.lastSentAt = 0;
       this._lastStartedKey = '';
       this._lastRoundStartedTs = 0;

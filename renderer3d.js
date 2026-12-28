@@ -3424,12 +3424,14 @@
           const hs = 18.5 + Math.sin(time * 42 + i) * 3.0;
           slot.halo.scale.set(hs, hs, 1);
         }
-        // Build crossed world-space tapered speed-ribbon anchored behind tail nozzle
-        if (slot.ribbonMesh && r.trail && r.trail.length >= 1) {
+        // Build crossed world-space tapered speed-ribbon anchored behind tail nozzle (always visible on frame 1!)
+        if (slot.ribbonMesh) {
           const tailOffX = -Math.cos(r.angle) * 11.2;
           const tailOffY = -Math.sin(r.angle) * 11.2;
-          const rawPts = r.trail.slice(-(slot.maxRibbonPts - 1));
-          const pts = rawPts.map((pt) => ({ x: pt.x + tailOffX, y: pt.y + tailOffY }));
+          const rawTrail = (r.trail && r.trail.length >= 1)
+            ? r.trail.slice(-(slot.maxRibbonPts - 1))
+            : [{ x: Number.isFinite(r.prevX) ? r.prevX : (r.x - Math.cos(r.angle) * 26), y: Number.isFinite(r.prevY) ? r.prevY : (r.y - Math.sin(r.angle) * 26) }];
+          const pts = rawTrail.map((pt) => ({ x: pt.x + tailOffX, y: pt.y + tailOffY }));
           pts.push({ x: r.x + tailOffX, y: r.y + tailOffY });
           if (pts.length >= 2) {
             const segs = Math.min(pts.length - 1, slot.maxRibbonPts - 1);

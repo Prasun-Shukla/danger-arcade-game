@@ -8774,10 +8774,27 @@
                 constructor() {
                         this.rockets = [];
                         this.mines = [];
+                        this.lastFiredRockets = [];
+                        this.lastDroppedMine = null;
+                        this._seq = 1;
                 }
                 clear() {
                         this.rockets.length = 0;
                         this.mines.length = 0;
+                        this.lastFiredRockets.length = 0;
+                        this.lastDroppedMine = null;
+                }
+                removeRocketById(id) {
+                        if (!id) return null;
+                        const idx = this.rockets.findIndex((r) => r && r.id === id);
+                        if (idx === -1) return null;
+                        return this.rockets.splice(idx, 1)[0];
+                }
+                removeMineById(id) {
+                        if (!id) return null;
+                        const idx = this.mines.findIndex((m) => m && m.id === id);
+                        if (idx === -1) return null;
+                        return this.mines.splice(idx, 1)[0];
                 }
                 remapToBounds(oldBounds, newBounds) {
                         if (oldBounds.width <= 0 || oldBounds.height <= 0) return;
@@ -8808,22 +8825,56 @@
                                 offsets = [-spread, 0, spread];
                                 speedMult = CONFIG.WEAPONS.tripleSpeedMult;
                         }
-                        const speed = baseSpeed * speedMult;
+                        const speed = (override && Number.isFinite(override.speed) && override.speed > 40)
+                                ? override.speed
+                                : (baseSpeed * speedMult);
                         const spawnDist = L * 0.54;
                         const originX = (override && Number.isFinite(override.x)) ? override.x : car.x;
                         const originY = (override && Number.isFinite(override.y)) ? override.y : car.y;
                         const baseHeading = (override && Number.isFinite(override.angle)) ? override.angle : car.headingAngle;
-                        for (const offset of offsets) {
+                        const ownerId = (override && ALL_ONLINE_SLOTS.includes(override.owner)) ? override.owner : car.palette.id;
+                        const baseId = (override && typeof override.id === 'string' && override.id)
+                                ? override.id
+                                : `rk_${ownerId}_${this._seq++}`;
+                        const customIds = (override && Array.isArray(override.ids)) ? override.ids : null;
+                        const createdAt = (override && Number.isFinite(override.createdAt)) ? override.createdAt : Date.now();
+                        const spawned = [];
+                        for (let idx = 0; idx < offsets.length; idx++) {
+                                const offset = offsets[idx];
                                 const angle = normalizeAngle(baseHeading + offset);
                                 const sx = originX + Math.cos(angle) * spawnDist;
                                 const sy = originY + Math.sin(angle) * spawnDist;
-                                this.rockets.push({
-                                        owner: car.palette.id, palette: car.palette, variant, x: sx, y: sy, prevX: originX, prevY: originY, angle, speed, bouncesLeft: 1, age: 0, ttl: CONFIG.WEAPONS.rocketMaxTTL, fxAccum: 0, trail: [{ x: sx, y: sy }],
-                                });
+                                const vx = Math.cos(angle) * speed;
+                                const vz = Math.sin(angle) * speed;
+                                const rid = (customIds && customIds[idx]) ? customIds[idx] : `${baseId}_${idx}`;
+                                const rocketObj = {
+                                        id: rid,
+                                        owner: ownerId,
+                                        palette: car.palette,
+                                        variant,
+                                        x: sx,
+                                        y: sy,
+                                        prevX: originX,
+                                        prevY: originY,
+                                        angle,
+                                        speed,
+                                        vx,
+                                        vz,
+                                        createdAt,
+                                        isRemote: Boolean(override && override.isRemote),
+                                        bouncesLeft: 1,
+                                        age: 0,
+                                        ttl: CONFIG.WEAPONS.rocketMaxTTL,
+                                        fxAccum: 0,
+                                        trail: [{ x: originX, y: originY }, { x: sx, y: sy }],
+                                };
+                                this.rockets.push(rocketObj);
+                                spawned.push(rocketObj);
                                 if (effects && typeof effects.spawnRocketLaunch === 'function') {
                                         effects.spawnRocketLaunch(sx, sy, angle, car.palette, variant);
                                 }
                         }
+                        this.lastFiredRockets = spawned;
                         return variant;
                 }
                 dropMine(car, arenaBounds, dangerBox, pillars = [], barriers = [], angledPillars = [], override = null) {
@@ -8911,25 +8962,51 @@
                         my = clamp(my, arenaBounds.top + wallPad, arenaBounds.bottom - wallPad);
                         const ownerId = (override && ALL_ONLINE_SLOTS.includes(override.owner)) ? override.owner : car.palette.id;
                         const ownerPalette = car.palette || CAR_PALETTES[ownerId] || CAR_PALETTES.blue;
-                        this.mines.push({
-                                owner: ownerId, palette: ownerPalette, x: mx, y: my, radius, age: 0, grace: CONFIG.WEAPONS.bombGraceDuration, ttl: CONFIG.WEAPONS.bombTTL, pulsePhase: 0, lastPulseBeat: 0, proxAlert: 0,
-                        });
+                        const mineId = (override && typeof override.id === 'string' && override.id)
+                                ? override.id
+                                : `bm_${ownerId}_${this._seq++}`;
+                        const initAge = (override && Number.isFinite(override.initAge)) ? clamp(override.initAge, 0, 0.5) : 0;
+                        const mineObj = {
+                                id: mineId,
+                                owner: ownerId,
+                                palette: ownerPalette,
+                                x: (override && override.exactPos && Number.isFinite(override.x)) ? clamp(override.x, arenaBounds.left + wallPad, arenaBounds.right - wallPad) : mx,
+                                y: (override && override.exactPos && Number.isFinite(override.y)) ? clamp(override.y, arenaBounds.top + wallPad, arenaBounds.bottom - wallPad) : my,
+                                radius,
+                                age: initAge,
+                                createdAt: (override && Number.isFinite(override.createdAt)) ? override.createdAt : Date.now(),
+                                grace: CONFIG.WEAPONS.bombGraceDuration,
+                                ttl: CONFIG.WEAPONS.bombTTL,
+                                pulsePhase: 0,
+                                lastPulseBeat: 0,
+                                proxAlert: 0,
+                        };
+                        this.mines.push(mineObj);
+                        this.lastDroppedMine = mineObj;
                         return true;
                 }
-                update(dt, arenaBounds, dangerBox, blueCar, redCar, effects, pillars = [], barriers = [], angledPillars = [], sound = null, allCars = null, isFriendlyFn = null
+                update(dt, arenaBounds, dangerBox, blueCar, redCar, effects, pillars = [], barriers = [], angledPillars = [], sound = null, allCars = null, isFriendlyFn = null, onRocketEnd = null
                 ) {
                         const dangerShape = dangerBox.shape || 'rect';
+                        const notifyEnd = (r, hx, hy, reason) => {
+                                if (typeof onRocketEnd === 'function') {
+                                        try { onRocketEnd(r, hx, hy, reason); } catch (_) { }
+                                }
+                        };
                         for (let i = this.rockets.length - 1; i >= 0; i--) {
                                 const r = this.rockets[i];
                                 r.age += dt;
                                 if (r.age >= r.ttl) {
                                         this.rockets.splice(i, 1);
+                                        notifyEnd(r, r.x, r.y, 'expired');
                                         continue;
                                 }
                                 r.prevX = r.x;
                                 r.prevY = r.y;
-                                r.x += Math.cos(r.angle) * r.speed * dt;
-                                r.y += Math.sin(r.angle) * r.speed * dt;
+                                r.vx = Math.cos(r.angle) * r.speed;
+                                r.vz = Math.sin(r.angle) * r.speed;
+                                r.x += r.vx * dt;
+                                r.y += r.vz * dt;
                                 r.trail.push({ x: r.x, y: r.y });
                                 if (r.trail.length > 22) { r.trail.shift(); }
                                 // Dynamic rocket flight FX: thicker billowing smoke puffs + drifting hot ember sparks
@@ -8999,6 +9076,7 @@
                                                 effects.spawnGridRipple(hx, hy, rColor, 95);
                                                 if (sound && typeof sound.playRocketImpact === 'function') sound.playRocketImpact(true, blueCar ? { x: hx, y: hy, refX: blueCar.x, refY: blueCar.y, minDim: arenaBounds.minDim } : null);
                                                 this.rockets.splice(i, 1);
+                                                notifyEnd(r, hx, hy, 'pillar');
                                                 destroyedByPillar = true;
                                                 break;
                                         }
@@ -9056,6 +9134,7 @@
                                                 effects.spawnGridRipple(hx, hy, rColor, 95);
                                                 if (sound && typeof sound.playRocketImpact === 'function') sound.playRocketImpact(true, blueCar ? { x: hx, y: hy, refX: blueCar.x, refY: blueCar.y, minDim: arenaBounds.minDim } : null);
                                                 this.rockets.splice(i, 1);
+                                                notifyEnd(r, hx, hy, 'pillar');
                                                 destroyedAngled = true;
                                                 break;
                                         }
@@ -9092,6 +9171,7 @@
                                                 effects.spawnGridRipple(hx, hy, b.color || rColor, 95);
                                                 if (sound && typeof sound.playRocketImpact === 'function') sound.playRocketImpact(true, blueCar ? { x: hx, y: hy, refX: blueCar.x, refY: blueCar.y, minDim: arenaBounds.minDim } : null);
                                                 this.rockets.splice(i, 1);
+                                                notifyEnd(r, hx, hy, 'barrier');
                                                 hitBarrier = true;
                                                 break;
                                         }
@@ -9107,6 +9187,7 @@
                                         effects.spawnGridRipple(cx, cy, rColor, 95);
                                         if (sound && typeof sound.playRocketImpact === 'function') sound.playRocketImpact(true, blueCar ? { x: cx, y: cy, refX: blueCar.x, refY: blueCar.y, minDim: arenaBounds.minDim } : null);
                                         this.rockets.splice(i, 1);
+                                        notifyEnd(r, cx, cy, 'wall');
                                         continue;
                                 }
                                 let hitBox = null;
@@ -9126,6 +9207,7 @@
                                         effects.spawnGridRipple(hitBox.x, hitBox.y, rColor, 100);
                                         if (sound && typeof sound.playRocketImpact === 'function') sound.playRocketImpact(true, blueCar ? { x: hitBox.x, y: hitBox.y, refX: blueCar.x, refY: blueCar.y, minDim: arenaBounds.minDim } : null);
                                         this.rockets.splice(i, 1);
+                                        notifyEnd(r, hitBox.x, hitBox.y, 'danger');
                                 }
                         }
                         if (sound && typeof sound.syncRocketFlightAudio === 'function') {
@@ -9504,8 +9586,9 @@
                         const maxR = clamp(arenaMinDim * TACTICAL.empRadiusRatio, TACTICAL.empMinRadius, TACTICAL.empMaxRadius);
                         const ox = (override && Number.isFinite(override.x)) ? override.x : car.x;
                         const oy = (override && Number.isFinite(override.y)) ? override.y : car.y;
+                        const initAge = (override && Number.isFinite(override.initAge)) ? clamp(override.initAge, 0, 0.25) : 0;
                         this.emps.push({
-                                owner: car.palette.id, palette: car.palette, x: ox, y: oy, age: 0, ttl: TACTICAL.empDuration, maxR, hits: new Set(), spin: Math.random() * Math.PI * 2,
+                                id: (override && override.id) || '', owner: car.palette.id, palette: car.palette, x: ox, y: oy, age: initAge, ttl: TACTICAL.empDuration, maxR, hits: new Set(), spin: Math.random() * Math.PI * 2,
                         });
                         while (this.emps.length > TACTICAL.empMax) this.emps.shift();
                         this.flashes.push({ x: ox, y: oy, age: 0, ttl: 0.3, r: maxR * 0.2, color: '125, 249, 255' });
@@ -9515,12 +9598,13 @@
                         const ox = (override && Number.isFinite(override.x)) ? override.x : car.x;
                         const oy = (override && Number.isFinite(override.y)) ? override.y : car.y;
                         const ang = (override && Number.isFinite(override.angle)) ? override.angle : car.headingAngle;
-                        const x = ox - Math.cos(ang) * L * 0.72;
-                        const y = oy - Math.sin(ang) * L * 0.72;
+                        const x = (override && override.exactPos && Number.isFinite(override.x)) ? override.x : (ox - Math.cos(ang) * L * 0.72);
+                        const y = (override && override.exactPos && Number.isFinite(override.y)) ? override.y : (oy - Math.sin(ang) * L * 0.72);
                         const ownerId = (override && ALL_ONLINE_SLOTS.includes(override.owner)) ? override.owner : car.palette.id;
                         const ownerPalette = car.palette || CAR_PALETTES[ownerId] || CAR_PALETTES.blue;
+                        const initAge = (override && Number.isFinite(override.initAge)) ? clamp(override.initAge, 0, 0.5) : 0;
                         this.oils.push({
-                                owner: ownerId, palette: ownerPalette, x, y, radius: W * 1.78, age: 0, ttl: TACTICAL.oilTTL, seed: Math.random() * 100,
+                                id: (override && override.id) || '', owner: ownerId, palette: ownerPalette, x, y, radius: W * 1.78, age: initAge, ttl: TACTICAL.oilTTL, seed: Math.random() * 100,
                         });
                         // Pool cap with FIFO eviction
                         while (this.oils.length > TACTICAL.oilMax) this.oils.shift();
@@ -19581,7 +19665,7 @@
                                         if (Number.isFinite(snapshot.dangerProgress)) this.dangerBox.growthProgress = clamp(snapshot.dangerProgress, 0, 1);
                                         if (Number.isFinite(snapshot.roundEndsAt) && snapshot.roundEndsAt > 0) {
                                                 this.onlineRoundEndsAt = snapshot.roundEndsAt;
-                                                this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - Date.now()) / 1000, 0, CONFIG.ROUND_DURATION);
+                                                this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - this.getOnlineServerNow()) / 1000, 0, CONFIG.ROUND_DURATION);
                                         } else if (Number.isFinite(snapshot.roundTime)) {
                                                 this.roundTimeRemaining = clamp(snapshot.roundTime, 0, CONFIG.ROUND_DURATION);
                                         }
@@ -19658,7 +19742,7 @@
                         const pad = b ? Car.getDimensions(b.minDim).length * 0.5 : 24;
                         const snapThresh = Math.max(150, b ? b.minDim * 0.26 : 150);
                         const localHalfRttMs = (this.net1v1 && Number.isFinite(this.net1v1.rttMs))
-                                ? clamp(this.net1v1.rttMs * 0.5, 0, 120)
+                                ? clamp(this.net1v1.rttMs * 0.5, 0, 140)
                                 : 0;
 
                         for (const slot of slots) {
@@ -19669,13 +19753,13 @@
                                 const remoteCar = this.getCarBySlot(slot);
                                 if (buf.car && remoteCar && Number.isFinite(buf.car.x) && Number.isFinite(buf.car.z)) {
                                         const peerHalfRttMs = Number.isFinite(buf.senderHalfRttMs) && buf.senderHalfRttMs > 0
-                                                ? clamp(buf.senderHalfRttMs, 0, 120)
+                                                ? clamp(buf.senderHalfRttMs, 0, 140)
                                                 : 0;
                                         const oneWayLatencyMs = (localHalfRttMs > 0 && peerHalfRttMs > 0)
-                                                ? clamp((localHalfRttMs + peerHalfRttMs) * 0.75, 0, 120)
-                                                : clamp(Math.max(localHalfRttMs, peerHalfRttMs), 0, 120);
+                                                ? clamp((localHalfRttMs + peerHalfRttMs) * 0.75, 0, 140)
+                                                : clamp(Math.max(localHalfRttMs, peerHalfRttMs), 0, 140);
                                         const sinceRecvMs = clamp(nowMs - (buf.receivedAt || nowMs), 0, 60);
-                                        const extrapSec = clamp((oneWayLatencyMs + sinceRecvMs) / 1000, 0, 0.14);
+                                        const extrapSec = clamp((oneWayLatencyMs + sinceRecvMs) / 1000, 0, 0.16);
                                         const halfTurn = buf.car.av * extrapSec * 0.45;
                                         const cosH = Math.cos(halfTurn);
                                         const sinH = Math.sin(halfTurn);
@@ -19704,8 +19788,8 @@
                                                         remoteCar.travelAngle = predTr;
                                                         snapped = true;
                                                 } else {
-                                                        const kPos = dist > 55 ? 30 : (isManeuvering ? 26 : (dist > 18 ? 22 : 18));
-                                                        const kAng = isManeuvering ? 26 : 22;
+                                                        const kPos = dist > 55 ? 32 : (isManeuvering ? 28 : (dist > 18 ? 24 : 20));
+                                                        const kAng = isManeuvering ? 28 : 24;
                                                         const pa = 1 - Math.exp(-kPos * safeDt);
                                                         remoteCar.x = lerp(remoteCar.x, predX, pa);
                                                         remoteCar.y = lerp(remoteCar.y, predZ, pa);
@@ -19806,10 +19890,43 @@
                                 v: r4(clamp((item.y - bTop) / bH, 0, 1)),
                                 x: r2(item.x),
                                 z: r2(item.y),
-                                createdAt: item.createdAt || Date.now(),
+                                createdAt: item.createdAt || this.getOnlineServerNow(),
                         });
                 }
-                broadcastOnlineSkillUsed(eventName, car, type, variant = '') {
+                getOnlineServerNow() {
+                        if (this.net1v1 && typeof this.net1v1.getServerNow === 'function') {
+                                return this.net1v1.getServerNow();
+                        }
+                        return Date.now();
+                }
+                nextProjectileId(prefix = 'pr') {
+                        this._nextProjectileSeq = (this._nextProjectileSeq || 0) + 1;
+                        return `${prefix}_${this.getLocalOnlineSlot()}_${this._nextProjectileSeq}`;
+                }
+                broadcastOnlineProjectileEnd(id, kind, owner, target, x, y, reason = 'end') {
+                        if (!id || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
+                        if (!this.net1v1 || !this.net1v1.isConnected()) return;
+                        const b = this.arena && this.arena.bounds;
+                        const bW = Math.max(1, (b && b.width) || 1);
+                        const bH = Math.max(1, (b && b.height) || 1);
+                        const bLeft = (b && Number.isFinite(b.left)) ? b.left : 0;
+                        const bTop = (b && Number.isFinite(b.top)) ? b.top : 0;
+                        const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+                        const r4 = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
+                        this.net1v1.sendMatchEvent('projectile_end', {
+                                id,
+                                kind: kind || 'rocket',
+                                owner: owner || this.getLocalOnlineSlot(),
+                                target: target || '',
+                                n: 1,
+                                u: r4(clamp((x - bLeft) / bW, 0, 1)),
+                                v: r4(clamp((y - bTop) / bH, 0, 1)),
+                                x: r2(x),
+                                z: r2(y),
+                                reason: reason || 'end',
+                        });
+                }
+                broadcastOnlineSkillUsed(eventName, car, type, variant = '', meta = null) {
                         if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || this.state !== 'active') return;
                         if (!this.net1v1 || !this.net1v1.isConnected()) return;
                         const localSlot = this.getLocalOnlineSlot();
@@ -19822,20 +19939,64 @@
                         const bTop = (b && Number.isFinite(b.top)) ? b.top : 0;
                         const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
                         const r4 = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
-                        this.net1v1.sendMatchEvent(eventName, {
+                        const px = (meta && Number.isFinite(meta.x)) ? meta.x : car.x;
+                        const py = (meta && Number.isFinite(meta.y)) ? meta.y : car.y;
+                        const ang = (meta && Number.isFinite(meta.angle)) ? meta.angle : car.headingAngle;
+                        const vx = (meta && Number.isFinite(meta.vx)) ? meta.vx : 0;
+                        const vz = (meta && Number.isFinite(meta.vz)) ? meta.vz : 0;
+                        const spd = (meta && Number.isFinite(meta.speed)) ? meta.speed : Math.hypot(vx, vz);
+                        const payload = {
+                                id: (meta && meta.id) || this.nextProjectileId(type.slice(0, 2)),
                                 type,
                                 variant: variant || '',
                                 owner: localSlot,
                                 n: 1,
-                                u: r4(clamp((car.x - bLeft) / bW, 0, 1)),
-                                v: r4(clamp((car.y - bTop) / bH, 0, 1)),
-                                x: r2(car.x),
-                                z: r2(car.y),
-                                angle: r2(car.headingAngle),
-                        });
+                                u: r4(clamp((px - bLeft) / bW, 0, 1)),
+                                v: r4(clamp((py - bTop) / bH, 0, 1)),
+                                x: r2(px),
+                                z: r2(py),
+                                angle: r2(ang),
+                                vx: r2(vx),
+                                vz: r2(vz),
+                                vu: r4(vx / bW),
+                                vv: r4(vz / bH),
+                                speed: r2(spd),
+                                createdAt: (meta && Number.isFinite(meta.createdAt)) ? meta.createdAt : this.getOnlineServerNow(),
+                        };
+                        if (meta && Array.isArray(meta.ids) && meta.ids.length > 0) {
+                                payload.ids = meta.ids;
+                        }
+                        this.net1v1.sendMatchEvent(eventName, payload);
                         // Immediately flush a fresh owner state packet alongside skill/projectile firing
                         this._onlineForceSyncNow = false;
                         this.net1v1.sendStateSync(this.buildOnlineStateSnapshot(), true);
+                }
+                advanceSyncedRockets(rockets, elapsedSec) {
+                        if (!Array.isArray(rockets) || rockets.length === 0 || !Number.isFinite(elapsedSec) || elapsedSec <= 0.004) return;
+                        const bounds = this.arena && this.arena.bounds;
+                        if (!bounds) return;
+                        const totalSec = clamp(elapsedSec, 0, 0.14);
+                        const steps = Math.max(1, Math.ceil(totalSec / 0.016));
+                        const stepDt = totalSec / steps;
+                        for (const r of rockets) {
+                                if (!r) continue;
+                                for (let s = 0; s < steps; s++) {
+                                        r.age += stepDt;
+                                        r.prevX = r.x;
+                                        r.prevY = r.y;
+                                        r.vx = Math.cos(r.angle) * r.speed;
+                                        r.vz = Math.sin(r.angle) * r.speed;
+                                        const nx = r.x + r.vx * stepDt;
+                                        const ny = r.y + r.vz * stepDt;
+                                        if (nx <= bounds.left + 6 || nx >= bounds.right - 6 || ny <= bounds.top + 6 || ny >= bounds.bottom - 6) {
+                                                break;
+                                        }
+                                        r.x = nx;
+                                        r.y = ny;
+                                        r.trail.push({ x: r.x, y: r.y });
+                                        if (r.trail.length > 22) r.trail.shift();
+                                }
+                        }
                 }
                 queueOnlineMatchEvent(eventName, payload = {}, fromSlot = '') {
                         // Decoupled O(1) onmessage queue: zero DOM/physics/audio work inside WebSocket onmessage!
@@ -19908,7 +20069,7 @@
                                 }
                                 return;
                         }
-                        if (eventName === 'projectile_fired' || eventName === 'skill_used') {
+                        if (eventName === 'projectile_spawn' || eventName === 'skill_fired' || eventName === 'projectile_fired' || eventName === 'skill_used') {
                                 if (this.state !== 'active') return;
                                 const rawOwner = typeof payload.owner === 'string' ? payload.owner.toLowerCase() : '';
                                 const ownerSlot = ALL_ONLINE_SLOTS.includes(rawOwner)
@@ -19917,15 +20078,47 @@
                                 if (!ownerSlot || ownerSlot === localSlot) return; // never double-spawn own projectile/skill
                                 const ownerCar = this.getCarBySlot(ownerSlot);
                                 if (!ownerCar) return;
+                                const pId = typeof payload.id === 'string' ? payload.id : '';
+                                if (pId) {
+                                        if (!this._seenProjectileIds) this._seenProjectileIds = new Set();
+                                        if (this._seenProjectileIds.has(pId)) return;
+                                        this._seenProjectileIds.add(pId);
+                                        if (this._seenProjectileIds.size > 256) {
+                                                const first = this._seenProjectileIds.values().next().value;
+                                                if (first !== undefined) this._seenProjectileIds.delete(first);
+                                        }
+                                }
                                 const isNorm = Number(payload.n) === 1 && Number.isFinite(payload.u) && Number.isFinite(payload.v);
                                 const fx = isNorm ? (bLeft + clamp(payload.u, 0, 1) * bW) : (Number.isFinite(payload.x) ? payload.x : ownerCar.x);
                                 const fy = isNorm ? (bTop + clamp(payload.v, 0, 1) * bH) : (Number.isFinite(payload.z) ? payload.z : ownerCar.y);
                                 const ang = Number.isFinite(payload.angle) ? payload.angle : ownerCar.headingAngle;
-                                const override = { x: fx, y: fy, angle: ang, variant: payload.variant || '', owner: ownerSlot };
+                                const createdAt = Number.isFinite(Number(payload.createdAt)) ? Number(payload.createdAt) : this.getOnlineServerNow();
+                                const elapsedSec = clamp((this.getOnlineServerNow() - createdAt) / 1000, 0, 0.14);
+                                const normSpd = (isNorm && Number.isFinite(payload.vu) && Number.isFinite(payload.vv))
+                                        ? Math.hypot(payload.vu * bW, payload.vv * bH)
+                                        : 0;
+                                const rawSpd = normSpd > 40 ? normSpd : (Number.isFinite(payload.speed) && payload.speed > 40 ? payload.speed : 0);
+                                const override = {
+                                        id: pId,
+                                        ids: Array.isArray(payload.ids) ? payload.ids : null,
+                                        x: fx,
+                                        y: fy,
+                                        angle: ang,
+                                        speed: rawSpd,
+                                        variant: payload.variant || '',
+                                        owner: ownerSlot,
+                                        createdAt,
+                                        initAge: elapsedSec,
+                                        exactPos: payload.type === 'bomb' || payload.type === 'oil',
+                                        isRemote: true,
+                                };
                                 const sType = payload.type;
                                 if (sType === 'rocket') {
                                         if (!override.variant) override.variant = ownerCar.rocketVariant || 'arrow';
                                         this.tryFireRocketFor(ownerCar, override, true);
+                                        if (elapsedSec > 0.004 && this.weapons && Array.isArray(this.weapons.lastFiredRockets)) {
+                                                this.advanceSyncedRockets(this.weapons.lastFiredRockets, elapsedSec);
+                                        }
                                 } else if (sType === 'bomb') {
                                         this.tryDropBombFor(ownerCar, override, true);
                                 } else if (sType === 'emp' || sType === 'oil' || sType === 'ghost') {
@@ -19934,17 +20127,157 @@
                                 }
                                 return;
                         }
+                        if (eventName === 'projectile_end') {
+                                const pId = typeof payload.id === 'string' ? payload.id : '';
+                                if (!pId) return;
+                                const isNorm = Number(payload.n) === 1 && Number.isFinite(payload.u) && Number.isFinite(payload.v);
+                                const ex = isNorm ? (bLeft + clamp(payload.u, 0, 1) * bW) : (Number.isFinite(payload.x) ? payload.x : bLeft + bW * 0.5);
+                                const ey = isNorm ? (bTop + clamp(payload.v, 0, 1) * bH) : (Number.isFinite(payload.z) ? payload.z : bTop + bH * 0.5);
+                                const kind = payload.kind || 'rocket';
+                                if (kind === 'bomb') {
+                                        const removedMine = this.weapons.removeMineById(pId);
+                                        if (removedMine) {
+                                                this.effects.spawnBombBlast(ex, ey, removedMine.radius, removedMine.palette, payload.reason === 'hit');
+                                                this.sound.playBombDetonate(payload.reason === 'hit', this.getSpatialInfo(ex, ey));
+                                        }
+                                } else {
+                                        const removedRocket = this.weapons.removeRocketById(pId);
+                                        if (removedRocket) {
+                                                if (payload.reason !== 'expired') {
+                                                        const rColor = removedRocket.variant === 'triple' ? '#ffb703' : '#38f8b0';
+                                                        this.effects.spawnRocketImpact(ex, ey, removedRocket.palette);
+                                                        this.effects.spawnScorchMark(ex, ey, 24, rColor);
+                                                        this.effects.spawnGridRipple(ex, ey, rColor, 95);
+                                                        this.sound.playRocketImpact(payload.reason === 'hit', this.getSpatialInfo(ex, ey));
+                                                }
+                                                if (this.weapons.rockets.length === 0 && typeof this.sound.stopRocketFlightAudio === 'function') {
+                                                        this.sound.stopRocketFlightAudio();
+                                                }
+                                        }
+                                }
+                                return;
+                        }
+                        if (eventName === 'hit_confirm') {
+                                if (this.state !== 'active' || this.roundResolved) return;
+                                const kind = typeof payload.kind === 'string' ? payload.kind.toLowerCase() : '';
+                                const pId = typeof payload.id === 'string' ? payload.id : '';
+                                const targetSlot = ALL_ONLINE_SLOTS.includes(payload.target) ? payload.target : '';
+                                const ownerSlot = ALL_ONLINE_SLOTS.includes(payload.owner) ? payload.owner : '';
+                                const isNorm = Number(payload.n) === 1 && Number.isFinite(payload.u) && Number.isFinite(payload.v);
+                                const hx = isNorm ? (bLeft + clamp(payload.u, 0, 1) * bW) : (Number.isFinite(payload.x) ? payload.x : bLeft + bW * 0.5);
+                                const hy = isNorm ? (bTop + clamp(payload.v, 0, 1) * bH) : (Number.isFinite(payload.z) ? payload.z : bTop + bH * 0.5);
+                                const targetCar = targetSlot ? this.getCarBySlot(targetSlot) : null;
+                                const ownerCar = ownerSlot ? this.getCarBySlot(ownerSlot) : null;
+
+                                // Remove the confirmed projectile on every client at the exact confirmed spot
+                                let removedProj = null;
+                                if (pId && kind === 'rocket') {
+                                        removedProj = this.weapons.removeRocketById(pId);
+                                } else if (pId && kind === 'bomb') {
+                                        removedProj = this.weapons.removeMineById(pId);
+                                }
+
+                                // Non-lethal shield shatter confirmed by victim
+                                if (payload.shielded && targetCar) {
+                                        if (kind === 'rocket' && ownerSlot && this.matchStats[ownerSlot]) this.matchStats[ownerSlot].rocketsHit += 1;
+                                        if (kind === 'bomb' && ownerSlot && this.matchStats[ownerSlot]) this.matchStats[ownerSlot].bombsLanded += 1;
+                                        this.effects.spawnRocketImpact(hx, hy, ownerCar ? ownerCar.palette : targetCar.palette);
+                                        if (targetCar.hasShield) {
+                                                this.shatterCarShield(targetCar, hx, hy, { invulnDuration: CONFIG.POWERUPS.shieldInvulnDuration });
+                                        } else {
+                                                this.effects.spawnShieldShatter(hx, hy, targetCar.palette);
+                                                this.sound.playShieldShatter();
+                                        }
+                                        return;
+                                }
+
+                                // Only current Host authoritatively commits lethal eliminations & round/match end
+                                if (!this.isOnlineHost()) return;
+                                if (!targetCar || !targetCar.alive) return;
+                                if (ownerSlot && this.areFriendly(ownerSlot, targetSlot)) return;
+
+                                const variantLabel = (payload.variant || (removedProj && removedProj.variant) || 'arrow').toUpperCase();
+                                const onCommit = () => {
+                                        if (kind === 'rocket') {
+                                                if (ownerSlot && this.matchStats[ownerSlot]) this.matchStats[ownerSlot].rocketsHit += 1;
+                                                this.effects.spawnScorchMark(hx, hy, 30, '#ffb703');
+                                                this.effects.spawnDangerBlast(hx, hy, targetCar.palette);
+                                                if (typeof this.sound.stopRocketFlightAudio === 'function') this.sound.stopRocketFlightAudio(true);
+                                                this.sound.playRocketImpact(true, this.getSpatialInfo(hx, hy));
+                                                this.sound.playDangerExplosion();
+                                        } else if (kind === 'bomb') {
+                                                if (ownerSlot && this.matchStats[ownerSlot]) this.matchStats[ownerSlot].bombsLanded += 1;
+                                                this.effects.spawnBombBlast(hx, hy, (removedProj && removedProj.radius) || 40, targetCar.palette, true);
+                                                this.sound.playBombDetonate(true, this.getSpatialInfo(hx, hy));
+                                        } else if (kind === 'trail') {
+                                                this.effects.spawnLineCrossFlash(hx, hy, ownerCar ? ownerCar.palette : CAR_PALETTES.blue, targetCar.palette);
+                                                this.sound.playLineCross();
+                                        } else {
+                                                this.effects.spawnDangerBlast(hx, hy, targetCar.palette);
+                                                this.sound.playDangerExplosion();
+                                                this.sound.playCrowdOohGasp();
+                                        }
+                                };
+
+                                if (this.isMultiOnlineMode()) {
+                                        this.handleMultiPlayerElimination(targetSlot, kind === 'danger' ? null : ownerSlot, kind, hx, hy, onCommit);
+                                        return;
+                                }
+
+                                const winner = kind === 'danger'
+                                        ? (targetSlot === 'blue' ? 'red' : 'blue')
+                                        : (ownerSlot || (targetSlot === 'blue' ? 'red' : 'blue'));
+                                const outcome = kind === 'rocket'
+                                        ? {
+                                                winner,
+                                                badge: `ROCKET IMPACT (${variantLabel})`,
+                                                title: winner === 'blue' ? 'BLUE WINS — ROCKET DESTROYED RED!' : 'RED WINS — ROCKET DESTROYED BLUE!',
+                                                subtitle: `${winner.toUpperCase()} +1 POINT`,
+                                        }
+                                        : kind === 'bomb'
+                                                ? {
+                                                        winner,
+                                                        badge: 'MINE DETONATION',
+                                                        title: `${targetCar.palette.label} HIT MINE — ${winner.toUpperCase()} WINS!`,
+                                                        subtitle: `${winner.toUpperCase()} +1 POINT`,
+                                                }
+                                                : kind === 'trail'
+                                                        ? {
+                                                                winner,
+                                                                badge: 'LINE INTERCEPT',
+                                                                title: winner === 'blue' ? 'BLUE WINS — CROSSED RED LINE!' : 'RED WINS — CROSSED BLUE LINE!',
+                                                                subtitle: `${winner.toUpperCase()} +1 POINT`,
+                                                        }
+                                                        : {
+                                                                winner,
+                                                                badge: 'HAZARD DETONATION',
+                                                                title: `${targetCar.palette.label} EXPLODED — HIT DANGER BOX!`,
+                                                                subtitle: `${winner.toUpperCase()} WINS  •  +1 POINT`,
+                                                        };
+                                this.resolveRoundElimination({
+                                        winner,
+                                        outcome,
+                                        impactX: hx,
+                                        impactY: hy,
+                                        eliminatedCars: [targetCar],
+                                        onCommit,
+                                });
+                                return;
+                        }
                         if (eventName === 'player_elim' && !this.isOnlineHost()) {
                                 if (this.state !== 'active') return;
                                 const vSlot = ALL_ONLINE_SLOTS.includes(payload.victim) ? payload.victim : '';
                                 const kSlot = ALL_ONLINE_SLOTS.includes(payload.killer) ? payload.killer : '';
                                 const vCar = vSlot ? this.getCarBySlot(vSlot) : null;
                                 if (vCar) {
+                                        const wasAlive = vCar.alive;
                                         vCar.alive = false;
-                                        const impX = Number.isFinite(payload.impactU) ? (bLeft + clamp(payload.impactU, 0, 1) * bW) : vCar.x;
-                                        const impY = Number.isFinite(payload.impactV) ? (bTop + clamp(payload.impactV, 0, 1) * bH) : vCar.y;
-                                        this.effects.spawnDangerBlast(impX, impY, vCar.palette);
-                                        this.sound.playDangerExplosion();
+                                        if (wasAlive) {
+                                                const impX = Number.isFinite(payload.impactU) ? (bLeft + clamp(payload.impactU, 0, 1) * bW) : vCar.x;
+                                                const impY = Number.isFinite(payload.impactV) ? (bTop + clamp(payload.impactV, 0, 1) * bH) : vCar.y;
+                                                this.effects.spawnDangerBlast(impX, impY, vCar.palette);
+                                                this.sound.playDangerExplosion();
+                                        }
                                         if (!this._carRespawnTimers) this._carRespawnTimers = {};
                                         this._carRespawnTimers[vSlot] = Number.isFinite(payload.respawnDelay) ? payload.respawnDelay : 1.6;
                                 }
@@ -20001,7 +20334,7 @@
                         }
                         if (eventName === 'round_started' && Number.isFinite(Number(payload.roundEndsAt)) && Number(payload.roundEndsAt) > 0) {
                                 this.onlineRoundEndsAt = Math.floor(Number(payload.roundEndsAt));
-                                this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - Date.now()) / 1000, 0, CONFIG.ROUND_DURATION);
+                                this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - this.getOnlineServerNow()) / 1000, 0, CONFIG.ROUND_DURATION);
                                 this.syncTimerHud();
                                 return;
                         }
@@ -20071,6 +20404,7 @@
                         this._pendingOnlineSnapshots = {};
                         this._pendingOnlineEvents = [];
                         this._carRespawnTimers = {};
+                        if (this._seenProjectileIds) this._seenProjectileIds.clear();
                         if (this._pickedPowerUpIds) this._pickedPowerUpIds.clear();
                         this._lastSyncedPowerUpSig = '';
                         this.hideOnlineNetDiag();
@@ -20796,7 +21130,10 @@
                         return { x, y, refX: refCar ? refCar.x : x, refY: refCar ? refCar.y : y, minDim: (this.arena && this.arena.bounds && this.arena.bounds.minDim) || 620, camYaw };
                 }
                 tryFireRocketFor(car, override = null, fromRemote = false) {
-                        const firedVariant = this.weapons.fireRocket(car, this.arena.bounds.minDim, this.effects, override);
+                        const localOverride = (!fromRemote && !override)
+                                ? { id: this.nextProjectileId('rk'), createdAt: this.getOnlineServerNow(), owner: car.palette.id }
+                                : override;
+                        const firedVariant = this.weapons.fireRocket(car, this.arena.bounds.minDim, this.effects, localOverride);
                         if (firedVariant) {
                                 const sx = (override && Number.isFinite(override.x)) ? override.x : car.x;
                                 const sy = (override && Number.isFinite(override.y)) ? override.y : car.y;
@@ -20809,7 +21146,20 @@
                                         feedColor);
                                 this.syncArsenalHud();
                                 if (!fromRemote) {
-                                        this.broadcastOnlineSkillUsed('projectile_fired', car, 'rocket', firedVariant);
+                                        const spawned = this.weapons.lastFiredRockets || [];
+                                        const lead = spawned[0] || null;
+                                        const baseId = (localOverride && localOverride.id) || (lead && lead.id) || this.nextProjectileId('rk');
+                                        this.broadcastOnlineSkillUsed('projectile_spawn', car, 'rocket', firedVariant, {
+                                                id: baseId,
+                                                ids: spawned.map((r) => r.id),
+                                                x: car.x,
+                                                y: car.y,
+                                                angle: car.headingAngle,
+                                                vx: lead ? lead.vx : 0,
+                                                vz: lead ? lead.vz : 0,
+                                                speed: lead ? lead.speed : 0,
+                                                createdAt: (localOverride && localOverride.createdAt) || this.getOnlineServerNow(),
+                                        });
                                 }
                                 return true;
                         }
@@ -21012,20 +21362,29 @@
                         const sx = (override && Number.isFinite(override.x)) ? override.x : car.x;
                         const sy = (override && Number.isFinite(override.y)) ? override.y : car.y;
                         const spatial = this.getSpatialInfo(sx, sy);
+                        const localId = (!fromRemote && !override) ? this.nextProjectileId(skill.slice(0, 2)) : (override && override.id);
+                        const createdAt = (!fromRemote && !override) ? this.getOnlineServerNow() : ((override && override.createdAt) || this.getOnlineServerNow());
+                        const tactOverride = override || { id: localId, owner: car.palette.id };
                         car.tacticalSkill = null;
+                        let broadcastX = sx;
+                        let broadcastY = sy;
                         if (skill === 'emp') {
-                                this.tactical.castEmp(car, this.arena.bounds.minDim, override);
+                                this.tactical.castEmp(car, this.arena.bounds.minDim, tactOverride);
                                 this.sound.playEmpPulse(spatial);
                                 this.effects.spawnGridRipple(sx, sy, meta.color, 220);
                                 this.effects.triggerShake(2.6);
                         } else if (skill === 'oil') {
-                                this.tactical.dropOil(car, this.arena.bounds.minDim, override);
+                                this.tactical.dropOil(car, this.arena.bounds.minDim, tactOverride);
+                                const lastOil = this.tactical.oils[this.tactical.oils.length - 1];
+                                if (lastOil) { broadcastX = lastOil.x; broadcastY = lastOil.y; }
                                 this.sound.playOilDrop(spatial);
                         } else if (skill === 'ghost') {
                                 this.activateGhost(car, meta);
                                 this.syncArsenalHud();
                                 if (!fromRemote) {
-                                        this.broadcastOnlineSkillUsed('skill_used', car, 'ghost');
+                                        this.broadcastOnlineSkillUsed('skill_fired', car, 'ghost', '', {
+                                                id: localId, x: car.x, y: car.y, angle: car.headingAngle, vx: 0, vz: 0, speed: 0, createdAt,
+                                        });
                                 }
                                 return true;
                         }
@@ -21034,21 +21393,36 @@
                         this.effects.pushActionFeed(`${car.palette.label} USED ${meta.name}`, meta.color);
                         this.syncArsenalHud();
                         if (!fromRemote) {
-                                this.broadcastOnlineSkillUsed('skill_used', car, skill);
+                                this.broadcastOnlineSkillUsed('skill_fired', car, skill, '', {
+                                        id: localId, x: broadcastX, y: broadcastY, angle: car.headingAngle, vx: 0, vz: 0, speed: 0, createdAt,
+                                });
                         }
                         return true;
                 }
                 tryDropBombFor(car, override = null, fromRemote = false) {
-                        if (this.weapons.dropMine(car, this.arena.bounds, this.dangerBox, this.arena.pillars, this.arena.barriers, this.arena.angledPillars, override)
+                        const localOverride = (!fromRemote && !override)
+                                ? { id: this.nextProjectileId('bm'), createdAt: this.getOnlineServerNow(), owner: car.palette.id }
+                                : override;
+                        if (this.weapons.dropMine(car, this.arena.bounds, this.dangerBox, this.arena.pillars, this.arena.barriers, this.arena.angledPillars, localOverride)
                         ) {
-                                const sx = (override && Number.isFinite(override.x)) ? override.x : car.x;
-                                const sy = (override && Number.isFinite(override.y)) ? override.y : car.y;
+                                const mine = this.weapons.lastDroppedMine;
+                                const sx = mine ? mine.x : ((override && Number.isFinite(override.x)) ? override.x : car.x);
+                                const sy = mine ? mine.y : ((override && Number.isFinite(override.y)) ? override.y : car.y);
                                 this.sound.playMineDrop(this.getSpatialInfo(sx, sy));
                                 this.triggerSkillActivateFx(car, 'bomb', 'BOMB PLANTED', '#ff2a55');
                                 this.effects.pushActionFeed(`${car.palette.label} DROPPED BOMB`, '#ff2a55');
                                 this.syncArsenalHud();
                                 if (!fromRemote) {
-                                        this.broadcastOnlineSkillUsed('projectile_fired', car, 'bomb');
+                                        this.broadcastOnlineSkillUsed('projectile_spawn', car, 'bomb', '', {
+                                                id: (mine && mine.id) || (localOverride && localOverride.id) || this.nextProjectileId('bm'),
+                                                x: sx,
+                                                y: sy,
+                                                angle: car.headingAngle,
+                                                vx: 0,
+                                                vz: 0,
+                                                speed: 0,
+                                                createdAt: (localOverride && localOverride.createdAt) || this.getOnlineServerNow(),
+                                        });
                                 }
                                 return true;
                         }
@@ -21259,6 +21633,7 @@
                         this._pendingOnlineSnapshots = {};
                         this._pendingOnlineEvents = [];
                         this._carRespawnTimers = {};
+                        if (this._seenProjectileIds) this._seenProjectileIds.clear();
                         if (this._pickedPowerUpIds) this._pickedPowerUpIds.clear();
                         this._lastSyncedPowerUpSig = '';
                         this._onlineForceSyncNow = false;
@@ -21424,7 +21799,7 @@
                                 if (car && car.alive) car.beginTrail();
                         }
                         if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected() && this.isOnlineHost()) {
-                                this.onlineRoundEndsAt = Date.now() + Math.round(CONFIG.ROUND_DURATION * 1000);
+                                this.onlineRoundEndsAt = this.getOnlineServerNow() + Math.round(CONFIG.ROUND_DURATION * 1000);
                                 this.net1v1.sendMatchEvent('round_started', { roundDuration: CONFIG.ROUND_DURATION });
                         }
                         this.sound.playCountdownGo();
@@ -22855,6 +23230,9 @@
                                         if (!quietMode) {
                                                 this.effects.pushActionFeed(`${car.palette.label} HIT BOOST PAD`, '#38f8b0');
                                         }
+                                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.isLocalPlayerCar(car)) {
+                                                this._onlineForceSyncNow = true;
+                                        }
                                         break;
                                 }
                                 for (const puddle of this.arena.puddles) {
@@ -23120,12 +23498,178 @@
                         this.triggerSlowMoFinish(outcome, ix, iy);
                         return true;
                 }
+                sendOnlineHitConfirm({ id = '', kind = 'rocket', owner = '', target = '', variant = '', shielded = false, x = 0, y = 0, reason = 'hit' }) {
+                        if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || !this.net1v1 || !this.net1v1.isConnected()) return false;
+                        const b = this.arena && this.arena.bounds;
+                        const bW = Math.max(1, (b && b.width) || 1);
+                        const bH = Math.max(1, (b && b.height) || 1);
+                        const bLeft = (b && Number.isFinite(b.left)) ? b.left : 0;
+                        const bTop = (b && Number.isFinite(b.top)) ? b.top : 0;
+                        const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+                        const r4 = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
+                        return this.net1v1.sendMatchEvent('hit_confirm', {
+                                id: id || '',
+                                kind,
+                                owner: owner || '',
+                                target: target || '',
+                                variant: variant || '',
+                                shielded: Boolean(shielded),
+                                n: 1,
+                                u: r4(clamp((x - bLeft) / bW, 0, 1)),
+                                v: r4(clamp((y - bTop) / bH, 0, 1)),
+                                x: r2(x),
+                                z: r2(y),
+                                reason: reason || 'hit',
+                        });
+                }
                 evaluateWeaponHits() {
                         if (this.state !== 'active' || this.roundResolved) return true;
                         const { length: L, width: W } = Car.getDimensions(this.arena.bounds.minDim);
                         const forgivingMineCarRad = W * (0.44 * CONFIG.COLLISION.hitboxScale);
+                        const isLiveOnline = this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && Boolean(this.net1v1 && this.net1v1.isConnected());
+                        const localSlot = isLiveOnline ? this.getLocalOnlineSlot() : 'blue';
+                        const localCar = isLiveOnline ? this.getCarBySlot(localSlot) : null;
                         const isMulti = this.isMultiOnlineMode();
                         const activeCars = this.getActiveCars();
+
+                        // Victim-authoritative projectile & mine hits in live Online matches (1v1, 2v2, FFA):
+                        // Each player validates incoming attacks against THEIR OWN true local kart so the victim
+                        // always sees the projectile visually strike them and never dies to stale shooter-side ghosts!
+                        if (isLiveOnline) {
+                                if (!localCar || !localCar.alive) return false;
+                                for (let i = this.weapons.rockets.length - 1; i >= 0; i--) {
+                                        const r = this.weapons.rockets[i];
+                                        if (!r || this.areFriendly(r.owner, localSlot)) continue;
+                                        if (!this.checkRocketVsCar(r, localCar)) continue;
+                                        this.weapons.rockets.splice(i, 1);
+                                        if (localCar.hasShield) {
+                                                if (this.matchStats[r.owner]) this.matchStats[r.owner].rocketsHit += 1;
+                                                this.effects.spawnScorchMark(r.x, r.y, 26, '#ffb703');
+                                                this.effects.spawnRocketImpact(r.x, r.y, r.palette);
+                                                this.sound.playRocketImpact(false, this.getSpatialInfo(r.x, r.y));
+                                                if (this.weapons.rockets.length === 0 && typeof this.sound.stopRocketFlightAudio === 'function') { this.sound.stopRocketFlightAudio(); }
+                                                this.shatterCarShield(localCar, r.x, r.y, { invulnDuration: CONFIG.POWERUPS.shieldInvulnDuration });
+                                                this.sendOnlineHitConfirm({ id: r.id, kind: 'rocket', owner: r.owner, target: localSlot, variant: r.variant, shielded: true, x: r.x, y: r.y, reason: 'shield' });
+                                                this.broadcastOnlineProjectileEnd(r.id, 'rocket', r.owner, localSlot, r.x, r.y, 'shield');
+                                                continue;
+                                        }
+                                        if (localCar.shieldInvulnTimer > 0) {
+                                                this.effects.spawnShieldDeflect(r.x, r.y, localCar.palette);
+                                                this.sound.playShieldDeflect();
+                                                if (this.weapons.rockets.length === 0 && typeof this.sound.stopRocketFlightAudio === 'function') { this.sound.stopRocketFlightAudio(); }
+                                                this.broadcastOnlineProjectileEnd(r.id, 'rocket', r.owner, localSlot, r.x, r.y, 'deflect');
+                                                continue;
+                                        }
+                                        const impactX = localCar.x;
+                                        const impactY = localCar.y;
+                                        const onRocketKill = () => {
+                                                if (this.matchStats[r.owner]) this.matchStats[r.owner].rocketsHit += 1;
+                                                this.effects.spawnScorchMark(impactX, impactY, 30, '#ffb703');
+                                                this.effects.spawnDangerBlast(impactX, impactY, localCar.palette);
+                                                if (typeof this.sound.stopRocketFlightAudio === 'function') { this.sound.stopRocketFlightAudio(true); }
+                                                this.sound.playRocketImpact(true, this.getSpatialInfo(impactX, impactY));
+                                                this.sound.playDangerExplosion();
+                                        };
+                                        this.broadcastOnlineProjectileEnd(r.id, 'rocket', r.owner, localSlot, impactX, impactY, 'hit');
+                                        if (this.isOnlineHost()) {
+                                                if (isMulti) {
+                                                        if (this.handleMultiPlayerElimination(localSlot, r.owner, 'rocket', impactX, impactY, onRocketKill)) return true;
+                                                        continue;
+                                                }
+                                                const winner = r.owner;
+                                                return this.resolveRoundElimination({
+                                                        winner,
+                                                        outcome: {
+                                                                winner,
+                                                                badge: `ROCKET IMPACT (${String(r.variant || 'arrow').toUpperCase()})`,
+                                                                title: winner === 'blue' ? 'BLUE WINS — ROCKET DESTROYED RED!' : 'RED WINS — ROCKET DESTROYED BLUE!',
+                                                                subtitle: `${winner.toUpperCase()} +1 POINT`,
+                                                        },
+                                                        impactX,
+                                                        impactY,
+                                                        eliminatedCars: [localCar],
+                                                        onCommit: onRocketKill,
+                                                });
+                                        }
+                                        // Non-host victim confirms hit on their own true position & lets Host commit authoritatively
+                                        localCar.alive = false;
+                                        onRocketKill();
+                                        this.sendOnlineHitConfirm({ id: r.id, kind: 'rocket', owner: r.owner, target: localSlot, variant: r.variant, shielded: false, x: impactX, y: impactY, reason: 'hit' });
+                                        return false;
+                                }
+                                for (let i = this.weapons.mines.length - 1; i >= 0; i--) {
+                                        const m = this.weapons.mines[i];
+                                        if (!m || !localCar.alive || localCar.ghostTimer > 0 || this.roundResolved) continue;
+                                        if (this.areFriendly(m.owner, localSlot)) continue; // self-immune + 2v2 teammate-immune
+                                        if (m.age < 0.08) continue;
+                                        const hitDist = m.radius + forgivingMineCarRad;
+                                        let hitMine = false;
+                                        const hullCircles = localCar.getHullCircles(this.arena.bounds.minDim);
+                                        for (const hc of hullCircles) {
+                                                const hx = hc.cx - m.x;
+                                                const hy = hc.cy - m.y;
+                                                const radSum = m.radius + hc.r;
+                                                if (hx * hx + hy * hy <= radSum * radSum) { hitMine = true; break; }
+                                        }
+                                        if (!hitMine) {
+                                                const px = Number.isFinite(localCar.prevX) ? localCar.prevX : localCar.x;
+                                                const py = Number.isFinite(localCar.prevY) ? localCar.prevY : localCar.y;
+                                                if (pointToSegmentDistSq(m.x, m.y, px, py, localCar.x, localCar.y) <= hitDist * hitDist) {
+                                                        hitMine = true;
+                                                }
+                                        }
+                                        if (!hitMine) continue;
+                                        this.weapons.mines.splice(i, 1);
+                                        const bombNudge = clamp(L * 0.28, 12, 20);
+                                        if (localCar.hasShield) {
+                                                if (this.matchStats[m.owner]) this.matchStats[m.owner].bombsLanded += 1;
+                                                this.applyMinorBombKnockback(localCar, m.x, m.y, bombNudge);
+                                                this.shatterCarShield(localCar, localCar.x, localCar.y, { invulnDuration: CONFIG.POWERUPS.shieldInvulnDuration });
+                                                this.effects.spawnBombBlast(m.x, m.y, m.radius, m.palette, false);
+                                                this.sound.playBombDetonate(false, this.getSpatialInfo(m.x, m.y));
+                                                this.sendOnlineHitConfirm({ id: m.id, kind: 'bomb', owner: m.owner, target: localSlot, shielded: true, x: m.x, y: m.y, reason: 'shield' });
+                                                this.broadcastOnlineProjectileEnd(m.id, 'bomb', m.owner, localSlot, m.x, m.y, 'shield');
+                                                continue;
+                                        }
+                                        if (localCar.shieldInvulnTimer > 0) {
+                                                this.effects.spawnShieldDeflect(m.x, m.y, localCar.palette);
+                                                this.sound.playShieldDeflect();
+                                                this.broadcastOnlineProjectileEnd(m.id, 'bomb', m.owner, localSlot, m.x, m.y, 'deflect');
+                                                continue;
+                                        }
+                                        const onBombKill = () => {
+                                                if (this.matchStats[m.owner]) this.matchStats[m.owner].bombsLanded += 1;
+                                                this.effects.spawnBombBlast(m.x, m.y, m.radius, localCar.palette, true);
+                                                this.sound.playBombDetonate(true, this.getSpatialInfo(m.x, m.y));
+                                        };
+                                        this.broadcastOnlineProjectileEnd(m.id, 'bomb', m.owner, localSlot, m.x, m.y, 'hit');
+                                        if (this.isOnlineHost()) {
+                                                if (isMulti) {
+                                                        if (this.handleMultiPlayerElimination(localSlot, m.owner, 'bomb', m.x, m.y, onBombKill)) return true;
+                                                        continue;
+                                                }
+                                                const winner = localSlot === 'blue' ? 'red' : 'blue';
+                                                return this.resolveRoundElimination({
+                                                        winner,
+                                                        outcome: {
+                                                                winner,
+                                                                badge: 'MINE DETONATION',
+                                                                title: `${localCar.palette.label} HIT MINE — ${winner.toUpperCase()} WINS!`,
+                                                                subtitle: `${winner.toUpperCase()} +1 POINT`,
+                                                        },
+                                                        impactX: m.x,
+                                                        impactY: m.y,
+                                                        eliminatedCars: [localCar],
+                                                        onCommit: onBombKill,
+                                                });
+                                        }
+                                        localCar.alive = false;
+                                        onBombKill();
+                                        this.sendOnlineHitConfirm({ id: m.id, kind: 'bomb', owner: m.owner, target: localSlot, shielded: false, x: m.x, y: m.y, reason: 'hit' });
+                                        return false;
+                                }
+                                return false;
+                        }
                         for (let i = this.weapons.rockets.length - 1; i >= 0; i--) {
                                 const r = this.weapons.rockets[i];
                                 let hitTarget = null;
@@ -23446,6 +23990,99 @@
                 evaluateCollisions() {
                         if (this.state !== 'active' || this.roundResolved) { return true; }
                         if (this.roundElapsed < CONFIG.COLLISION.gracePeriod) { return false; }
+                        const isLiveOnline = this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && Boolean(this.net1v1 && this.net1v1.isConnected());
+                        if (isLiveOnline) {
+                                const localSlot = this.getLocalOnlineSlot();
+                                const localCar = this.getCarBySlot(localSlot);
+                                const activeCars = this.getActiveCars();
+                                // 1. Zero-latency trail intercept: check local kart's nose slicing stationary enemy trails
+                                if (localCar && localCar.alive) {
+                                        for (const victim of activeCars) {
+                                                if (!victim || !victim.alive) continue;
+                                                const vSlot = victim.palette.id;
+                                                if (this.areFriendly(localSlot, vSlot)) continue;
+                                                const cross = this.findFirstTrailCrossing(localCar, victim);
+                                                if (!cross) continue;
+                                                if (victim.hasShield) {
+                                                        if (victim.trailDeflectCooldown <= 0) {
+                                                                victim.trailDeflectCooldown = CONFIG.POWERUPS.deflectFxCooldown;
+                                                                this.effects.spawnShieldDeflect(cross.x, cross.y, victim.palette);
+                                                                this.sound.playShieldDeflect();
+                                                        }
+                                                        continue;
+                                                }
+                                                if (victim.shieldInvulnTimer > 0 || victim.trailCutGraceTimer > 0 || localCar.trailCutGraceTimer > 0) continue;
+                                                const onTrailKill = () => {
+                                                        this.effects.spawnLineCrossFlash(cross.x, cross.y, localCar.palette, victim.palette);
+                                                        this.sound.playLineCross();
+                                                };
+                                                if (this.isOnlineHost()) {
+                                                        if (this.isMultiOnlineMode()) {
+                                                                if (this.handleMultiPlayerElimination(vSlot, localSlot, 'trail', cross.x, cross.y, onTrailKill)) return true;
+                                                                continue;
+                                                        }
+                                                        return this.resolveRoundElimination({
+                                                                winner: localSlot,
+                                                                outcome: {
+                                                                        winner: localSlot,
+                                                                        badge: 'LINE INTERCEPT',
+                                                                        title: localSlot === 'blue' ? 'BLUE WINS — CROSSED RED LINE!' : 'RED WINS — CROSSED BLUE LINE!',
+                                                                        subtitle: `${localSlot.toUpperCase()} +1 POINT`,
+                                                                },
+                                                                impactX: cross.x,
+                                                                impactY: cross.y,
+                                                                onCommit: onTrailKill,
+                                                        });
+                                                }
+                                                onTrailKill();
+                                                victim.trailCutGraceTimer = Math.max(victim.trailCutGraceTimer, 0.35);
+                                                this.sendOnlineHitConfirm({ kind: 'trail', owner: localSlot, target: vSlot, shielded: false, x: cross.x, y: cross.y, reason: 'trail' });
+                                        }
+                                }
+                                // 2. Victim-authoritative rocket & bomb hit confirmation on localCar
+                                if (this.evaluateWeaponHits()) { return true; }
+                                // 3. Victim-authoritative danger box check on localCar
+                                if (localCar && localCar.alive) {
+                                        let hit = this.checkDangerBoxHit(localCar);
+                                        if (hit && localCar.hasShield) {
+                                                this.bounceCarOffDangerZone(localCar);
+                                                this.shatterCarShield(localCar, hit.x, hit.y, {
+                                                        hazardImmunity: CONFIG.POWERUPS.dangerHazardImmunityDuration, invulnDuration: 0,
+                                                });
+                                                hit = null;
+                                        }
+                                        if (hit) {
+                                                const onDangerKill = () => {
+                                                        this.effects.spawnDangerBlast(hit.x, hit.y, localCar.palette);
+                                                        this.sound.playDangerExplosion();
+                                                        this.sound.playCrowdOohGasp();
+                                                };
+                                                if (this.isOnlineHost()) {
+                                                        if (this.isMultiOnlineMode()) {
+                                                                return this.handleMultiPlayerElimination(localSlot, null, 'danger', hit.x, hit.y, onDangerKill);
+                                                        }
+                                                        const winner = localSlot === 'blue' ? 'red' : 'blue';
+                                                        return this.resolveRoundElimination({
+                                                                winner,
+                                                                outcome: {
+                                                                        winner,
+                                                                        badge: 'HAZARD DETONATION',
+                                                                        title: `${localCar.palette.label} EXPLODED — HIT DANGER BOX!`,
+                                                                        subtitle: `${winner.toUpperCase()} WINS  •  +1 POINT`,
+                                                                },
+                                                                impactX: hit.x,
+                                                                impactY: hit.y,
+                                                                eliminatedCars: [localCar],
+                                                                onCommit: onDangerKill,
+                                                        });
+                                                }
+                                                localCar.alive = false;
+                                                onDangerKill();
+                                                this.sendOnlineHitConfirm({ kind: 'danger', owner: '', target: localSlot, shielded: false, x: hit.x, y: hit.y, reason: 'danger' });
+                                        }
+                                }
+                                return false;
+                        }
                         if (this.isMultiOnlineMode()) {
                                 if (!this.isOnlineHost()) return false;
                                 const activeCars = this.getActiveCars();
@@ -23954,7 +24591,7 @@
                                 this.goBannerTimer = Math.max(0, this.goBannerTimer - dt);
                                 this.roundElapsed += dt;
                                 if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.onlineRoundEndsAt > 0) {
-                                        this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - Date.now()) / 1000, 0, CONFIG.ROUND_DURATION);
+                                        this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - this.getOnlineServerNow()) / 1000, 0, CONFIG.ROUND_DURATION);
                                 } else {
                                         this.roundTimeRemaining = Math.max(0, this.roundTimeRemaining - dt);
                                 }
@@ -24107,7 +24744,14 @@
                                         if (redDecision.dropBomb) { this.tryDropBombFor(this.redCar); }
                                         if (redDecision.useTactical) { this.tryUseTacticalFor(this.redCar); }
                                 }
-                                this.weapons.update(dt, this.arena.bounds, this.dangerBox, this.blueCar, this.redCar, this.effects, this.arena.pillars, this.arena.barriers, this.arena.angledPillars, this.sound, this.getActiveCars(), (a, b) => this.areFriendly(a, b));
+                                const onRocketEnd = (isOnline && this.net1v1 && this.net1v1.isConnected())
+                                        ? (rocket, ex, ey, reason) => {
+                                                if (rocket && rocket.id && rocket.owner === localOnlineSlot) {
+                                                        this.broadcastOnlineProjectileEnd(rocket.id, 'rocket', rocket.owner, '', ex, ey, reason);
+                                                }
+                                        }
+                                        : null;
+                                this.weapons.update(dt, this.arena.bounds, this.dangerBox, this.blueCar, this.redCar, this.effects, this.arena.pillars, this.arena.barriers, this.arena.angledPillars, this.sound, this.getActiveCars(), (a, b) => this.areFriendly(a, b), onRocketEnd);
                                 this.tactical.update(dt, this);
                                 this.handlePowerUpPickups();
                                 this.syncArsenalHud();

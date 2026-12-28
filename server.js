@@ -337,6 +337,7 @@ function broadcastRoomState(room, eventType = 'room_state', extraBySlot = null) 
       hostName: hostEntry ? hostEntry.playerName : '',
       opponentName: other ? other.playerName : '',
       opponentKartId: other ? other.kartId : '',
+      serverTime: Date.now(),
       roster,
     });
   }
@@ -679,7 +680,9 @@ function handleWsMessage(ws, raw) {
 
   if (type === 'ping') {
     const ct = Number.isFinite(Number(msg.ct)) ? Math.floor(Number(msg.ct)) : 0;
-    safeSend(ws, { type: 'pong', ts: Date.now(), ct });
+    const cws = Number.isFinite(Number(msg.cws)) ? Math.floor(Number(msg.cws)) : 0;
+    const nowMs = Date.now();
+    safeSend(ws, { type: 'pong', ts: nowMs, serverTime: nowMs, ct, cws });
     return;
   }
 
@@ -732,6 +735,7 @@ function handleWsMessage(ws, raw) {
               rules: openRoom.rules,
               roundEndsAt: openRoom.roundEndsAt,
               roundDuration: DEFAULT_ROUND_DURATION_SEC,
+              serverTime: Date.now(),
               roster: buildRoomRoster(openRoom),
             });
           }
@@ -809,6 +813,7 @@ function handleWsMessage(ws, raw) {
           rules: room.rules,
           roundEndsAt,
           roundDuration: DEFAULT_ROUND_DURATION_SEC,
+          serverTime: Date.now(),
           roster: buildRoomRoster(room),
         });
       }
@@ -979,6 +984,7 @@ function handleWsMessage(ws, raw) {
         rules: room.rules,
         roundEndsAt: room.roundEndsAt,
         roundDuration: DEFAULT_ROUND_DURATION_SEC,
+        serverTime: Date.now(),
         roster: buildRoomRoster(room),
       });
     }
@@ -1022,6 +1028,7 @@ function handleWsMessage(ws, raw) {
       rules: room.rules,
       roundEndsAt: room.roundEndsAt,
       roundDuration: DEFAULT_ROUND_DURATION_SEC,
+      serverTime: Date.now(),
       roster: buildRoomRoster(room),
     });
     return;
@@ -1078,7 +1085,7 @@ function handleWsMessage(ws, raw) {
       t: Number.isFinite(Number(msg.t)) ? Math.floor(Number(msg.t)) : Date.now(),
       snapshot,
     };
-    const hr = Math.round(clampNum(msg.hr, 0, 120, 0));
+    const hr = Math.round(clampNum(msg.hr, 0, 140, 0));
     if (hr > 0) relayPayload.hr = hr;
     broadcastToOthers(room, ws, relayPayload, true); // strictly relay to ALL OTHER players (never echo back)
     return;
@@ -1103,7 +1110,11 @@ function handleWsMessage(ws, raw) {
       'powerup_spawn',
       'powerup_pickup',
       'skill_used',
+      'skill_fired',
       'projectile_fired',
+      'projectile_spawn',
+      'projectile_end',
+      'hit_confirm',
       'player_elim',
     ]);
     if (!allowedEvents.has(eventName)) return;
@@ -1124,7 +1135,7 @@ function handleWsMessage(ws, raw) {
         z: round2(clampNum(rawPayload.z, -5000, 10000, 0)),
         createdAt: Number.isFinite(Number(rawPayload.createdAt)) ? Math.floor(Number(rawPayload.createdAt)) : Date.now(),
       };
-      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanSpawn });
+      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanSpawn }, false);
       return;
     }
     if (eventName === 'powerup_pickup') {
@@ -1145,13 +1156,17 @@ function handleWsMessage(ws, raw) {
         type: pType,
         variant: typeof rawPayload.variant === 'string' ? rawPayload.variant.slice(0, 16) : '',
       };
-      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanPickup });
+      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanPickup }, false);
       return;
     }
-    if (eventName === 'skill_used' || eventName === 'projectile_fired') {
+    if (eventName === 'skill_used' || eventName === 'skill_fired' || eventName === 'projectile_fired' || eventName === 'projectile_spawn') {
       const sType = typeof rawPayload.type === 'string' ? rawPayload.type.slice(0, 20) : '';
       if (!sType) return;
+      const nowMs = Date.now();
+      const rawCreated = Number(rawPayload.createdAt);
+      const createdAt = (Number.isFinite(rawCreated) && Math.abs(nowMs - rawCreated) < 5000) ? Math.floor(rawCreated) : nowMs;
       const cleanSkill = {
+        id: typeof rawPayload.id === 'string' ? rawPayload.id.slice(0, 32) : `${sType}_${slot}_${nowMs}`,
         type: sType,
         variant: typeof rawPayload.variant === 'string' ? rawPayload.variant.slice(0, 16) : '',
         owner: slot,
@@ -1161,8 +1176,64 @@ function handleWsMessage(ws, raw) {
         x: round2(clampNum(rawPayload.x, -5000, 10000, 0)),
         z: round2(clampNum(rawPayload.z, -5000, 10000, 0)),
         angle: round2(clampNum(rawPayload.angle, -Math.PI * 4, Math.PI * 4, 0)),
+        vx: round2(clampNum(rawPayload.vx, -5000, 5000, 0)),
+        vz: round2(clampNum(rawPayload.vz, -5000, 5000, 0)),
+        vu: round4(clampNum(rawPayload.vu, -15, 15, 0)),
+        vv: round4(clampNum(rawPayload.vv, -15, 15, 0)),
+        speed: round2(clampNum(rawPayload.speed, 0, 5000, 0)),
+        createdAt,
       };
-      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanSkill });
+      if (Array.isArray(rawPayload.ids)) {
+        cleanSkill.ids = rawPayload.ids.slice(0, 5).map((item) => String(item || '').slice(0, 32)).filter(Boolean);
+      }
+      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanSkill }, false);
+      return;
+    }
+    if (eventName === 'projectile_end') {
+      const id = typeof rawPayload.id === 'string' ? rawPayload.id.slice(0, 32) : '';
+      if (!id) return;
+      const cleanEnd = {
+        id,
+        kind: typeof rawPayload.kind === 'string' ? rawPayload.kind.slice(0, 16) : 'rocket',
+        owner: VALID_SLOTS.has(rawPayload.owner) ? rawPayload.owner : slot,
+        target: VALID_SLOTS.has(rawPayload.target) ? rawPayload.target : '',
+        n: 1,
+        u: round4(clampNum(rawPayload.u, 0, 1, 0.5)),
+        v: round4(clampNum(rawPayload.v, 0, 1, 0.5)),
+        x: round2(clampNum(rawPayload.x, -5000, 10000, 0)),
+        z: round2(clampNum(rawPayload.z, -5000, 10000, 0)),
+        reason: typeof rawPayload.reason === 'string' ? rawPayload.reason.slice(0, 20) : 'end',
+      };
+      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanEnd }, false);
+      return;
+    }
+    if (eventName === 'hit_confirm') {
+      const kind = typeof rawPayload.kind === 'string' ? rawPayload.kind.toLowerCase().slice(0, 16) : '';
+      if (kind !== 'rocket' && kind !== 'bomb' && kind !== 'trail' && kind !== 'danger') return;
+      const target = VALID_SLOTS.has(rawPayload.target) ? rawPayload.target : '';
+      const owner = VALID_SLOTS.has(rawPayload.owner) ? rawPayload.owner : '';
+      // Victim-authoritative validation: only the struck player confirms rocket/bomb/danger hits;
+      // for stationary trail crossings, the player whose nose sliced the trail confirms it.
+      if (kind === 'trail') {
+        if (owner !== slot || !target || target === slot) return;
+      } else {
+        if (target !== slot) return;
+      }
+      const cleanHit = {
+        id: typeof rawPayload.id === 'string' ? rawPayload.id.slice(0, 32) : '',
+        kind,
+        owner,
+        target,
+        variant: typeof rawPayload.variant === 'string' ? rawPayload.variant.slice(0, 16) : '',
+        shielded: Boolean(rawPayload.shielded),
+        n: 1,
+        u: round4(clampNum(rawPayload.u, 0, 1, 0.5)),
+        v: round4(clampNum(rawPayload.v, 0, 1, 0.5)),
+        x: round2(clampNum(rawPayload.x, -5000, 10000, 0)),
+        z: round2(clampNum(rawPayload.z, -5000, 10000, 0)),
+        reason: typeof rawPayload.reason === 'string' ? rawPayload.reason.slice(0, 24) : 'hit',
+      };
+      broadcastToOthers(room, ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanHit }, false);
       return;
     }
     if (eventName === 'player_elim') {
