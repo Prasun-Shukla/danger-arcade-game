@@ -376,9 +376,7 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
           tr: round2(clampNum(rawTr, -Math.PI * 4, Math.PI * 4, 0)),
           vu: round4(clampNum(c.vu, -6, 6, 0)),
           vv: round4(clampNum(c.vv, -6, 6, 0)),
-          av: round2(clampNum(c.av, -20, 20, 0)),
-          sf: round2(clampNum(c.sf, -1.2, 1.8, 1)),
-          al: c.al !== undefined ? Boolean(c.al) : Boolean(c.alive),
+          al: c.al !== undefined ? (c.al ? 1 : 0) : (c.alive ? 1 : 0),
         }
       : {
           x: round2(clampNum(c.x, -5000, 10000, 0)),
@@ -387,10 +385,12 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
           tr: round2(clampNum(rawTr, -Math.PI * 4, Math.PI * 4, 0)),
           vx: round2(clampNum(c.vx, -3000, 3000, 0)),
           vz: round2(clampNum(rawVz, -3000, 3000, 0)),
-          av: round2(clampNum(c.av, -20, 20, 0)),
-          sf: round2(clampNum(c.sf, -1.2, 1.8, 1)),
-          al: c.al !== undefined ? Boolean(c.al) : Boolean(c.alive),
+          al: c.al !== undefined ? (c.al ? 1 : 0) : (c.alive ? 1 : 0),
         };
+    const av = round2(clampNum(c.av, -20, 20, 0));
+    const sf = round2(clampNum(c.sf, -1.2, 1.8, 1));
+    if (av !== 0) outCar.av = av;
+    if (sf !== 1) outCar.sf = sf;
     if (c.rev) outCar.rev = 1;
     if (c.sh) outCar.sh = 1;
     const gh = round2(clampNum(c.gh, 0, 30, 0));
@@ -765,13 +765,16 @@ function handleWsMessage(ws, raw) {
     const otherSlot = slot === 'blue' ? 'red' : 'blue';
     const other = room.players.get(otherSlot);
     if (!other || other.ws === ws) return; // strictly relay to OTHER player only (never echo back)
-    safeSend(other.ws, {
+    const relayPayload = {
       type: 'state_sync',
       fromSlot: slot,
       seq,
       t: Number.isFinite(Number(msg.t)) ? Math.floor(Number(msg.t)) : Date.now(),
       snapshot,
-    }, true);
+    };
+    const hr = Math.round(clampNum(msg.hr, 0, 120, 0));
+    if (hr > 0) relayPayload.hr = hr;
+    safeSend(other.ws, relayPayload, true);
     return;
   }
 

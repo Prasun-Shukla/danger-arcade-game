@@ -12,10 +12,11 @@
   const DEFAULT_MAP_ID = 'emerald_turf';
   const DEFAULT_ARENA_THEME = 'day_turf';
   const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const INPUT_SEND_INTERVAL_MS = 50; // 20 Hz fixed active input cadence
-  const INPUT_KEEPALIVE_MS = 200; // 5 Hz keepalive when idle
-  const STATE_SYNC_INTERVAL_MS = 50; // 20 Hz fixed active state cadence
-  const STATE_KEEPALIVE_MS = 200; // 5 Hz keepalive when idle
+  const INPUT_SEND_INTERVAL_MS = 50; // 20 Hz input relay cap (movement is owner-authoritative)
+  const INPUT_KEEPALIVE_MS = 250; // 4 Hz idle keepalive
+  const STATE_SYNC_INTERVAL_MS = 33; // 30 Hz active state cadence while driving
+  const STATE_FORCE_MIN_INTERVAL_MS = 12; // allow immediate turn/collision/skill flush without same-frame dupes
+  const STATE_KEEPALIVE_MS = 200; // 5 Hz keepalive when completely idle
   const PING_INTERVAL_MS = 2000; // 0.5 Hz RTT probe during active Online 1v1
   const MAX_CLIENT_BUFFERED_BYTES = 16384; // drop stale intermediate frames instead of queueing
   const CONNECT_RETRY_DELAYS_MS = [2500, 4500, 7000]; // Render free-tier cold-start retries
@@ -138,6 +139,7 @@
       this.lastSentReversing = false;
       this.lastSentAt = 0;
       this.lastStateSyncAt = 0;
+      this._lastStateSentTs = 0;
       this.lastStateSig = '';
       this.intentionallyClosing = false;
       this.retryTimer = null;
@@ -617,20 +619,29 @@
       if (!this.isConnected() || !this.roomCode || (this.slot !== 'blue' && this.slot !== 'red') || !snapshot) return false;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const elapsed = now - this.lastStateSyncAt;
-      if (!force && elapsed < STATE_SYNC_INTERVAL_MS) return false;
+      const minGap = force ? STATE_FORCE_MIN_INTERVAL_MS : STATE_SYNC_INTERVAL_MS;
+      if (elapsed < minGap) return false;
       const sig = JSON.stringify(snapshot);
       if (!force && sig === this.lastStateSig && elapsed < STATE_KEEPALIVE_MS) return false;
       this.lastStateSig = sig;
       this.lastStateSyncAt = now;
       this.localStateSeq += 1;
+      const monoTs = Math.max(Math.round(now), (this._lastStateSentTs || 0) + 1);
+      this._lastStateSentTs = monoTs;
+      const halfRttMs = Number.isFinite(this.rttMs) ? Math.min(120, Math.max(0, Math.round(this.rttMs * 0.5))) : 0;
       const sent = this.safeSend({
         type: 'state_sync',
         seq: this.localStateSeq,
-        t: Math.round(now),
+        t: monoTs,
+        hr: halfRttMs,
         snapshot,
-      }, true);
+      }, !force);
       if (sent) this._diagTx += 1;
       return sent;
+    }
+
+    getHalfRttMs() {
+      return Number.isFinite(this.rttMs) ? Math.min(120, Math.max(0, Math.round(this.rttMs * 0.5))) : 0;
     }
 
     resetSyncSeqs(fullReset = false) {
@@ -707,7 +718,8 @@
         const ct = Number(data.ct);
         if (Number.isFinite(ct) && ct > 0) {
           const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-          this.rttMs = Math.max(0, Math.round(now - ct));
+          const sample = Math.max(0, Math.round(now - ct));
+          this.rttMs = this.rttMs === null ? sample : Math.round(this.rttMs * 0.7 + sample * 0.3);
         }
         return;
       }
@@ -874,7 +886,8 @@
         }
         if (stSeq > this.lastRemoteStateSeq) this.lastRemoteStateSeq = stSeq;
         if (this.onStateSync && data.snapshot) {
-          try { this.onStateSync(data.snapshot, data.fromSlot || '', Number(data.t) || 0); } catch (_) {}
+          const senderHalfRtt = Number.isFinite(Number(data.hr)) ? Math.min(120, Math.max(0, Math.round(Number(data.hr)))) : 0;
+          try { this.onStateSync(data.snapshot, data.fromSlot || '', Number(data.t) || 0, senderHalfRtt); } catch (_) {}
         }
         return;
       }

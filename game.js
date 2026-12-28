@@ -10279,6 +10279,7 @@
                         const maxY = arenaBounds.bottom - wallMargin;
                         const minBounceNormal = Math.abs(moveSpeed) * CONFIG.CAR.wallBounceMinRatio;
                         let bounced = false;
+                        this._hadWallBounce = false;
                         let impactX = this.x;
                         let impactY = this.y;
                         let normX = 0;
@@ -10356,6 +10357,7 @@
                                 this.angularVelocity *= 0.22;
                                 this._steerSmoothed = (this._steerSmoothed || 0) * 0.45;
                                 this.wallFlash = 1;
+                                this._hadWallBounce = true;
                                 this.pushTrailPoint(true);
                                 if (effects) {
                                         effects.spawnWallSparks(impactX, impactY, nX, nY, this.palette);
@@ -16360,6 +16362,9 @@
                         this._pendingOnlineEvents = [];
                         this._pickedPowerUpIds = new Set();
                         this._lastSyncedPowerUpSig = '';
+                        this._onlineForceSyncNow = false;
+                        this._lastOnlineSteerBucket = 0;
+                        this._lastOnlineRevState = false;
                         this._lastOpponentGapPx = 0;
                         this._netDiagEl = null;
                         this._netDiagElapsed = 0;
@@ -18933,8 +18938,8 @@
                                         this.ensureMainLoop();
                                         this.startNewMatch(true);
                                 },
-                                onStateSync: (snapshot, fromSlot, sentTs) => {
-                                        this.applyOnlineStateSnapshot(snapshot, fromSlot, sentTs);
+                                onStateSync: (snapshot, fromSlot, sentTs, senderHalfRttMs) => {
+                                        this.applyOnlineStateSnapshot(snapshot, fromSlot, sentTs, senderHalfRttMs);
                                 },
                                 onMatchEvent: (eventName, payload, fromSlot) => {
                                         this.queueOnlineMatchEvent(eventName, payload, fromSlot);
@@ -19087,7 +19092,9 @@
                         const moveSpd = baseSpd * sf;
                         const vx = Math.cos(localCar.travelAngle) * moveSpd;
                         const vz = Math.sin(localCar.travelAngle) * moveSpd;
-                        // Viewport-independent arena-fraction space [0..1] so Host & Joiner stay 1:1 across any resolution!
+                        // Ultra-compact normalized arena-fraction packet [0..1] for 30Hz sync across any viewport
+                        const av2 = r2(localCar.angularVelocity);
+                        const sf2 = r2(sf);
                         const carOut = {
                                 n: 1,
                                 u: r4(clamp((localCar.x - bLeft) / bW, 0, 1)),
@@ -19096,10 +19103,10 @@
                                 tr: r2(localCar.travelAngle),
                                 vu: r4(vx / bW),
                                 vv: r4(vz / bH),
-                                av: r2(localCar.angularVelocity),
-                                sf: r2(sf),
-                                al: Boolean(localCar.alive),
+                                al: localCar.alive ? 1 : 0,
                         };
+                        if (av2 !== 0) carOut.av = av2;
+                        if (sf2 !== 1) carOut.sf = sf2;
                         if (localCar.isReversing) carOut.rev = 1;
                         if (localCar.hasShield) carOut.sh = 1;
                         if ((localCar.ghostTimer || 0) > 0) carOut.gh = r2(localCar.ghostTimer);
@@ -19116,7 +19123,11 @@
                                 snap.dangerProgress = r2(this.dangerBox.growthProgress);
                                 snap.roundTime = r2(this.roundTimeRemaining);
                                 if (this.onlineRoundEndsAt > 0) snap.roundEndsAt = this.onlineRoundEndsAt;
-                                snap.activeEvent = this.activeEvent ? { type: this.activeEvent.type, remaining: r2(this.activeEvent.remaining) } : null;
+                                if (this.activeEvent) {
+                                        snap.activeEvent = { type: this.activeEvent.type, remaining: r2(this.activeEvent.remaining) };
+                                } else {
+                                        snap.activeEvent = null;
+                                }
                                 snap.currentRound = this.currentRound;
                                 snap.blueScore = this.blueScore;
                                 snap.redScore = this.redScore;
@@ -19139,20 +19150,20 @@
                         }
                         return snap;
                 }
-                applyOnlineStateSnapshot(snapshot, fromSlot = '', sentTs = 0) {
+                applyOnlineStateSnapshot(snapshot, fromSlot = '', sentTs = 0, senderHalfRttMs = 0) {
                         // Decoupled O(1) onmessage receiver: zero DOM writes, zero allocations, newest packet wins.
                         if (!snapshot || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
                         if (this.state !== 'active') return;
                         const localSlot = this.getLocalOnlineSlot();
                         if (fromSlot && fromSlot === localSlot) return;
                         const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-                        this._pendingOnlineSnapshot = { snapshot, fromSlot, sentTs, receivedAt: nowMs };
+                        this._pendingOnlineSnapshot = { snapshot, fromSlot, sentTs, senderHalfRttMs, receivedAt: nowMs };
                 }
                 consumePendingOnlineSnapshot() {
                         const pending = this._pendingOnlineSnapshot;
                         if (!pending) return;
                         this._pendingOnlineSnapshot = null;
-                        const { snapshot, fromSlot, receivedAt } = pending;
+                        const { snapshot, fromSlot, sentTs, senderHalfRttMs, receivedAt } = pending;
                         const localSlot = this.getLocalOnlineSlot();
                         if (fromSlot && fromSlot === localSlot) return;
                         const remoteSlot = localSlot === 'red' ? 'blue' : 'red';
@@ -19204,6 +19215,8 @@
                         this._remoteSyncBuffer = {
                                 slot: remoteSlot,
                                 car: safeRemote,
+                                sentTs: Number.isFinite(sentTs) ? sentTs : 0,
+                                senderHalfRttMs: Number.isFinite(senderHalfRttMs) ? clamp(senderHalfRttMs, 0, 120) : 0,
                                 receivedAt,
                                 dangerSize: syncedDangerSize,
                         };
@@ -19278,17 +19291,34 @@
                         const safeDt = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.05) : 0;
                         if (buf.car && remoteCar && Number.isFinite(buf.car.x) && Number.isFinite(buf.car.z)) {
                                 const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-                                // Clamped velocity extrapolation (max 120ms so live target stays tight without overshoot)
-                                const extrapSec = clamp((nowMs - (buf.receivedAt || nowMs)) / 1000, 0, 0.12);
+                                // Actual one-way latency compensation: extrapolate forward by clamp(rtt * 0.5, 0, 120ms)
+                                // plus time since arrival (clamped total <= 140ms) along curved turning arc so opponent sits at real live spot!
+                                const localHalfRttMs = (this.net1v1 && Number.isFinite(this.net1v1.rttMs))
+                                        ? clamp(this.net1v1.rttMs * 0.5, 0, 120)
+                                        : 0;
+                                const peerHalfRttMs = Number.isFinite(buf.senderHalfRttMs) && buf.senderHalfRttMs > 0
+                                        ? clamp(buf.senderHalfRttMs, 0, 120)
+                                        : 0;
+                                const oneWayLatencyMs = (localHalfRttMs > 0 && peerHalfRttMs > 0)
+                                        ? clamp((localHalfRttMs + peerHalfRttMs) * 0.75, 0, 120)
+                                        : clamp(Math.max(localHalfRttMs, peerHalfRttMs), 0, 120);
+                                const sinceRecvMs = clamp(nowMs - (buf.receivedAt || nowMs), 0, 60);
+                                const extrapSec = clamp((oneWayLatencyMs + sinceRecvMs) / 1000, 0, 0.14);
                                 const b = this.arena && this.arena.bounds;
                                 const pad = b ? Car.getDimensions(b.minDim).length * 0.5 : 24;
-                                const rawPredX = buf.car.x + buf.car.vx * extrapSec;
-                                const rawPredZ = buf.car.z + buf.car.vz * extrapSec;
+                                const halfTurn = buf.car.av * extrapSec * 0.45;
+                                const cosH = Math.cos(halfTurn);
+                                const sinH = Math.sin(halfTurn);
+                                const effVx = buf.car.vx * cosH - buf.car.vz * sinH;
+                                const effVz = buf.car.vx * sinH + buf.car.vz * cosH;
+                                const rawPredX = buf.car.x + effVx * extrapSec;
+                                const rawPredZ = buf.car.z + effVz * extrapSec;
                                 const predX = b ? clamp(rawPredX, b.left + pad, b.right - pad) : rawPredX;
                                 const predZ = b ? clamp(rawPredZ, b.top + pad, b.bottom - pad) : rawPredZ;
-                                const predA = normalizeAngle(buf.car.a + buf.car.av * extrapSec * 0.5);
-                                const predTr = normalizeAngle(buf.car.tr + buf.car.av * extrapSec * 0.5);
-                                const snapThresh = Math.max(220, b ? b.minDim * 0.38 : 220);
+                                const predA = normalizeAngle(buf.car.a + buf.car.av * extrapSec * 0.65);
+                                const predTr = normalizeAngle(buf.car.tr + buf.car.av * extrapSec * 0.65);
+                                const snapThresh = Math.max(150, b ? b.minDim * 0.26 : 150);
+                                const isManeuvering = Math.abs(buf.car.av) > 0.7 || buf.car.rev || buf.car.sf < 0.7;
                                 let snapped = false;
                                 if (!Number.isFinite(remoteCar.x) || !Number.isFinite(remoteCar.y)) {
                                         remoteCar.x = predX;
@@ -19305,17 +19335,18 @@
                                                 remoteCar.travelAngle = predTr;
                                                 snapped = true;
                                         } else {
-                                                // Responsive frame-rate-independent smoothing (zero lag-crawl, zero tug-of-war)
-                                                const kPos = dist > 45 ? 24 : (dist > 15 ? 18 : 15);
+                                                // Tight, zero-floaty tracking with higher responsiveness during turns & braking
+                                                const kPos = dist > 55 ? 30 : (isManeuvering ? 26 : (dist > 18 ? 22 : 18));
+                                                const kAng = isManeuvering ? 26 : 22;
                                                 const pa = 1 - Math.exp(-kPos * safeDt);
                                                 remoteCar.x = lerp(remoteCar.x, predX, pa);
                                                 remoteCar.y = lerp(remoteCar.y, predZ, pa);
-                                                remoteCar.headingAngle = lerpAngleExp(remoteCar.headingAngle, predA, 20, safeDt);
-                                                remoteCar.travelAngle = lerpAngleExp(remoteCar.travelAngle, predTr, 20, safeDt);
+                                                remoteCar.headingAngle = lerpAngleExp(remoteCar.headingAngle, predA, kAng, safeDt);
+                                                remoteCar.travelAngle = lerpAngleExp(remoteCar.travelAngle, predTr, kAng, safeDt);
                                         }
                                 }
-                                remoteCar.angularVelocity = lerp(Number.isFinite(remoteCar.angularVelocity) ? remoteCar.angularVelocity : 0, buf.car.av, 1 - Math.exp(-16 * safeDt));
-                                remoteCar._speedFactor = lerp(Number.isFinite(remoteCar._speedFactor) ? remoteCar._speedFactor : 1, buf.car.sf, 1 - Math.exp(-16 * safeDt));
+                                remoteCar.angularVelocity = lerp(Number.isFinite(remoteCar.angularVelocity) ? remoteCar.angularVelocity : 0, buf.car.av, 1 - Math.exp(-20 * safeDt));
+                                remoteCar._speedFactor = lerp(Number.isFinite(remoteCar._speedFactor) ? remoteCar._speedFactor : 1, buf.car.sf, 1 - Math.exp(-20 * safeDt));
                                 remoteCar.isReversing = buf.car.rev;
                                 if (remoteCar.alive) { remoteCar.pushTrailPoint(snapped); }
                                 this._lastOpponentGapPx = Math.hypot(predX - remoteCar.x, predZ - remoteCar.y);
@@ -19433,6 +19464,9 @@
                                 z: r2(car.y),
                                 angle: r2(car.headingAngle),
                         });
+                        // Immediately flush a fresh owner state packet alongside skill/projectile firing
+                        this._onlineForceSyncNow = false;
+                        this.net1v1.sendStateSync(this.buildOnlineStateSnapshot(), true);
                 }
                 queueOnlineMatchEvent(eventName, payload = {}, fromSlot = '') {
                         // Decoupled O(1) onmessage queue: zero DOM/physics/audio work inside WebSocket onmessage!
@@ -20704,6 +20738,9 @@
                         this._pendingOnlineEvents = [];
                         if (this._pickedPowerUpIds) this._pickedPowerUpIds.clear();
                         this._lastSyncedPowerUpSig = '';
+                        this._onlineForceSyncNow = false;
+                        this._lastOnlineSteerBucket = 0;
+                        this._lastOnlineRevState = false;
                         this.hideOnlineNetDiag();
                         this.redAI.reset();
                         this.pendingOutcome = null;
@@ -21794,6 +21831,7 @@
                                         }
                                 }
                                 this.applyPowerUpEffect(car, picked);
+                                if (isOnline) this._onlineForceSyncNow = true;
                         }
                 }
                 findFirstTrailCrossing(car, opponent) {
@@ -21839,9 +21877,15 @@
                         this.sound.playShieldShatter();
                         this.sound.playShortCheerBurst(0.55);
                         this.syncArsenalHud();
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.isLocalPlayerCar(car)) {
+                                this._onlineForceSyncNow = true;
+                        }
                         return true;
                 }
                 applyOutwardImpulse(car, nx, ny, minNormalRatio = 0.55) {
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.isLocalPlayerCar(car)) {
+                                this._onlineForceSyncNow = true;
+                        }
                         const bounds = this.arena.bounds;
                         const isOverdrive = this.activeEvent && this.activeEvent.type === 'overdrive';
                         const speed = car.getEffectiveSpeed(bounds.minDim, isOverdrive);
@@ -22161,6 +22205,9 @@
                                         car.wallFlash = 1.0;
                                         car.trailCutGraceTimer = Math.max(car.trailCutGraceTimer, CONFIG.COLLISION.trailCutGraceDuration);
                                         car.pushTrailPoint(true);
+                                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.isLocalPlayerCar(car)) {
+                                                this._onlineForceSyncNow = true;
+                                        }
                                 }
                                 // Hysteretic corner + pillar pinch watchdog (~0.2s near-zero net move while active/boosted)
                                 car._pinchCooldown = Math.max(0, (car._pinchCooldown || 0) - stepDt);
@@ -22569,6 +22616,9 @@
                         rCar.trailCutGraceTimer = Math.max(rCar.trailCutGraceTimer, bumpGrace);
                         if (moveBlue) bCar.pushTrailPoint(true);
                         if (moveRed) rCar.pushTrailPoint(true);
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) {
+                                this._onlineForceSyncNow = true;
+                        }
                         if (!isQuiet && bCar.carBumpCooldown <= 0 && rCar.carBumpCooldown <= 0) {
                                 bCar.carBumpCooldown = 0.28;
                                 rCar.carBumpCooldown = 0.28;
@@ -23130,8 +23180,15 @@
                                         }
                                 }
                                 if (isOnline && this.net1v1) {
+                                        const localSteer = isOnlineJoiner ? redDecision.steer : blueSteer;
                                         const localRev = this.pressedKeys.has('KeyS') || this.pressedKeys.has('ArrowDown');
-                                        this.net1v1.sendInput(isOnlineJoiner ? redDecision.steer : blueSteer, false, localRev);
+                                        const steerBucket = Math.abs(localSteer) < 0.06 ? 0 : (localSteer > 0 ? 1 : -1);
+                                        if (steerBucket !== this._lastOnlineSteerBucket || localRev !== this._lastOnlineRevState) {
+                                                this._lastOnlineSteerBucket = steerBucket;
+                                                this._lastOnlineRevState = localRev;
+                                                this._onlineForceSyncNow = true;
+                                        }
+                                        this.net1v1.sendInput(localSteer, false, localRev);
                                         this.net1v1.consumeRemoteSkill(); // drained; skills/projectiles arrive via discrete projectile_fired / skill_used events
                                 }
                                 // Eliminate remote kart physics-vs-network tug-of-war: local kart runs full physics,
@@ -23164,7 +23221,15 @@
                                 const ended = this.evaluateCollisions();
                                 if (!ended) { this.evaluateNearMisses(); }
                                 if (isOnline && this.net1v1 && this.net1v1.isConnected()) {
-                                        this.net1v1.sendStateSync(this.buildOnlineStateSnapshot());
+                                        const localCarForSync = isOnlineJoiner ? this.redCar : this.blueCar;
+                                        if (localCarForSync && localCarForSync._hadWallBounce) {
+                                                this._onlineForceSyncNow = true;
+                                                localCarForSync._hadWallBounce = false;
+                                        }
+                                        const forceNow = Boolean(this._onlineForceSyncNow);
+                                        if (this.net1v1.sendStateSync(this.buildOnlineStateSnapshot(), forceNow)) {
+                                                this._onlineForceSyncNow = false;
+                                        }
                                 }
                                 if (isOnline) { this.updateOnlineNetDiag(dt); }
                                 this.effects.update(dt, dt, dt);
