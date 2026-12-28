@@ -10,11 +10,11 @@
   <link
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@600;700&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261227i" />
+  <link rel="stylesheet" href="style.css?v=20261228a" />
   <script src="vendor/three.min.js" defer></script>
   <script src="renderer3d.js?v=20261227j" defer></script>
-  <script src="net1v1.js?v=20261226f" defer></script>
-  <script src="game.js?v=20261227i" defer></script>
+  <script src="net1v1.js?v=20261228a" defer></script>
+  <script src="game.js?v=20261228a" defer></script>
 </head>
 
 <body>
@@ -370,6 +370,9 @@
             </div>
 
             <div id="online-room-bar" class="online-room-bar" data-ws-url="" hidden>
+              <button id="online-quick-btn" class="online-room-btn online-room-btn--quick" type="button">
+                QUICK MATCH
+              </button>
               <div class="online-room-row">
                 <input id="online-room-code-input" class="online-room-code-input" type="text" maxlength="6"
                   placeholder="ABC123" autocomplete="off" spellcheck="false" aria-label="6-character room code" />
@@ -490,12 +493,38 @@
                   aria-label="Custom match selected map preview"></canvas>
                 <div class="custom-map-mini-meta">
                   <span class="custom-map-mini-label">SELECTED ARENA</span>
-                  <span id="custom-map-name" class="custom-map-mini-name">CYBER STADIUM</span>
+                  <span id="custom-map-name" class="custom-map-mini-name">EMERALD TURF</span>
                 </div>
               </div>
 
+              <div class="custom-config-row">
+                <label class="custom-config-field" for="custom-map-select">
+                  <span class="custom-config-label">MAP</span>
+                  <select id="custom-map-select" class="custom-select" aria-label="Custom room map">
+                    <option value="emerald_turf">EMERALD TURF</option>
+                    <option value="cyber_stadium">CYBER STADIUM</option>
+                    <option value="molten_foundry">MOLTEN FOUNDRY</option>
+                    <option value="glacial_grid">GLACIAL GRID</option>
+                    <option value="overgrown_dome">OVERGROWN DOME</option>
+                    <option value="void_reactor">VOID REACTOR</option>
+                  </select>
+                </label>
+                <label class="custom-config-field" for="custom-rules-select">
+                  <span class="custom-config-label">FORMAT</span>
+                  <select id="custom-rules-select" class="custom-select" aria-label="Custom room format">
+                    <option value="3">BO3 &middot; FT2</option>
+                    <option value="5" selected>BO5 &middot; FT3</option>
+                    <option value="7">BO7 &middot; FT4</option>
+                  </select>
+                </label>
+              </div>
+
+              <div id="custom-status-pill" class="custom-status-pill" role="status" aria-live="polite" hidden>
+                WAITING &bull; 1/2
+              </div>
+
               <button id="custom-create-start-btn" class="custom-primary-btn" type="button">
-                START MATCH
+                HOST ROOM
               </button>
             </section>
 

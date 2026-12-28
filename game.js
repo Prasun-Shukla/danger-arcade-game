@@ -16244,11 +16244,13 @@
                         this.startModeOnlineBtnEl = document.getElementById('start-mode-online-btn');
                         this.lobbyActionPanelEl = document.querySelector('.lobby-action-panel');
                         this.onlineRoomBarEl = document.getElementById('online-room-bar');
+                        this.onlineQuickBtnEl = document.getElementById('online-quick-btn');
                         this.onlineRoomCodeInputEl = document.getElementById('online-room-code-input');
                         this.onlineCreateBtnEl = document.getElementById('online-create-btn');
                         this.onlineJoinBtnEl = document.getElementById('online-join-btn');
                         this.onlineStatusPillEl = document.getElementById('online-status-pill');
                         this.net1v1 = null;
+                        this.activeMatchRules = null;
                         this.startPlayBtnEl = document.getElementById('start-play-btn');
                         this.playCustomBtnEl = document.getElementById('play-custom-btn');
                         this.profileModalEl = document.getElementById('profile-modal');
@@ -16264,6 +16266,9 @@
                         this.customCopyBtnEl = document.getElementById('custom-copy-btn');
                         this.customMapPreviewEl = document.getElementById('custom-map-preview');
                         this.customMapNameEl = document.getElementById('custom-map-name');
+                        this.customMapSelectEl = document.getElementById('custom-map-select');
+                        this.customRulesSelectEl = document.getElementById('custom-rules-select');
+                        this.customStatusPillEl = document.getElementById('custom-status-pill');
                         this.customCreateStartBtnEl = document.getElementById('custom-create-start-btn');
                         this.customJoinFormEl = document.getElementById('custom-join-form');
                         this.customJoinInputEl = document.getElementById('custom-join-input');
@@ -17696,7 +17701,67 @@
                 syncCustomModalMapPreview() {
                         const meta = MAPS[this.selectedMapId] || MAPS.emerald_turf;
                         if (this.customMapNameEl) this.customMapNameEl.textContent = meta.name;
+                        if (this.customMapSelectEl && this.customMapSelectEl.value !== meta.id) {
+                                this.customMapSelectEl.value = meta.id;
+                        }
                         if (this.customMapPreviewEl) renderMapMiniPreview(this.customMapPreviewEl, meta.id);
+                }
+                getEffectiveMaxRounds() {
+                        return (this.activeMatchRules && Number.isFinite(this.activeMatchRules.maxRounds))
+                                ? this.activeMatchRules.maxRounds
+                                : CONFIG.MATCH.maxRounds;
+                }
+                getEffectiveTargetScore() {
+                        return (this.activeMatchRules && Number.isFinite(this.activeMatchRules.targetScore))
+                                ? this.activeMatchRules.targetScore
+                                : CONFIG.MATCH.targetScore;
+                }
+                getCustomRules() {
+                        const raw = this.customRulesSelectEl ? Number.parseInt(this.customRulesSelectEl.value, 10) : 5;
+                        const bestOf = (raw === 3 || raw === 5 || raw === 7) ? raw : 5;
+                        return { bestOf, maxRounds: bestOf, targetScore: Math.ceil(bestOf / 2) };
+                }
+                applyMatchRules(rules) {
+                        if (rules && Number.isFinite(Number(rules.bestOf))) {
+                                const bo = Math.floor(Number(rules.bestOf));
+                                if (bo === 3 || bo === 5 || bo === 7) {
+                                        this.activeMatchRules = { bestOf: bo, maxRounds: bo, targetScore: Math.ceil(bo / 2) };
+                                        if (this.customRulesSelectEl) this.customRulesSelectEl.value = String(bo);
+                                        return;
+                                }
+                        }
+                        this.activeMatchRules = null;
+                }
+                syncCustomModalUi(netState = null) {
+                        const state = netState || (this.net1v1 ? this.net1v1.getState() : null);
+                        if (this.customStatusPillEl) {
+                                const show = Boolean(state && (state.status !== 'idle' && (state.roomMode === 'custom' || state.status === 'offline' || state.status === 'error')));
+                                this.customStatusPillEl.hidden = !show;
+                                if (show) {
+                                        this.customStatusPillEl.textContent = state.statusText || '';
+                                        this.customStatusPillEl.classList.toggle('is-waiting', state.status === 'waiting' || (state.players >= 2 && !state.readyToStart));
+                                        this.customStatusPillEl.classList.toggle('is-ready', Boolean(state.readyToStart));
+                                        this.customStatusPillEl.classList.toggle('is-error', state.status === 'error' || state.status === 'offline');
+                                        this.customStatusPillEl.classList.toggle('is-connecting', state.status === 'connecting');
+                                }
+                        }
+                        if (this.customCreateStartBtnEl && state && state.roomMode === 'custom') {
+                                if (state.players >= 2 && state.readyToStart) {
+                                        this.customCreateStartBtnEl.textContent = 'START MATCH';
+                                } else if (state.players >= 2) {
+                                        this.customCreateStartBtnEl.textContent = state.localReady ? 'WAITING P2...' : 'READY UP (2/2)';
+                                } else if (state.status === 'waiting') {
+                                        this.customCreateStartBtnEl.textContent = 'WAITING FOR FRIEND...';
+                                } else {
+                                        this.customCreateStartBtnEl.textContent = 'HOST ROOM';
+                                }
+                        } else if (this.customCreateStartBtnEl) {
+                                this.customCreateStartBtnEl.textContent = 'HOST ROOM';
+                        }
+                        if (this.customJoinErrorEl && state && state.status === 'error' && this.customMatchModalEl && !this.customMatchModalEl.hidden) {
+                                this.customJoinErrorEl.textContent = state.message || 'Could not join room';
+                                this.customJoinErrorEl.hidden = false;
+                        }
                 }
                 openCustomModal() {
                         if (this.isSplashActive || !this.customMatchModalEl) return;
@@ -17706,7 +17771,12 @@
                         this.closeProfileModal();
                         this.closeFriendsDrawer();
                         this.commitPlayerNameEdit(false);
-                        this.refreshCustomCode();
+                        if (!(this.net1v1 && this.net1v1.roomMode === 'custom' && this.net1v1.status === 'waiting' && this.net1v1.roomCode)) {
+                                this.refreshCustomCode();
+                        } else if (this.customRoomCodeEl) {
+                                this.customRoomCode = this.net1v1.roomCode;
+                                this.customRoomCodeEl.textContent = this.net1v1.roomCode;
+                        }
                         if (this.customJoinErrorEl) {
                                 this.customJoinErrorEl.hidden = true;
                                 this.customJoinErrorEl.textContent = '';
@@ -17714,6 +17784,7 @@
                         if (this.customJoinInputEl) { this.customJoinInputEl.value = ''; }
                         this.customMatchModalEl.hidden = false;
                         this.syncCustomModalMapPreview();
+                        this.syncCustomModalUi();
                 }
                 closeCustomModal() {
                         if (this.customMatchModalEl) { this.customMatchModalEl.hidden = true; }
@@ -17729,11 +17800,22 @@
                                 return;
                         }
                         if (this.customJoinErrorEl) { this.customJoinErrorEl.hidden = true; }
+                        this.setRedControlMode(RED_CONTROLLER.ONLINE_1V1);
+                        if (!this.net1v1) {
+                                if (this.customJoinErrorEl) {
+                                        this.customJoinErrorEl.textContent = 'Networking module unavailable';
+                                        this.customJoinErrorEl.hidden = false;
+                                }
+                                return;
+                        }
+                        const cleanCode = result.code.replace(/[^A-Z0-9]/gi, '').slice(0, 6);
                         this.customSession = {
-                                role: 'guest', code: result.code, mapId: this.selectedMapId, mode: this.redControlMode, transport: 'local_stub',
+                                role: 'guest', code: cleanCode, mapId: this.selectedMapId, mode: RED_CONTROLLER.ONLINE_1V1, transport: 'ws',
                         };
-                        this.closeCustomModal();
-                        this.startNewMatch();
+                        this.net1v1.joinRoom(cleanCode, {
+                                playerName: this.playerName, kartId: this.equippedKartId, autoReady: true,
+                        });
+                        this.syncCustomModalUi();
                 }
                 beginPlayerNameEdit() {
                         if (this.isSplashActive || !this.playerBadgeBtnEl || !this.playerNameFormEl || !this.playerNameInputEl
@@ -18216,15 +18298,60 @@
                         }
                         if (this.customRegenBtnEl) { this.customRegenBtnEl.addEventListener('click', () => this.refreshCustomCode()); }
                         if (this.customCopyBtnEl) { this.customCopyBtnEl.addEventListener('click', () => this.copyCustomCode()); }
+                        if (this.customMapSelectEl) {
+                                this.customMapSelectEl.addEventListener('change', () => {
+                                        const nextMap = this.customMapSelectEl.value;
+                                        if (MAPS[nextMap]) {
+                                                this.selectMap(nextMap, false);
+                                                this.syncCustomModalMapPreview();
+                                                if (this.net1v1 && this.net1v1.slot === 'blue' && this.net1v1.isConnected()) {
+                                                        this.net1v1.updateRoom({ mapId: nextMap, rules: this.getCustomRules() });
+                                                }
+                                        }
+                                });
+                        }
+                        if (this.customRulesSelectEl) {
+                                this.customRulesSelectEl.addEventListener('change', () => {
+                                        const rules = this.getCustomRules();
+                                        this.applyMatchRules(rules);
+                                        if (this.net1v1 && this.net1v1.slot === 'blue' && this.net1v1.isConnected()) {
+                                                this.net1v1.updateRoom({ mapId: this.selectedMapId, rules });
+                                        }
+                                });
+                        }
                         if (this.customCreateStartBtnEl) {
                                 this.customCreateStartBtnEl.addEventListener('click', () => {
                                         this.customCreateStartBtnEl.blur();
                                         this.sound.unlock();
+                                        this.setRedControlMode(RED_CONTROLLER.ONLINE_1V1);
+                                        if (!this.net1v1) {
+                                                this.syncCustomModalUi();
+                                                return;
+                                        }
+                                        if (this.net1v1.isConnected() && this.net1v1.roomMode === 'custom' && this.net1v1.roomCode) {
+                                                if (this.net1v1.players >= 2) {
+                                                        this.net1v1.sendReady(true);
+                                                        if (this.net1v1.isReadyToStart()) {
+                                                                this.net1v1.sendStart();
+                                                        }
+                                                }
+                                                this.syncCustomModalUi();
+                                                return;
+                                        }
+                                        const cleanCode = String(this.customRoomCode || '').replace(/[^A-Z0-9]/gi, '').slice(0, 6);
+                                        const rules = this.getCustomRules();
+                                        this.applyMatchRules(rules);
                                         this.customSession = {
-                                                role: 'host', code: this.customRoomCode, mapId: this.selectedMapId, mode: this.redControlMode, transport: 'local_stub',
+                                                role: 'host', code: cleanCode, mapId: this.selectedMapId, rules, mode: RED_CONTROLLER.ONLINE_1V1, transport: 'ws',
                                         };
-                                        this.closeCustomModal();
-                                        this.startNewMatch();
+                                        const code = this.net1v1.createRoom(cleanCode, {
+                                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, rules, autoReady: true,
+                                        });
+                                        if (code) {
+                                                this.customRoomCode = code;
+                                                if (this.customRoomCodeEl) this.customRoomCodeEl.textContent = code;
+                                        }
+                                        this.syncCustomModalUi();
                                 });
                         }
                         if (this.customJoinFormEl) {
@@ -18327,6 +18454,13 @@
                                                 this.sound.unlock();
                                                 this.handleOnlineJoin();
                                         }
+                                });
+                        }
+                        if (this.onlineQuickBtnEl) {
+                                this.onlineQuickBtnEl.addEventListener('click', () => {
+                                        this.onlineQuickBtnEl.blur();
+                                        this.sound.unlock();
+                                        this.handleOnlineQuickMatch();
                                 });
                         }
                         if (this.onlineCreateBtnEl) {
@@ -18621,17 +18755,38 @@
                                 element: this.onlineRoomBarEl,
                                 onStateChange: (netState) => {
                                         this.syncOnlineRoomUi(netState);
+                                        this.syncCustomModalUi(netState);
                                         this.syncLobbyVsLabels();
+                                        if (netState && typeof netState.mapId === 'string' && MAPS[netState.mapId] && netState.mapId !== this.selectedMapId && netState.roomMode === 'custom' && netState.slot === 'red') {
+                                                this.selectMap(netState.mapId, false);
+                                                this.syncCustomModalMapPreview();
+                                        }
+                                        if (netState && netState.rules) {
+                                                this.applyMatchRules(netState.rules);
+                                        }
                                         if (this.startPlayBtnEl) {
                                                 const gate = this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && !netState.readyToStart;
                                                 this.startPlayBtnEl.classList.toggle('is-online-gated', gate);
                                         }
                                 },
-                                onMatchStart: () => {
-                                        if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
-                                        if (this.isSplashActive || this.state !== 'idle') return;
-                                        this.customSession = null;
-                                        this.startNewMatch();
+                                onMatchStart: (data) => {
+                                        if (this.isSplashActive) return;
+                                        if (data && typeof data.mapId === 'string' && MAPS[data.mapId] && data.mapId !== this.selectedMapId) {
+                                                this.selectMap(data.mapId, false);
+                                        }
+                                        this.applyMatchRules(data && data.rules ? data.rules : null);
+                                        if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) {
+                                                this.redControlMode = RED_CONTROLLER.ONLINE_1V1;
+                                                this.syncControlModeHud();
+                                        }
+                                        this.closeCustomModal();
+                                        this.startNewMatch(true);
+                                },
+                                onStateSync: (snapshot) => {
+                                        this.applyOnlineStateSnapshot(snapshot);
+                                },
+                                onMatchEvent: (eventName, payload) => {
+                                        this.handleOnlineMatchEvent(eventName, payload);
                                 },
                         });
                         this.syncOnlineRoomUi(this.net1v1.getState());
@@ -18711,13 +18866,35 @@
                         if (this.onlineRoomCodeInputEl && state && state.roomCode && document.activeElement !== this.onlineRoomCodeInputEl) {
                                 this.onlineRoomCodeInputEl.value = state.roomCode;
                         }
+                        if (this.onlineQuickBtnEl && state) {
+                                const queueing = state.status === 'queueing';
+                                this.onlineQuickBtnEl.textContent = queueing ? 'CANCEL QUEUE' : 'QUICK MATCH';
+                                this.onlineQuickBtnEl.classList.toggle('is-queueing', queueing);
+                        }
                         if (!this.onlineStatusPillEl) return;
                         const text = state ? state.statusText : 'NET MODULE MISSING';
                         this.onlineStatusPillEl.textContent = text;
-                        this.onlineStatusPillEl.classList.toggle('is-waiting', Boolean(state && (state.status === 'waiting' || (state.players >= 2 && !state.readyToStart))));
+                        this.onlineStatusPillEl.classList.toggle('is-waiting', Boolean(state && (state.status === 'waiting' || state.status === 'queueing' || (state.players >= 2 && !state.readyToStart))));
                         this.onlineStatusPillEl.classList.toggle('is-ready', Boolean(state && state.readyToStart));
                         this.onlineStatusPillEl.classList.toggle('is-error', Boolean(state && (state.status === 'error' || state.status === 'offline')));
                         this.onlineStatusPillEl.classList.toggle('is-connecting', Boolean(state && state.status === 'connecting'));
+                }
+                handleOnlineQuickMatch() {
+                        if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) { this.setRedControlMode(RED_CONTROLLER.ONLINE_1V1); }
+                        if (!this.net1v1) {
+                                this.syncOnlineRoomUi();
+                                return;
+                        }
+                        if (this.net1v1.status === 'queueing') {
+                                this.net1v1.cancelQuickMatch();
+                                this.syncOnlineRoomUi();
+                                return;
+                        }
+                        this.customSession = null;
+                        this.net1v1.quickMatch({
+                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, rules: this.getCustomRules(),
+                        });
+                        this.syncOnlineRoomUi();
                 }
                 handleOnlineCreate() {
                         if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) { this.setRedControlMode(RED_CONTROLLER.ONLINE_1V1); }
@@ -18727,10 +18904,113 @@
                         }
                         const rawCode = this.onlineRoomCodeInputEl ? this.onlineRoomCodeInputEl.value : '';
                         const code = this.net1v1.createRoom(rawCode, {
-                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId,
+                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, rules: this.getCustomRules(),
                         });
                         if (this.onlineRoomCodeInputEl && code) { this.onlineRoomCodeInputEl.value = code; }
                         this.syncOnlineRoomUi();
+                }
+                buildOnlineStateSnapshot() {
+                        const snapCar = (c) => ({
+                                x: c.x, y: c.y, h: c.headingAngle, t: c.travelAngle,
+                                av: c.angularVelocity, sf: Number.isFinite(c._speedFactor) ? c._speedFactor : 1,
+                                rev: Boolean(c.isReversing), alive: Boolean(c.alive),
+                                sh: Boolean(c.hasShield), gh: c.ghostTimer || 0, st: c.stunTimer || 0,
+                                tb: c.turboTimer || 0, bp: c.boostPadTimer || 0,
+                                rv: c.rocketVariant || '', bm: c.bombAmmo || 0, ts: c.tacticalSkill || '',
+                        });
+                        return {
+                                blue: snapCar(this.blueCar),
+                                red: snapCar(this.redCar),
+                                dangerSize: this.dangerBox.size,
+                                dangerProgress: this.dangerBox.growthProgress,
+                                roundTime: this.roundTimeRemaining,
+                                currentRound: this.currentRound,
+                                blueScore: this.blueScore,
+                                redScore: this.redScore,
+                                isOvertime: Boolean(this.isOvertime),
+                                isSuddenDeath: Boolean(this.isSuddenDeath),
+                                powerUps: this.powerUps && Array.isArray(this.powerUps.items)
+                                        ? this.powerUps.items.slice(0, 12).map((p) => ({
+                                                id: p.rocketVariant || '', k: p.type || '', x: p.x, y: p.y,
+                                        }))
+                                        : [],
+                        };
+                }
+                applyOnlineStateSnapshot(snapshot) {
+                        if (!snapshot || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || this.getLocalOnlineSlot() !== 'red') return;
+                        if (this.state !== 'active') return;
+                        const reconcileCar = (car, src) => {
+                                if (!car || !src) return;
+                                if (Math.hypot(src.x - car.x, src.y - car.y) > 90) {
+                                        car.x = src.x; car.y = src.y;
+                                } else {
+                                        car.x = lerp(car.x, src.x, 0.38);
+                                        car.y = lerp(car.y, src.y, 0.38);
+                                }
+                                car.headingAngle = lerpAngleExp(car.headingAngle, src.h, 1, 0.35);
+                                car.travelAngle = lerpAngleExp(car.travelAngle, src.t, 1, 0.35);
+                                car._speedFactor = lerp(Number.isFinite(car._speedFactor) ? car._speedFactor : 1, src.sf, 0.45);
+                                car.isReversing = Boolean(src.rev);
+                                car.alive = Boolean(src.alive);
+                                car.hasShield = Boolean(src.sh);
+                                car.ghostTimer = src.gh;
+                                car.stunTimer = src.st;
+                                car.turboTimer = src.tb;
+                                car.boostPadTimer = src.bp;
+                                car.rocketVariant = src.rv || null;
+                                car.bombAmmo = src.bm || 0;
+                                car.tacticalSkill = src.ts || null;
+                        };
+                        reconcileCar(this.blueCar, snapshot.blue);
+                        reconcileCar(this.redCar, snapshot.red);
+                        if (Number.isFinite(snapshot.dangerSize)) this.dangerBox.size = lerp(this.dangerBox.size, snapshot.dangerSize, 0.45);
+                        if (Number.isFinite(snapshot.dangerProgress)) this.dangerBox.growthProgress = snapshot.dangerProgress;
+                        if (Number.isFinite(snapshot.roundTime)) this.roundTimeRemaining = snapshot.roundTime;
+                        this.isOvertime = Boolean(snapshot.isOvertime);
+                        this.isSuddenDeath = Boolean(snapshot.isSuddenDeath);
+                        if (Number.isFinite(snapshot.blueScore) && Number.isFinite(snapshot.redScore)) {
+                                if (snapshot.blueScore !== this.blueScore || snapshot.redScore !== this.redScore || snapshot.currentRound !== this.currentRound) {
+                                        this.blueScore = snapshot.blueScore;
+                                        this.redScore = snapshot.redScore;
+                                        this.currentRound = snapshot.currentRound || this.currentRound;
+                                        this.syncScoreHud();
+                                }
+                        }
+                        if (Array.isArray(snapshot.powerUps) && this.powerUps && Array.isArray(this.powerUps.items)) {
+                                this.powerUps.items = snapshot.powerUps.map((p) => {
+                                        const it = { type: p.k, x: p.x, y: p.y, age: 0, ttl: CONFIG.POWERUPS.orbTTL, pulsePhase: 0, spawnScale: 1 };
+                                        if (p.k === 'rocket' && p.id) it.rocketVariant = p.id;
+                                        return it;
+                                });
+                        }
+                }
+                handleOnlineMatchEvent(eventName, payload = {}) {
+                        if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
+                        if (eventName === 'round_over' && this.getLocalOnlineSlot() === 'red') {
+                                if (this.roundResolved) return;
+                                this.roundResolved = true;
+                                if (Number.isFinite(payload.blueScore)) this.blueScore = payload.blueScore;
+                                if (Number.isFinite(payload.redScore)) this.redScore = payload.redScore;
+                                if (Number.isFinite(payload.currentRound)) this.currentRound = payload.currentRound;
+                                this.isMatchOver = Boolean(payload.isMatchOver);
+                                this.isMatchTied = Boolean(payload.isMatchTied);
+                                this.syncScoreHud();
+                                if (payload.outcome && payload.outcome.winner === 'blue') { this.redCar.alive = false; }
+                                else if (payload.outcome && payload.outcome.winner === 'red') { this.blueCar.alive = false; }
+                                this.triggerSlowMoFinish(payload.outcome || { winner: payload.winner || 'tie', reason: 'Round complete' }, payload.impactX || this.arena.bounds.centerX, payload.impactY || this.arena.bounds.centerY);
+                                return;
+                        }
+                        if (eventName === 'next_round') {
+                                this.advanceToNextRound(true);
+                                return;
+                        }
+                        if (eventName === 'sudden_death') {
+                                this.startSuddenDeathRound(true);
+                                return;
+                        }
+                        if (eventName === 'rematch') {
+                                this.startNewMatch(true);
+                        }
                 }
                 handleOnlineJoin() {
                         if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) { this.setRedControlMode(RED_CONTROLLER.ONLINE_1V1); }
@@ -19328,7 +19608,8 @@
                                         this.tryUseOffensiveSkill(localCar);
                                         if (this.net1v1) {
                                                 const sensMult = this.getEffectiveSteerMultiplier();
-                                                this.net1v1.sendInput(clamp(this.getRawLocalSteerInput() * sensMult, -2, 2), true);
+                                                const rev = this.pressedKeys.has('KeyS') || this.pressedKeys.has('ArrowDown');
+                                                this.net1v1.sendInput(clamp(this.getRawLocalSteerInput() * sensMult, -2, 2), true, rev);
                                         }
                                 } else {
                                         this.tryUseOffensiveSkill(this.blueCar);
@@ -19654,11 +19935,15 @@
                         this.lastRoundCoinReward = null;
                         this.lastMatchCoinReward = null;
                         this.customSession = null;
+                        this.activeMatchRules = null;
                         this.matchStats = this.createEmptyMatchStats();
                         if (this.net1v1 && this.redControlMode === RED_CONTROLLER.ONLINE_1V1) { this.net1v1.setPlaying(false); }
                         this.resetToReady();
                 }
-                startNewMatch() {
+                startNewMatch(fromRemote = false) {
+                        if (!fromRemote && this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected()) {
+                                this.net1v1.sendMatchEvent('rematch', {});
+                        }
                         this.isMatchPaused = false;
                         if (this.quitConfirmModalEl) { this.quitConfirmModalEl.hidden = true; }
                         if (this.isMatchTied && !this.matchOutcomeRecorded) { this.recordMatchOutcome('tie'); }
@@ -19678,7 +19963,10 @@
                         this.syncScoreHud();
                         this.restartRoundImmediately();
                 }
-                startSuddenDeathRound() {
+                startSuddenDeathRound(fromRemote = false) {
+                        if (!fromRemote && this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected()) {
+                                this.net1v1.sendMatchEvent('sudden_death', {});
+                        }
                         this.isMatchPaused = false;
                         if (this.quitConfirmModalEl) { this.quitConfirmModalEl.hidden = true; }
                         this.isSuddenDeath = true;
@@ -19693,12 +19981,15 @@
                         this.syncScoreHud();
                         this.restartRoundImmediately();
                 }
-                advanceToNextRound() {
+                advanceToNextRound(fromRemote = false) {
                         if (this.isMatchOver || this.isMatchTied) {
-                                this.startNewMatch();
+                                this.startNewMatch(fromRemote);
                                 return;
                         }
-                        if (!this.isSuddenDeath) { this.currentRound = Math.min(CONFIG.MATCH.maxRounds, this.currentRound + 1); }
+                        if (!fromRemote && this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected()) {
+                                this.net1v1.sendMatchEvent('next_round', {});
+                        }
+                        if (!this.isSuddenDeath) { this.currentRound = Math.min(this.getEffectiveMaxRounds(), this.currentRound + 1); }
                         this.syncScoreHud();
                         this.restartRoundImmediately();
                 }
@@ -19755,7 +20046,9 @@
                 }
                 getIntroBannerText() {
                         if (this.isSuddenDeath) return 'SUDDEN DEATH';
-                        if ((this.blueScore === 2 && this.redScore === 2) || (this.currentRound === CONFIG.MATCH.maxRounds && this.blueScore === this.redScore)
+                        const targetScore = this.getEffectiveTargetScore();
+                        const maxRounds = this.getEffectiveMaxRounds();
+                        if ((this.blueScore === targetScore - 1 && this.redScore === targetScore - 1) || (this.currentRound === maxRounds && this.blueScore === this.redScore)
                         ) {
                                 return 'FINAL ROUND';
                         }
@@ -20005,7 +20298,7 @@
                                 if (this.csRedShieldsEl) this.csRedShieldsEl.textContent = String(r.shieldsBroken);
                                 if (this.isMatchTied) {
                                         this.celebCardEl.classList.add('is-draw');
-                                        this.celebBadgeEl.textContent = `${CONFIG.MATCH.maxRounds} ROUNDS TIED`;
+                                        this.celebBadgeEl.textContent = `${this.getEffectiveMaxRounds()} ROUNDS TIED`;
                                         this.celebTitleEl.textContent = 'MATCH TIED!';
                                         this.celebSubtitleEl.textContent = `FINAL ${this.blueScore} – ${this.redScore} • TIE-BREAKER READY`;
                                         if (this.celebSuddenDeathBtnEl) this.celebSuddenDeathBtnEl.hidden = false;
@@ -20133,12 +20426,12 @@
                                                 : 'ROCKET/BOMB <kbd>SPACE</kbd> &bull; PRESS <kbd>R</kbd> FOR NEXT ROUND';
                                 }
                                 if (outcome.winner === 'draw') {
-                                        this.roundBadgeEl.textContent = `Round ${this.currentRound} of ${CONFIG.MATCH.maxRounds}`;
+                                        this.roundBadgeEl.textContent = `Round ${this.currentRound} of ${this.getEffectiveMaxRounds()}`;
                                         this.roundTitleEl.textContent = 'Round tied';
                                         this.roundSubtitleEl.textContent = `${formatCaption(outcome.title)} · no points awarded`;
                                 } else {
                                         const wName = outcome.winner === 'blue' ? 'Blue' : 'Red';
-                                        this.roundBadgeEl.textContent = `Round ${this.currentRound} of ${CONFIG.MATCH.maxRounds}`;
+                                        this.roundBadgeEl.textContent = `Round ${this.currentRound} of ${this.getEffectiveMaxRounds()}`;
                                         this.roundTitleEl.textContent = `${wName} takes Round ${this.currentRound}`;
                                         this.roundSubtitleEl.textContent = formatCaption(outcome.title);
                                 }
@@ -20162,7 +20455,7 @@
                                 this.redScore += 1;
                                 this.triggerScorePop(this.redScoreEl);
                         }
-                        if (this.blueScore >= CONFIG.MATCH.targetScore || this.redScore >= CONFIG.MATCH.targetScore
+                        if (this.blueScore >= this.getEffectiveTargetScore() || this.redScore >= this.getEffectiveTargetScore()
                         ) {
                                 this.isMatchOver = true;
                                 this.isMatchTied = false;
@@ -20174,7 +20467,7 @@
                                         this.isMatchTied = true;
                                         this.isMatchOver = false;
                                 }
-                        } else if (this.currentRound >= CONFIG.MATCH.maxRounds) {
+                        } else if (this.currentRound >= this.getEffectiveMaxRounds()) {
                                 if (this.blueScore === this.redScore) {
                                         this.isMatchTied = true;
                                         this.isMatchOver = false;
@@ -20253,7 +20546,7 @@
                                 const sEl = document.getElementById('winner-banner-sub');
                                 const b = Number.isFinite(blueScore) ? blueScore : 0;
                                 const r = Number.isFinite(redScore) ? redScore : 0;
-                                const target = (CONFIG && CONFIG.MATCH && CONFIG.MATCH.targetScore) || 3;
+                                const target = this.getEffectiveTargetScore();
                                 el.classList.remove('is-blue', 'is-red', 'is-tie');
                                 if (winnerId === 'blue') {
                                         el.classList.add('is-blue');
@@ -20541,9 +20834,10 @@
                                 this.redDotEls[i].classList.toggle('is-lit', i < this.redScore);
                         }
                         if (this.roundLabelEl) {
+                                const maxR = this.getEffectiveMaxRounds();
                                 this.roundLabelEl.textContent = this.isSuddenDeath
                                         ? 'SUDDEN DEATH'
-                                        : `ROUND ${Math.min(this.currentRound, CONFIG.MATCH.maxRounds)} / ${CONFIG.MATCH.maxRounds}`;
+                                        : `ROUND ${Math.min(this.currentRound, maxR)} / ${maxR}`;
                         }
                 }
                 syncStreakHud() {
@@ -20651,7 +20945,7 @@
                 }
                 getBlueReverseInput() {
                         if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) {
-                                if (this.getLocalOnlineSlot() === 'red') return false;
+                                if (this.getLocalOnlineSlot() === 'red') { return this.net1v1 ? this.net1v1.getRemoteReversing() : false; }
                                 return this.pressedKeys.has('KeyS') || this.pressedKeys.has('ArrowDown');
                         }
                         const useArrowsForBlue = this.redControlMode === RED_CONTROLLER.AI;
@@ -20661,8 +20955,11 @@
                         if (this.redControlMode === RED_CONTROLLER.LOCAL_2P) {
                                 return this.pressedKeys.has('ArrowDown');
                         }
-                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.getLocalOnlineSlot() === 'red') {
-                                return this.pressedKeys.has('KeyS') || this.pressedKeys.has('ArrowDown');
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) {
+                                if (this.getLocalOnlineSlot() === 'red') {
+                                        return this.pressedKeys.has('KeyS') || this.pressedKeys.has('ArrowDown');
+                                }
+                                return this.net1v1 ? this.net1v1.getRemoteReversing() : false;
                         }
                         return false;
                 }
@@ -21226,12 +21523,28 @@
                 resolveRoundElimination({
                         winner, outcome, impactX, impactY, eliminatedCars = [], onCommit = null, }) {
                         if (this.state !== 'active' || this.roundResolved) { return false; }
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected() && this.getLocalOnlineSlot() === 'red') {
+                                return false; // Host (blue) is authoritative for round elimination & match end
+                        }
                         this.roundResolved = true;
                         for (const car of eliminatedCars) {
                                 if (car) { car.alive = false; }
                         }
                         if (onCommit) { onCommit(); }
                         this.awardRoundPoint(winner);
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected() && this.getLocalOnlineSlot() === 'blue') {
+                                this.net1v1.sendMatchEvent('round_over', {
+                                        winner,
+                                        outcome,
+                                        blueScore: this.blueScore,
+                                        redScore: this.redScore,
+                                        currentRound: this.currentRound,
+                                        isMatchOver: this.isMatchOver,
+                                        isMatchTied: this.isMatchTied,
+                                        impactX,
+                                        impactY,
+                                });
+                        }
                         this.triggerSlowMoFinish(outcome, impactX, impactY);
                         return true;
                 }
@@ -22038,7 +22351,8 @@
                                 }
                                 if (isOnline && this.net1v1) {
                                         const localSlot = this.getLocalOnlineSlot();
-                                        this.net1v1.sendInput(localSlot === 'red' ? redDecision.steer : blueSteer, false);
+                                        const localRev = this.pressedKeys.has('KeyS') || this.pressedKeys.has('ArrowDown');
+                                        this.net1v1.sendInput(localSlot === 'red' ? redDecision.steer : blueSteer, false, localRev);
                                         if (this.net1v1.consumeRemoteSkill()) {
                                                 this.tryUseOffensiveSkill(localSlot === 'red' ? this.blueCar : this.redCar);
                                         }
@@ -22056,6 +22370,9 @@
                                 this.syncArsenalHud();
                                 const ended = this.evaluateCollisions();
                                 if (!ended) { this.evaluateNearMisses(); }
+                                if (isOnline && this.net1v1 && this.net1v1.isConnected() && this.getLocalOnlineSlot() === 'blue') {
+                                        this.net1v1.sendStateSync(this.buildOnlineStateSnapshot());
+                                }
                                 this.effects.update(dt, dt, dt);
                                 this.updateChaseCamera(dt, this.arena.viewportWidth || window.innerWidth, this.arena.viewportHeight || window.innerHeight);
                                 this.syncKartEngineAudio(true, 1.0, true, isOverdrive);
@@ -23169,7 +23486,7 @@
                                 if (elapsed < CONFIG.INTRO.bannerDuration) {
                                         const progress = clamp(elapsed / CONFIG.INTRO.bannerDuration, 0, 1);
                                         text = this.getIntroBannerText();
-                                        subText = `BLUE ${this.blueScore} · RED ${this.redScore} (FIRST TO ${CONFIG.MATCH.targetScore})`;
+                                        subText = `BLUE ${this.blueScore} · RED ${this.redScore} (FIRST TO ${this.getEffectiveTargetScore()})`;
                                         scale = lerp(1.04, 1.0, Math.min(1, progress * 3.0));
                                         alpha = progress > 0.84
                                                 ? clamp(1 - (progress - 0.84) / 0.16, 0, 1)

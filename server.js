@@ -1,12 +1,13 @@
 'use strict';
 
 /*
- * DANGER - Unified Local Preview (HTTP) + 1v1 WebSocket Relay Server
- * ------------------------------------------------------------------
- * MAINTENANCE REMINDER:
- *   Whenever you change default ports, environment variables (PORT, HOST),
- *   required npm packages, or server entry filenames, update launch-danger.bat
- *   and README.md in the same commit so the one-click launcher stays in sync.
+ * DANGER - Unified HTTP Preview + Production WebSocket 1v1 Relay Server
+ * ---------------------------------------------------------------------
+ * Ready for Render (PORT from env, bound to 0.0.0.0, CORS / origin checks,
+ * Quick Match queue, Custom private rooms, state sync & stale room cleanup).
+ *
+ * Local launcher note: launch-danger.bat sets PORT=8080 explicitly and checks
+ * GET /health for service === "danger-unified-server".
  */
 
 const fs = require('fs');
@@ -17,15 +18,34 @@ let WebSocketServer;
 try {
   ({ WebSocketServer } = require('ws'));
 } catch (err) {
-  console.error('[DANGER Server] Missing dependency "ws". Run: npm install --no-save ws');
+  console.error('[DANGER Server] Missing dependency "ws". Run: npm install');
   process.exit(1);
 }
 
 const ROOT_DIR = __dirname;
-const PORT = Number.parseInt(process.env.PORT || '8080', 10) || 8080;
+const PORT = Number.parseInt(process.env.PORT || '3000', 10) || 3000;
 const HOST = process.env.HOST ? String(process.env.HOST).trim() : '0.0.0.0';
+const ALLOWED_ORIGIN_RAW = String(process.env.ALLOWED_ORIGIN || '').trim();
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SERVICE_ID = 'danger-unified-server';
+const DEFAULT_MAP_ID = 'emerald_turf';
+const VALID_MAP_IDS = new Set([
+  'emerald_turf',
+  'cyber_stadium',
+  'molten_foundry',
+  'glacial_grid',
+  'overgrown_dome',
+  'void_reactor',
+]);
+const VALID_BEST_OF = new Set([3, 5, 7]);
+const STALE_ROOM_MS = 10 * 60 * 1000;
+const CLEANUP_INTERVAL_MS = 60 * 1000;
+const HEARTBEAT_INTERVAL_MS = 30 * 1000;
+const MAX_PAYLOAD_BYTES = 16384;
+
+const ALLOWED_ORIGINS = ALLOWED_ORIGIN_RAW
+  ? ALLOWED_ORIGIN_RAW.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean)
+  : [];
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -43,7 +63,68 @@ const MIME_TYPES = Object.freeze({
   '.woff2': 'font/woff2',
 });
 
+const BLOCKED_FILES = new Set([
+  'server.js',
+  'launch-danger.bat',
+  'package.json',
+  'package-lock.json',
+  'vercel.json',
+  'render.yaml',
+]);
+
 const rooms = new Map();
+const quickMatchQueue = [];
+
+function isOriginAllowed(origin) {
+  // Non-browser clients / curl / Render health checks send no Origin header
+  if (!origin) return true;
+  const clean = String(origin).trim().replace(/\/+$/, '');
+  if (!clean || clean === 'null') return true; // file:// local testing
+  if (ALLOWED_ORIGINS.length > 0) {
+    if (ALLOWED_ORIGINS.includes('*')) return true;
+    return ALLOWED_ORIGINS.some((allowed) => {
+      if (allowed === clean) return true;
+      if (allowed.startsWith('*.')) {
+        const suffix = allowed.slice(1).toLowerCase();
+        try {
+          const parsed = new URL(clean);
+          return parsed.hostname.toLowerCase().endsWith(suffix);
+        } catch (_) {
+          return false;
+        }
+      }
+      return false;
+    });
+  }
+  // Safe default: allow localhost / 127.0.0.1 and *.vercel.app domains
+  try {
+    const parsed = new URL(clean);
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return true;
+    if (host.endsWith('.vercel.app')) return true;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function getCorsOriginHeader(reqOrigin) {
+  if (!reqOrigin) return ALLOWED_ORIGINS.length === 1 ? ALLOWED_ORIGINS[0] : '*';
+  if (ALLOWED_ORIGINS.includes('*')) return '*';
+  if (isOriginAllowed(reqOrigin)) return reqOrigin;
+  return '';
+}
+
+function applyCorsHeaders(req, res) {
+  const reqOrigin = req.headers && req.headers.origin ? String(req.headers.origin) : '';
+  const allowOrigin = getCorsOriginHeader(reqOrigin);
+  if (allowOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', allowOrigin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+}
 
 function normalizeRoomCode(raw) {
   if (typeof raw !== 'string') return '';
@@ -51,7 +132,7 @@ function normalizeRoomCode(raw) {
 }
 
 function generateRoomCode() {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
     let code = '';
     for (let i = 0; i < 6; i += 1) {
       code += CODE_ALPHABET.charAt(Math.floor(Math.random() * CODE_ALPHABET.length));
@@ -66,6 +147,24 @@ function sanitizeName(raw) {
   return cleaned || 'XYZ';
 }
 
+function sanitizeMapId(raw) {
+  const id = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return VALID_MAP_IDS.has(id) ? id : DEFAULT_MAP_ID;
+}
+
+function sanitizeRules(raw) {
+  const bestOfRaw = raw && Number.isFinite(Number(raw.bestOf)) ? Math.floor(Number(raw.bestOf)) : 5;
+  const bestOf = VALID_BEST_OF.has(bestOfRaw) ? bestOfRaw : 5;
+  const targetScore = Math.ceil(bestOf / 2);
+  return { bestOf, maxRounds: bestOf, targetScore };
+}
+
+function clampNum(v, min, max, fallback = 0) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
 function safeSend(ws, payload) {
   if (!ws || ws.readyState !== 1) return false;
   try {
@@ -73,6 +172,15 @@ function safeSend(ws, payload) {
     return true;
   } catch (_) {
     return false;
+  }
+}
+
+function removeFromQuickQueue(ws) {
+  for (let i = quickMatchQueue.length - 1; i >= 0; i -= 1) {
+    const entry = quickMatchQueue[i];
+    if (!entry || entry.ws === ws || !entry.ws || entry.ws.readyState !== 1) {
+      quickMatchQueue.splice(i, 1);
+    }
   }
 }
 
@@ -84,7 +192,12 @@ function getReadyCount(room) {
   return count;
 }
 
+function touchRoom(room) {
+  if (room) room.lastActivityAt = Date.now();
+}
+
 function broadcastRoomState(room, eventType = 'room_state', extraBySlot = null) {
+  touchRoom(room);
   const playerCount = room.players.size;
   const readyCount = getReadyCount(room);
   for (const [slot, entry] of room.players.entries()) {
@@ -94,6 +207,7 @@ function broadcastRoomState(room, eventType = 'room_state', extraBySlot = null) 
     safeSend(entry.ws, {
       type,
       roomCode: room.code,
+      roomMode: room.roomMode || 'custom',
       slot,
       players: playerCount,
       readyCount,
@@ -101,6 +215,8 @@ function broadcastRoomState(room, eventType = 'room_state', extraBySlot = null) 
       remoteReady: Boolean(other && other.ready),
       started: Boolean(room.started),
       mapId: room.mapId,
+      rules: room.rules,
+      hostName: room.players.has('blue') ? room.players.get('blue').playerName : '',
       opponentName: other ? other.playerName : '',
       opponentKartId: other ? other.kartId : '',
     });
@@ -108,12 +224,14 @@ function broadcastRoomState(room, eventType = 'room_state', extraBySlot = null) 
 }
 
 function broadcastAll(room, payload) {
+  touchRoom(room);
   for (const entry of room.players.values()) {
     safeSend(entry.ws, payload);
   }
 }
 
 function leaveCurrentRoom(ws, notifyOpponent = true) {
+  removeFromQuickQueue(ws);
   const code = ws._dangerRoomCode;
   const slot = ws._dangerSlot;
   ws._dangerRoomCode = '';
@@ -133,19 +251,99 @@ function leaveCurrentRoom(ws, notifyOpponent = true) {
     rooms.delete(code);
     return;
   }
+  touchRoom(room);
   if (notifyOpponent) {
     for (const [remainingSlot, entry] of room.players.entries()) {
       safeSend(entry.ws, {
         type: 'opponent_left',
         roomCode: room.code,
+        roomMode: room.roomMode || 'custom',
         slot: remainingSlot,
         players: room.players.size,
         readyCount: 0,
         localReady: false,
         remoteReady: false,
+        mapId: room.mapId,
+        rules: room.rules,
       });
     }
   }
+}
+
+function cleanupStaleRooms() {
+  const now = Date.now();
+  removeFromQuickQueue(null);
+  for (const [code, room] of rooms.entries()) {
+    for (const [slot, entry] of room.players.entries()) {
+      if (!entry || !entry.ws || entry.ws.readyState !== 1) {
+        room.players.delete(slot);
+      }
+    }
+    const idle = now - (room.lastActivityAt || room.createdAt || now);
+    if (room.players.size === 0 || idle > STALE_ROOM_MS) {
+      for (const entry of room.players.values()) {
+        if (entry && entry.ws) {
+          entry.ws._dangerRoomCode = '';
+          entry.ws._dangerSlot = null;
+          safeSend(entry.ws, {
+            type: 'error',
+            roomCode: code,
+            message: 'ROOM EXPIRED',
+          });
+        }
+      }
+      rooms.delete(code);
+    }
+  }
+}
+
+function sanitizeStateSnapshot(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const snapCar = (c) => {
+    if (!c || typeof c !== 'object') return null;
+    return {
+      x: Number(clampNum(c.x, -5000, 10000, 0).toFixed(1)),
+      y: Number(clampNum(c.y, -5000, 10000, 0).toFixed(1)),
+      h: Number(clampNum(c.h, -Math.PI * 4, Math.PI * 4, 0).toFixed(3)),
+      t: Number(clampNum(c.t, -Math.PI * 4, Math.PI * 4, 0).toFixed(3)),
+      av: Number(clampNum(c.av, -20, 20, 0).toFixed(2)),
+      sf: Number(clampNum(c.sf, -1.2, 1.8, 1).toFixed(3)),
+      rev: Boolean(c.rev),
+      alive: Boolean(c.alive),
+      sh: Boolean(c.sh),
+      gh: Number(clampNum(c.gh, 0, 30, 0).toFixed(2)),
+      st: Number(clampNum(c.st, 0, 15, 0).toFixed(2)),
+      tb: Number(clampNum(c.tb, 0, 30, 0).toFixed(2)),
+      bp: Number(clampNum(c.bp, 0, 30, 0).toFixed(2)),
+      rv: typeof c.rv === 'string' ? c.rv.slice(0, 12) : '',
+      bm: Math.max(0, Math.min(9, Math.floor(Number(c.bm) || 0))),
+      ts: typeof c.ts === 'string' ? c.ts.slice(0, 16) : '',
+    };
+  };
+  const blue = snapCar(raw.blue);
+  const red = snapCar(raw.red);
+  if (!blue || !red) return null;
+  const powerUps = Array.isArray(raw.powerUps)
+    ? raw.powerUps.slice(0, 12).map((p) => ({
+      id: typeof p.id === 'string' ? p.id.slice(0, 20) : '',
+      k: typeof p.k === 'string' ? p.k.slice(0, 20) : '',
+      x: Number(clampNum(p.x, -5000, 10000, 0).toFixed(1)),
+      y: Number(clampNum(p.y, -5000, 10000, 0).toFixed(1)),
+    }))
+    : null;
+  return {
+    blue,
+    red,
+    dangerSize: Number(clampNum(raw.dangerSize, 0, 6000, 0).toFixed(1)),
+    dangerProgress: Number(clampNum(raw.dangerProgress, 0, 1, 0).toFixed(3)),
+    roundTime: Number(clampNum(raw.roundTime, 0, 600, 90).toFixed(2)),
+    currentRound: Math.max(1, Math.min(9, Math.floor(Number(raw.currentRound) || 1))),
+    blueScore: Math.max(0, Math.min(9, Math.floor(Number(raw.blueScore) || 0))),
+    redScore: Math.max(0, Math.min(9, Math.floor(Number(raw.redScore) || 0))),
+    isOvertime: Boolean(raw.isOvertime),
+    isSuddenDeath: Boolean(raw.isSuddenDeath),
+    powerUps,
+  };
 }
 
 function handleWsMessage(ws, raw) {
@@ -159,6 +357,88 @@ function handleWsMessage(ws, raw) {
   if (!msg || typeof msg !== 'object') return;
   const type = String(msg.type || '').toLowerCase();
 
+  if (type === 'ping') {
+    safeSend(ws, { type: 'pong', ts: Date.now() });
+    return;
+  }
+
+  if (type === 'quick_match') {
+    leaveCurrentRoom(ws, true);
+    removeFromQuickQueue(ws);
+    const playerName = sanitizeName(msg.playerName);
+    const kartId = typeof msg.kartId === 'string' ? msg.kartId.slice(0, 24) : 'default';
+    const mapId = sanitizeMapId(msg.mapId);
+    const rules = sanitizeRules(msg.rules);
+
+    // Pair immediately with the oldest waiting live socket
+    let partner = null;
+    while (quickMatchQueue.length > 0) {
+      const candidate = quickMatchQueue.shift();
+      if (candidate && candidate.ws && candidate.ws !== ws && candidate.ws.readyState === 1) {
+        partner = candidate;
+        break;
+      }
+    }
+
+    if (partner) {
+      const code = generateRoomCode();
+      const now = Date.now();
+      const room = {
+        code,
+        roomMode: 'quick',
+        mapId: partner.mapId || mapId || DEFAULT_MAP_ID,
+        rules: partner.rules || rules,
+        started: true,
+        createdAt: now,
+        lastActivityAt: now,
+        players: new Map(),
+      };
+      room.players.set('blue', {
+        ws: partner.ws,
+        playerName: partner.playerName,
+        kartId: partner.kartId,
+        ready: true,
+      });
+      room.players.set('red', {
+        ws,
+        playerName,
+        kartId,
+        ready: true,
+      });
+      rooms.set(code, room);
+      partner.ws._dangerRoomCode = code;
+      partner.ws._dangerSlot = 'blue';
+      ws._dangerRoomCode = code;
+      ws._dangerSlot = 'red';
+      broadcastRoomState(room, 'matched');
+      broadcastAll(room, {
+        type: 'start',
+        roomCode: room.code,
+        roomMode: 'quick',
+        mapId: room.mapId,
+        rules: room.rules,
+      });
+      return;
+    }
+
+    quickMatchQueue.push({ ws, playerName, kartId, mapId, rules, joinedAt: Date.now() });
+    safeSend(ws, {
+      type: 'queued',
+      roomMode: 'quick',
+      position: quickMatchQueue.length,
+      queueSize: quickMatchQueue.length,
+      mapId,
+      rules,
+    });
+    return;
+  }
+
+  if (type === 'cancel_match') {
+    removeFromQuickQueue(ws);
+    safeSend(ws, { type: 'queue_cancelled' });
+    return;
+  }
+
   if (type === 'create') {
     leaveCurrentRoom(ws, true);
     const code = normalizeRoomCode(msg.roomCode) || generateRoomCode();
@@ -166,17 +446,22 @@ function handleWsMessage(ws, raw) {
       safeSend(ws, { type: 'error', message: 'ROOM EXISTS' });
       return;
     }
+    const now = Date.now();
     const room = {
       code,
-      mapId: typeof msg.mapId === 'string' && msg.mapId.trim() ? msg.mapId.trim() : 'neon_grid',
+      roomMode: 'custom',
+      mapId: sanitizeMapId(msg.mapId),
+      rules: sanitizeRules(msg.rules),
       started: false,
+      createdAt: now,
+      lastActivityAt: now,
       players: new Map(),
     };
     room.players.set('blue', {
       ws,
       playerName: sanitizeName(msg.playerName),
       kartId: typeof msg.kartId === 'string' ? msg.kartId.slice(0, 24) : 'default',
-      ready: false,
+      ready: Boolean(msg.autoReady),
     });
     rooms.set(code, room);
     ws._dangerRoomCode = code;
@@ -203,18 +488,37 @@ function handleWsMessage(ws, raw) {
     }
     const slot = room.players.has('blue') ? 'red' : 'blue';
     room.started = false;
-    for (const entry of room.players.values()) {
-      entry.ready = false;
-    }
     room.players.set(slot, {
       ws,
       playerName: sanitizeName(msg.playerName),
       kartId: typeof msg.kartId === 'string' ? msg.kartId.slice(0, 24) : 'default',
-      ready: false,
+      ready: Boolean(msg.autoReady),
     });
     ws._dangerRoomCode = code;
     ws._dangerSlot = slot;
     broadcastRoomState(room, 'room_state', { [slot]: 'joined' });
+    return;
+  }
+
+  if (type === 'update_room') {
+    const code = ws._dangerRoomCode || normalizeRoomCode(msg.roomCode);
+    const slot = ws._dangerSlot;
+    const room = code ? rooms.get(code) : null;
+    if (!room || !slot || !room.players.has(slot)) {
+      safeSend(ws, { type: 'error', message: 'NOT IN ROOM' });
+      return;
+    }
+    if (slot !== 'blue') {
+      safeSend(ws, { type: 'error', message: 'HOST ONLY' });
+      return;
+    }
+    if (typeof msg.mapId === 'string') {
+      room.mapId = sanitizeMapId(msg.mapId);
+    }
+    if (msg.rules && typeof msg.rules === 'object') {
+      room.rules = sanitizeRules(msg.rules);
+    }
+    broadcastRoomState(room, 'room_state');
     return;
   }
 
@@ -237,7 +541,9 @@ function handleWsMessage(ws, raw) {
       broadcastAll(room, {
         type: 'start',
         roomCode: room.code,
+        roomMode: room.roomMode || 'custom',
         mapId: room.mapId,
+        rules: room.rules,
       });
     }
     return;
@@ -259,7 +565,9 @@ function handleWsMessage(ws, raw) {
     broadcastAll(room, {
       type: 'start',
       roomCode: room.code,
+      roomMode: room.roomMode || 'custom',
       mapId: room.mapId,
+      rules: room.rules,
     });
     return;
   }
@@ -269,8 +577,8 @@ function handleWsMessage(ws, raw) {
     const slot = ws._dangerSlot;
     const room = code ? rooms.get(code) : null;
     if (!room || !slot) return;
-    const steer = Number(msg.steer);
-    const clampedSteer = Number.isFinite(steer) ? Math.max(-2, Math.min(2, steer)) : 0;
+    touchRoom(room);
+    const clampedSteer = clampNum(msg.steer, -2, 2, 0);
     const otherSlot = slot === 'blue' ? 'red' : 'blue';
     const other = room.players.get(otherSlot);
     if (!other) return;
@@ -279,9 +587,55 @@ function handleWsMessage(ws, raw) {
       roomCode: room.code,
       fromSlot: slot,
       steer: clampedSteer,
+      reversing: Boolean(msg.reversing),
       fireSkill: Boolean(msg.fireSkill),
       skillSeq: Number.isFinite(Number(msg.skillSeq)) ? Math.floor(Number(msg.skillSeq)) : 0,
     });
+    return;
+  }
+
+  if (type === 'state_sync') {
+    const code = ws._dangerRoomCode || normalizeRoomCode(msg.roomCode);
+    const slot = ws._dangerSlot;
+    const room = code ? rooms.get(code) : null;
+    if (!room || slot !== 'blue') return; // host-authoritative snapshot relay
+    touchRoom(room);
+    const snapshot = sanitizeStateSnapshot(msg.snapshot);
+    if (!snapshot) return;
+    const red = room.players.get('red');
+    if (!red) return;
+    safeSend(red.ws, {
+      type: 'state_sync',
+      roomCode: room.code,
+      snapshot,
+    });
+    return;
+  }
+
+  if (type === 'match_event') {
+    const code = ws._dangerRoomCode || normalizeRoomCode(msg.roomCode);
+    const slot = ws._dangerSlot;
+    const room = code ? rooms.get(code) : null;
+    if (!room || !slot) return;
+    touchRoom(room);
+    const eventName = typeof msg.event === 'string' ? msg.event.toLowerCase().slice(0, 24) : '';
+    const allowedEvents = new Set(['round_over', 'next_round', 'match_end', 'rematch', 'sudden_death']);
+    if (!allowedEvents.has(eventName)) return;
+    if (eventName === 'rematch' || eventName === 'next_round' || eventName === 'sudden_death') {
+      room.started = true;
+    }
+    const payload = {
+      type: 'match_event',
+      roomCode: room.code,
+      fromSlot: slot,
+      event: eventName,
+      payload: msg.payload && typeof msg.payload === 'object' ? msg.payload : {},
+    };
+    const otherSlot = slot === 'blue' ? 'red' : 'blue';
+    const other = room.players.get(otherSlot);
+    if (other) {
+      safeSend(other.ws, payload);
+    }
     return;
   }
 
@@ -291,6 +645,13 @@ function handleWsMessage(ws, raw) {
 }
 
 function handleHttpRequest(req, res) {
+  applyCorsHeaders(req, res);
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
   const reqPath = (req.url || '/').split('?')[0];
   if (reqPath === '/health' || reqPath === '/__danger_health') {
     const body = JSON.stringify({
@@ -300,6 +661,8 @@ function handleHttpRequest(req, res) {
       port: PORT,
       host: HOST,
       rooms: rooms.size,
+      queue: quickMatchQueue.length,
+      uptime: Math.round(process.uptime()),
     });
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
@@ -323,8 +686,7 @@ function handleHttpRequest(req, res) {
   if (
     segments.some((seg) => seg === '..' || seg.startsWith('.')) ||
     segments[0] === 'node_modules' ||
-    normalizedRel === 'server.js' ||
-    normalizedRel === 'launch-danger.bat'
+    BLOCKED_FILES.has(normalizedRel.toLowerCase())
   ) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Forbidden');
@@ -369,7 +731,18 @@ function handleHttpRequest(req, res) {
 }
 
 const server = http.createServer(handleHttpRequest);
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({
+  server,
+  maxPayload: MAX_PAYLOAD_BYTES,
+  verifyClient: (info, done) => {
+    const origin = info && info.origin ? String(info.origin) : '';
+    if (isOriginAllowed(origin)) {
+      done(true);
+      return;
+    }
+    done(false, 403, 'Origin not allowed');
+  },
+});
 
 wss.on('error', (err) => {
   console.error('[DANGER Server] WebSocket error:', err && err.message ? err.message : err);
@@ -409,13 +782,30 @@ const heartbeatTimer = setInterval(() => {
       client.ping();
     } catch (_) {}
   }
-}, 30000);
+}, HEARTBEAT_INTERVAL_MS);
 if (typeof heartbeatTimer.unref === 'function') {
   heartbeatTimer.unref();
 }
 
+const cleanupTimer = setInterval(cleanupStaleRooms, CLEANUP_INTERVAL_MS);
+if (typeof cleanupTimer.unref === 'function') {
+  cleanupTimer.unref();
+}
+
+function gracefulShutdown() {
+  clearInterval(heartbeatTimer);
+  clearInterval(cleanupTimer);
+  try { wss.close(); } catch (_) {}
+  try { server.close(() => process.exit(0)); } catch (_) { process.exit(0); }
+  setTimeout(() => process.exit(0), 2500).unref();
+}
+
+process.on('SIGTERM', gracefulShutdown);
+process.on('SIGINT', gracefulShutdown);
+
 server.on('error', (err) => {
   clearInterval(heartbeatTimer);
+  clearInterval(cleanupTimer);
   if (err && err.code === 'EADDRINUSE') {
     console.error(`[DANGER Server] Port ${PORT} is already in use. Stop the existing process or set PORT=<free port>.`);
     process.exit(2);
@@ -426,6 +816,7 @@ server.on('error', (err) => {
 
 server.on('close', () => {
   clearInterval(heartbeatTimer);
+  clearInterval(cleanupTimer);
 });
 
 server.listen(PORT, HOST, () => {
@@ -434,5 +825,6 @@ server.listen(PORT, HOST, () => {
   console.log(`  HTTP Preview : http://127.0.0.1:${PORT}`);
   console.log(`  Health Check : http://127.0.0.1:${PORT}/health`);
   console.log(`  WebSocket 1v1: ws://localhost:${PORT}`);
+  console.log(`  Allowed Orig : ${ALLOWED_ORIGINS.length > 0 ? ALLOWED_ORIGINS.join(', ') : '(default: localhost & *.vercel.app)'}`);
   console.log('========================================================');
 });

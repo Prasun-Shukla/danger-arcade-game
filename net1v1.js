@@ -1,9 +1,18 @@
 (() => {
   'use strict';
 
-  const DEFAULT_WS_URL = 'ws://localhost:8080';
+  // =========================================================================
+  // PRODUCTION BACKEND URL (Render WebSocket / HTTP service)
+  // Replace the placeholder below with your deployed Render service URL.
+  // Example: 'https://danger-ws-server.onrender.com'
+  // On localhost / 127.0.0.1, the client automatically uses the local server.
+  // =========================================================================
+  const PROD_BACKEND_URL = 'https://YOUR-RENDER-SERVICE.onrender.com';
+  const LOCAL_FALLBACK_WS_URL = 'ws://localhost:3000';
+  const DEFAULT_MAP_ID = 'emerald_turf';
   const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const INPUT_HEARTBEAT_MS = 55;
+  const STATE_SYNC_INTERVAL_MS = 66; // ~15 Hz host state snapshot sync
 
   function normalizeRoomCode(raw) {
     if (typeof raw !== 'string') return '';
@@ -18,26 +27,58 @@
     return out;
   }
 
+  function toWsUrl(rawUrl, forceSecure = false) {
+    const clean = String(rawUrl || '').trim().replace(/\/+$/, '');
+    if (!clean) return '';
+    if (clean.startsWith('wss://')) return clean;
+    if (clean.startsWith('ws://')) {
+      return forceSecure ? `wss://${clean.slice(5)}` : clean;
+    }
+    if (clean.startsWith('https://')) {
+      return `wss://${clean.slice(8)}`;
+    }
+    if (clean.startsWith('http://')) {
+      return `${forceSecure ? 'wss' : 'ws'}://${clean.slice(7)}`;
+    }
+    return `${forceSecure ? 'wss' : 'ws'}://${clean}`;
+  }
+
+  function isLocalHostname(hostname) {
+    const h = String(hostname || '').toLowerCase();
+    return h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
+  }
+
   function resolveWsUrl(explicitUrl, element) {
+    const isHttps = typeof window !== 'undefined' && window.location && window.location.protocol === 'https:';
     if (typeof explicitUrl === 'string' && explicitUrl.trim()) {
-      return explicitUrl.trim();
+      return toWsUrl(explicitUrl, isHttps);
     }
     if (typeof window !== 'undefined' && typeof window.DANGER_WS_URL === 'string' && window.DANGER_WS_URL.trim()) {
-      return window.DANGER_WS_URL.trim();
+      return toWsUrl(window.DANGER_WS_URL, isHttps);
     }
     if (element && element.dataset && typeof element.dataset.wsUrl === 'string' && element.dataset.wsUrl.trim()) {
-      return element.dataset.wsUrl.trim();
+      return toWsUrl(element.dataset.wsUrl, isHttps);
     }
     if (typeof document !== 'undefined') {
       const lobby = document.getElementById('start-overlay');
       if (lobby && lobby.dataset && typeof lobby.dataset.wsUrl === 'string' && lobby.dataset.wsUrl.trim()) {
-        return lobby.dataset.wsUrl.trim();
+        return toWsUrl(lobby.dataset.wsUrl, isHttps);
       }
       if (document.body && document.body.dataset && typeof document.body.dataset.wsUrl === 'string' && document.body.dataset.wsUrl.trim()) {
-        return document.body.dataset.wsUrl.trim();
+        return toWsUrl(document.body.dataset.wsUrl, isHttps);
       }
     }
-    return DEFAULT_WS_URL;
+    if (typeof window !== 'undefined' && window.location) {
+      const { hostname, port, protocol } = window.location;
+      if (isLocalHostname(hostname)) {
+        const localPort = port || (protocol === 'https:' ? '443' : '3000');
+        return `${protocol === 'https:' ? 'wss' : 'ws'}://${hostname}:${localPort}`;
+      }
+      if (protocol === 'file:') {
+        return LOCAL_FALLBACK_WS_URL;
+      }
+    }
+    return toWsUrl(PROD_BACKEND_URL, isHttps || true);
   }
 
   class DangerNet1v1 {
@@ -46,27 +87,42 @@
       this.element = options.element || null;
       this.onStateChange = typeof options.onStateChange === 'function' ? options.onStateChange : null;
       this.onMatchStart = typeof options.onMatchStart === 'function' ? options.onMatchStart : null;
+      this.onStateSync = typeof options.onStateSync === 'function' ? options.onStateSync : null;
+      this.onMatchEvent = typeof options.onMatchEvent === 'function' ? options.onMatchEvent : null;
       this.ws = null;
-      this.status = 'idle';
+      this.status = 'idle'; // idle | connecting | queueing | waiting | ready | playing | offline | error
+      this.roomMode = 'custom'; // 'quick' | 'custom'
       this.roomCode = '';
+      this.mapId = DEFAULT_MAP_ID;
+      this.rules = { bestOf: 5, maxRounds: 5, targetScore: 3 };
       this.slot = null;
       this.players = 0;
       this.readyCount = 0;
       this.localReady = false;
       this.remoteReady = false;
+      this.opponentName = '';
+      this.opponentKartId = '';
       this.message = '';
       this.pendingAction = null;
       this.remoteSteer = 0;
+      this.remoteReversing = false;
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
       this.localSkillSeq = 0;
       this.lastSentSteer = 0;
+      this.lastSentReversing = false;
       this.lastSentAt = 0;
+      this.lastStateSyncAt = 0;
       this.intentionallyClosing = false;
     }
 
     getWsUrl() {
       return resolveWsUrl(this.explicitUrl, this.element);
+    }
+
+    isPlaceholderUrl() {
+      const url = this.getWsUrl();
+      return /YOUR-RENDER-SERVICE/i.test(url);
     }
 
     isConnected() {
@@ -79,18 +135,22 @@
 
     getStatusText() {
       if (this.status === 'connecting') return 'CONNECTING...';
-      if (this.status === 'offline') return 'NO WS SERVER';
-      if (this.status === 'error') return this.message ? this.message.toUpperCase().slice(0, 26) : 'ROOM ERROR';
+      if (this.status === 'queueing') return 'FINDING MATCH...';
+      if (this.status === 'offline') {
+        if (this.isPlaceholderUrl()) return 'SET PROD_BACKEND_URL';
+        return this.message ? this.message.toUpperCase().slice(0, 26) : 'SERVER OFFLINE';
+      }
+      if (this.status === 'error') return this.message ? this.message.toUpperCase().slice(0, 28) : 'ROOM ERROR';
       if (this.players >= 2 && (this.readyCount >= 2 || this.status === 'playing')) {
-        return 'READY 2/2';
+        return this.roomMode === 'quick' ? 'MATCHED · 2/2' : 'READY 2/2';
       }
       if (this.players >= 2) {
         const slotText = this.slot ? `SLOT: ${this.slot.toUpperCase()}` : 'CONNECTED';
         return this.localReady ? `${slotText} · WAIT P2` : `${slotText} · 2/2`;
       }
       if (this.status === 'waiting') {
-        const slotText = this.slot ? `SLOT: ${this.slot.toUpperCase()}` : 'ROOM';
-        return `${slotText} · WAITING`;
+        const codeTag = this.roomCode ? ` ${this.roomCode}` : '';
+        return `WAITING${codeTag} · 1/2`;
       }
       return 'OFFLINE · 0/2';
     }
@@ -98,13 +158,19 @@
     getState() {
       return {
         status: this.status,
+        roomMode: this.roomMode,
         wsUrl: this.getWsUrl(),
+        isPlaceholder: this.isPlaceholderUrl(),
         roomCode: this.roomCode,
+        mapId: this.mapId,
+        rules: this.rules,
         slot: this.slot,
         players: this.players,
         readyCount: this.readyCount,
         localReady: this.localReady,
         remoteReady: this.remoteReady,
+        opponentName: this.opponentName,
+        opponentKartId: this.opponentKartId,
         connected: this.isConnected(),
         readyToStart: this.isReadyToStart(),
         statusText: this.getStatusText(),
@@ -133,6 +199,13 @@
     connectAndRun(action) {
       this.pendingAction = action;
       const wsUrl = this.getWsUrl();
+      if (/YOUR-RENDER-SERVICE/i.test(wsUrl)) {
+        this.pendingAction = null;
+        this.status = 'offline';
+        this.message = 'Set PROD_BACKEND_URL in net1v1.js';
+        this.emitState();
+        return false;
+      }
       if (this.isConnected()) {
         const pending = this.pendingAction;
         this.pendingAction = null;
@@ -147,7 +220,7 @@
         return false;
       }
       this.status = 'connecting';
-      this.message = wsUrl;
+      this.message = '';
       this.emitState();
       try {
         const socket = new WebSocket(wsUrl);
@@ -172,8 +245,9 @@
           this.slot = null;
           this.localReady = false;
           this.remoteReady = false;
+          this.remoteReversing = false;
           this.status = 'offline';
-          this.message = 'WS offline';
+          this.message = 'Server unreachable';
           this.emitState();
         });
         socket.addEventListener('close', () => {
@@ -181,6 +255,7 @@
           this.ws = null;
           this.pendingAction = null;
           this.remoteSteer = 0;
+          this.remoteReversing = false;
           this.remoteSkillPending = false;
           if (!this.intentionallyClosing && this.status !== 'offline' && this.status !== 'error') {
             this.players = 0;
@@ -199,29 +274,73 @@
         this.ws = null;
         this.pendingAction = null;
         this.status = 'offline';
-        this.message = 'WS offline';
+        this.message = 'Server unreachable';
         this.emitState();
         return false;
       }
     }
 
+    quickMatch(meta = {}) {
+      this.roomMode = 'quick';
+      this.roomCode = '';
+      this.slot = null;
+      this.players = 0;
+      this.readyCount = 0;
+      this.localReady = false;
+      this.remoteReady = false;
+      this.opponentName = '';
+      this.opponentKartId = '';
+      this.remoteSteer = 0;
+      this.remoteReversing = false;
+      this.remoteSkillPending = false;
+      this.lastRemoteSkillSeq = 0;
+      this.mapId = meta.mapId || DEFAULT_MAP_ID;
+      this.rules = meta.rules || { bestOf: 5, maxRounds: 5, targetScore: 3 };
+      return this.connectAndRun({
+        type: 'quick_match',
+        playerName: meta.playerName || 'XYZ',
+        kartId: meta.kartId || 'default',
+        mapId: this.mapId,
+        rules: this.rules,
+      });
+    }
+
+    cancelQuickMatch() {
+      if (this.isConnected()) {
+        this.safeSend({ type: 'cancel_match' });
+      }
+      if (this.status === 'queueing') {
+        this.status = 'idle';
+        this.message = '';
+        this.emitState();
+      }
+    }
+
     createRoom(rawCode, meta = {}) {
       const code = normalizeRoomCode(rawCode) || generateRoomCode();
+      this.roomMode = 'custom';
       this.roomCode = code;
       this.slot = 'blue';
       this.players = 0;
       this.readyCount = 0;
       this.localReady = false;
       this.remoteReady = false;
+      this.opponentName = '';
+      this.opponentKartId = '';
       this.remoteSteer = 0;
+      this.remoteReversing = false;
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
+      this.mapId = meta.mapId || DEFAULT_MAP_ID;
+      this.rules = meta.rules || { bestOf: 5, maxRounds: 5, targetScore: 3 };
       this.connectAndRun({
         type: 'create',
         roomCode: code,
         playerName: meta.playerName || 'XYZ',
         kartId: meta.kartId || 'default',
-        mapId: meta.mapId || 'neon_grid',
+        mapId: this.mapId,
+        rules: this.rules,
+        autoReady: Boolean(meta.autoReady),
       });
       return code;
     }
@@ -234,13 +353,17 @@
         this.emitState();
         return '';
       }
+      this.roomMode = 'custom';
       this.roomCode = code;
       this.slot = null;
       this.players = 0;
       this.readyCount = 0;
       this.localReady = false;
       this.remoteReady = false;
+      this.opponentName = '';
+      this.opponentKartId = '';
       this.remoteSteer = 0;
+      this.remoteReversing = false;
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
       this.connectAndRun({
@@ -248,8 +371,21 @@
         roomCode: code,
         playerName: meta.playerName || 'XYZ',
         kartId: meta.kartId || 'default',
+        autoReady: Boolean(meta.autoReady),
       });
       return code;
+    }
+
+    updateRoom(meta = {}) {
+      if (!this.isConnected() || !this.roomCode || this.slot !== 'blue') return false;
+      if (typeof meta.mapId === 'string') this.mapId = meta.mapId;
+      if (meta.rules && typeof meta.rules === 'object') this.rules = meta.rules;
+      return this.safeSend({
+        type: 'update_room',
+        roomCode: this.roomCode,
+        mapId: this.mapId,
+        rules: this.rules,
+      });
     }
 
     sendReady(ready = true) {
@@ -275,11 +411,12 @@
       });
     }
 
-    sendInput(steer, fireSkill = false) {
+    sendInput(steer, fireSkill = false, reversing = false) {
       if (!this.isConnected() || !this.roomCode) return false;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const clamped = Math.max(-2, Math.min(2, Number(steer) || 0));
-      const changed = Math.abs(clamped - this.lastSentSteer) > 0.01;
+      const rev = Boolean(reversing);
+      const changed = Math.abs(clamped - this.lastSentSteer) > 0.01 || rev !== this.lastSentReversing;
       if (!fireSkill && !changed && now - this.lastSentAt < INPUT_HEARTBEAT_MS) {
         return false;
       }
@@ -287,18 +424,46 @@
         this.localSkillSeq += 1;
       }
       this.lastSentSteer = clamped;
+      this.lastSentReversing = rev;
       this.lastSentAt = now;
       return this.safeSend({
         type: 'input',
         roomCode: this.roomCode,
         steer: Number(clamped.toFixed(3)),
+        reversing: rev,
         fireSkill: Boolean(fireSkill),
         skillSeq: this.localSkillSeq,
       });
     }
 
+    sendStateSync(snapshot, force = false) {
+      if (!this.isConnected() || !this.roomCode || this.slot !== 'blue') return false;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (!force && now - this.lastStateSyncAt < STATE_SYNC_INTERVAL_MS) return false;
+      this.lastStateSyncAt = now;
+      return this.safeSend({
+        type: 'state_sync',
+        roomCode: this.roomCode,
+        snapshot,
+      });
+    }
+
+    sendMatchEvent(eventName, payload = {}) {
+      if (!this.isConnected() || !this.roomCode) return false;
+      return this.safeSend({
+        type: 'match_event',
+        roomCode: this.roomCode,
+        event: String(eventName || ''),
+        payload,
+      });
+    }
+
     getRemoteSteer() {
       return this.remoteSteer;
+    }
+
+    getRemoteReversing() {
+      return Boolean(this.remoteReversing);
     }
 
     consumeRemoteSkill() {
@@ -316,6 +481,7 @@
         this.remoteReady = false;
         this.readyCount = 0;
         this.remoteSteer = 0;
+        this.remoteReversing = false;
         this.remoteSkillPending = false;
         this.status = this.players >= 2 ? 'ready' : 'waiting';
         if (this.isConnected() && this.roomCode) {
@@ -334,9 +500,49 @@
       }
       if (!data || typeof data !== 'object') return;
       const type = String(data.type || '').toLowerCase();
-      if (type === 'room_state' || type === 'created' || type === 'joined' || type === 'ready' || type === 'player_joined') {
+
+      if (type === 'queued') {
+        this.roomMode = 'quick';
+        this.status = 'queueing';
+        this.players = 1;
+        this.message = '';
+        this.emitState();
+        return;
+      }
+
+      if (type === 'queue_cancelled') {
+        this.status = 'idle';
+        this.players = 0;
+        this.message = '';
+        this.emitState();
+        return;
+      }
+
+      if (
+        type === 'room_state' ||
+        type === 'created' ||
+        type === 'joined' ||
+        type === 'matched' ||
+        type === 'ready' ||
+        type === 'player_joined'
+      ) {
         if (data.roomCode) {
           this.roomCode = normalizeRoomCode(String(data.roomCode)) || this.roomCode;
+        }
+        if (data.roomMode === 'quick' || data.roomMode === 'custom') {
+          this.roomMode = data.roomMode;
+        }
+        if (typeof data.mapId === 'string' && data.mapId) {
+          this.mapId = data.mapId;
+        }
+        if (data.rules && typeof data.rules === 'object') {
+          this.rules = data.rules;
+        }
+        if (typeof data.opponentName === 'string') {
+          this.opponentName = data.opponentName;
+        }
+        if (typeof data.opponentKartId === 'string') {
+          this.opponentKartId = data.opponentKartId;
         }
         if (data.slot === 'blue' || data.slot === 'red') {
           this.slot = data.slot;
@@ -349,7 +555,7 @@
           this.players = Math.max(0, Math.min(2, Math.floor(data.players)));
         } else if (type === 'created') {
           this.players = Math.max(this.players, 1);
-        } else if (type === 'joined' || type === 'player_joined') {
+        } else if (type === 'joined' || type === 'matched' || type === 'player_joined') {
           this.players = 2;
         }
         if (typeof data.readyCount === 'number') {
@@ -370,20 +576,31 @@
         if (data.started) {
           this.status = 'playing';
           this.emitState();
-          if (this.onMatchStart) {
-            try { this.onMatchStart(data); } catch (_) {}
-          }
+          // Wait for explicit 'start' event to launch match once
           return;
         }
         this.status = this.players >= 2 ? 'ready' : 'waiting';
         this.emitState();
         return;
       }
+
       if (type === 'start') {
         this.players = 2;
         this.readyCount = 2;
         this.localReady = true;
         this.remoteReady = true;
+        if (data.roomCode) {
+          this.roomCode = normalizeRoomCode(String(data.roomCode)) || this.roomCode;
+        }
+        if (data.roomMode === 'quick' || data.roomMode === 'custom') {
+          this.roomMode = data.roomMode;
+        }
+        if (typeof data.mapId === 'string' && data.mapId) {
+          this.mapId = data.mapId;
+        }
+        if (data.rules && typeof data.rules === 'object') {
+          this.rules = data.rules;
+        }
         this.status = 'playing';
         this.message = '';
         this.emitState();
@@ -392,12 +609,14 @@
         }
         return;
       }
+
       if (type === 'input') {
         if (data.fromSlot && this.slot && data.fromSlot === this.slot) return;
         const steer = Number(data.steer);
         if (Number.isFinite(steer)) {
           this.remoteSteer = Math.max(-2, Math.min(2, steer));
         }
+        this.remoteReversing = Boolean(data.reversing);
         const seq = Number(data.skillSeq) || 0;
         if (data.fireSkill || (seq > 0 && seq > this.lastRemoteSkillSeq)) {
           this.lastRemoteSkillSeq = Math.max(this.lastRemoteSkillSeq, seq);
@@ -405,17 +624,36 @@
         }
         return;
       }
+
+      if (type === 'state_sync') {
+        if (this.onStateSync && data.snapshot) {
+          try { this.onStateSync(data.snapshot); } catch (_) {}
+        }
+        return;
+      }
+
+      if (type === 'match_event') {
+        if (this.onMatchEvent && data.event) {
+          try { this.onMatchEvent(data.event, data.payload || {}, data.fromSlot || ''); } catch (_) {}
+        }
+        return;
+      }
+
       if (type === 'opponent_left' || type === 'left') {
         this.players = 1;
         this.readyCount = 0;
         this.remoteReady = false;
+        this.opponentName = '';
+        this.opponentKartId = '';
         this.remoteSteer = 0;
+        this.remoteReversing = false;
         this.remoteSkillPending = false;
         this.status = 'waiting';
         this.message = 'Opponent left';
         this.emitState();
         return;
       }
+
       if (type === 'error') {
         this.status = 'error';
         this.message = typeof data.message === 'string' ? data.message : 'Room error';
@@ -433,19 +671,28 @@
     }
 
     disconnect() {
-      if (this.isConnected() && this.roomCode) {
-        this.safeSend({ type: 'leave', roomCode: this.roomCode });
+      if (this.isConnected()) {
+        if (this.status === 'queueing') {
+          this.safeSend({ type: 'cancel_match' });
+        }
+        if (this.roomCode) {
+          this.safeSend({ type: 'leave', roomCode: this.roomCode });
+        }
       }
       this.closeSocketOnly();
       this.pendingAction = null;
       this.status = 'idle';
+      this.roomMode = 'custom';
       this.roomCode = '';
       this.slot = null;
       this.players = 0;
       this.readyCount = 0;
       this.localReady = false;
       this.remoteReady = false;
+      this.opponentName = '';
+      this.opponentKartId = '';
       this.remoteSteer = 0;
+      this.remoteReversing = false;
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
       this.message = '';
@@ -453,9 +700,11 @@
     }
   }
 
+  DangerNet1v1.PROD_BACKEND_URL = PROD_BACKEND_URL;
+  DangerNet1v1.DEFAULT_WS_URL = LOCAL_FALLBACK_WS_URL;
   DangerNet1v1.normalizeRoomCode = normalizeRoomCode;
   DangerNet1v1.generateRoomCode = generateRoomCode;
-  DangerNet1v1.DEFAULT_WS_URL = DEFAULT_WS_URL;
+  DangerNet1v1.resolveWsUrl = resolveWsUrl;
 
   if (typeof window !== 'undefined') {
     window.DangerNet1v1 = DangerNet1v1;

@@ -9170,3 +9170,99 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* Production Online 1v1 Quick Match & Custom Room Controls (matte slate, zero glow) */
+#start-overlay.lobby-shell #online-quick-btn.online-room-btn--quick {
+  width: 100%;
+  height: 34px;
+  background: #eef3f8;
+  border: 1px solid #ffffff;
+  color: #0f141a;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  border-radius: 7px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+#start-overlay.lobby-shell #online-quick-btn.online-room-btn--quick:hover {
+  background: #ffffff;
+}
+
+#start-overlay.lobby-shell #online-quick-btn.online-room-btn--quick.is-queueing {
+  background: #262c36;
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #eef3f8;
+}
+
+.custom-config-row {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.custom-config-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.custom-config-label {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #9aa6b2;
+}
+
+.custom-select {
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #131820;
+  color: #eef3f8;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 600;
+  outline: none;
+  box-shadow: none;
+}
+
+.custom-select:focus {
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.custom-status-pill {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0d1117;
+  color: #9aa6b2;
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-status-pill.is-waiting,
+.custom-status-pill.is-connecting {
+  color: #e5a93c;
+  border-color: rgba(229, 169, 60, 0.35);
+}
+
+.custom-status-pill.is-ready {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.38);
+}
+
+.custom-status-pill.is-error {
+  color: #ff8585;
+  border-color: rgba(255, 123, 123, 0.35);
+}
