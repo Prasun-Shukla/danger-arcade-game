@@ -807,6 +807,31 @@
       return this.matchMode === '2v2' && getSlotTeam(slotA) === getSlotTeam(slotB);
     }
 
+    getFfaCeremonyPairs(rawSlots = null) {
+      const base = Array.isArray(rawSlots) && rawSlots.length > 0
+        ? rawSlots.filter((s) => VALID_SLOTS.has(s))
+        : (Array.isArray(this.roster) && this.roster.length > 0
+          ? this.roster.map((p) => p && p.slot).filter((s) => VALID_SLOTS.has(s))
+          : ['blue', 'cyan', 'red', 'orange']);
+      const unique = [];
+      for (const s of base) {
+        if (!unique.includes(s)) unique.push(s);
+      }
+      if (unique.length < 2) return unique.length === 1 ? [[unique[0]]] : [];
+      if (unique.length === 2) return [[unique[0], unique[1]]];
+      if (unique.length === 3) return [[unique[0], unique[1]], [unique[2]]];
+      // Deterministic room-synced pairing from roomCode so all 4 clients see identical Side A & Side B pairs
+      const seedStr = String(this.roomCode || 'FFA4P');
+      let h = 0;
+      for (let i = 0; i < seedStr.length; i += 1) {
+        h = ((h * 31) + seedStr.charCodeAt(i)) >>> 0;
+      }
+      const modeIdx = h % 3;
+      if (modeIdx === 1) return [[unique[0], unique[2]], [unique[1], unique[3]]];
+      if (modeIdx === 2) return [[unique[0], unique[3]], [unique[1], unique[2]]];
+      return [[unique[0], unique[1]], [unique[2], unique[3]]];
+    }
+
     sendMatchEvent(eventName, payload = {}) {
       if (!this.isConnected() || !this.roomCode) return false;
       const evName = String(eventName || '');

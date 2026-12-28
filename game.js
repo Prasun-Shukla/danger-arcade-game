@@ -2409,16 +2409,24 @@
                 const isValk = driverId === 'valk';
                 const isRoyal = driverId === 'sovereign';
                 const isCarSide = Boolean(opts.carSidePose);
-                const suitDark = isRed ? '#380614' : meta.suitDark;
-                const suitMid = isRed ? '#8a1230' : meta.suitMid;
-                const suitLight = isRed ? '#d42a50' : meta.suitLight;
-                const accent = isRed ? '#ffd166' : meta.accent;
-                const secondary = isRed ? '#ff2a55' : meta.secondary;
-                const visorCol = isRed ? '#ff2a55' : meta.visor;
-                const visorAlt = isRed ? '#ffccd5' : meta.visorAlt;
-                const helmBase = isRed ? '#2e0f1c' : meta.helmBase;
-                const helmHi = isRed ? '#9e2e46' : meta.helmHi;
-                const rimCol = isRed ? '#ff708e' : accent;
+                const pk = typeof opts.paintKey === 'string' ? opts.paintKey.toLowerCase() : '';
+                const customPaints = {
+                        green: { suitDark: '#052e16', suitMid: '#15803d', suitLight: '#22c55e', accent: '#4ade80', secondary: '#86efac', visorCol: '#4ade80', visorAlt: '#dcfce7', helmBase: '#14532d', helmHi: '#4ade80', rimCol: '#86efac' },
+                        yellow: { suitDark: '#2e1a03', suitMid: '#a16207', suitLight: '#eab308', accent: '#fde047', secondary: '#fef08a', visorCol: '#facc15', visorAlt: '#fef9c3', helmBase: '#713f12', helmHi: '#fde047', rimCol: '#fef08a' },
+                        cyan: { suitDark: '#083344', suitMid: '#0e7490', suitLight: '#06b6d4', accent: '#22d3ee', secondary: '#67e8f9', visorCol: '#38f2ff', visorAlt: '#cffafe', helmBase: '#155e75', helmHi: '#67e8f9', rimCol: '#67e8f9' },
+                        orange: { suitDark: '#431407', suitMid: '#c2410c', suitLight: '#f97316', accent: '#ff9f1c', secondary: '#fdba74', visorCol: '#ff9f1c', visorAlt: '#ffedd5', helmBase: '#7c2d12', helmHi: '#fdba74', rimCol: '#fdba74' },
+                };
+                const cp = customPaints[pk] || null;
+                const suitDark = cp ? cp.suitDark : (isRed ? '#380614' : meta.suitDark);
+                const suitMid = cp ? cp.suitMid : (isRed ? '#8a1230' : meta.suitMid);
+                const suitLight = cp ? cp.suitLight : (isRed ? '#d42a50' : meta.suitLight);
+                const accent = cp ? cp.accent : (isRed ? '#ffd166' : meta.accent);
+                const secondary = cp ? cp.secondary : (isRed ? '#ff2a55' : meta.secondary);
+                const visorCol = cp ? cp.visorCol : (isRed ? '#ff2a55' : meta.visor);
+                const visorAlt = cp ? cp.visorAlt : (isRed ? '#ffccd5' : meta.visorAlt);
+                const helmBase = cp ? cp.helmBase : (isRed ? '#2e0f1c' : meta.helmBase);
+                const helmHi = cp ? cp.helmHi : (isRed ? '#9e2e46' : meta.helmHi);
+                const rimCol = cp ? cp.rimCol : (isRed ? '#ff708e' : accent);
 
                 // Choreographed emote dynamics: anticipation, squash/stretch, torso twist, head tilt & recoil
                 let squashX = 1, squashY = 1, extraCrouch = 0, emoteTwist = 0, stompL = 0, stompR = 0;
@@ -19748,6 +19756,26 @@
                         });
                         return list;
                 }
+                getFfaCeremonyPairs(rawSlots = null) {
+                        const slots = Array.isArray(rawSlots) && rawSlots.length > 0 ? rawSlots : this.getActiveSlots();
+                        if (this.net1v1 && typeof this.net1v1.getFfaCeremonyPairs === 'function') {
+                                return this.net1v1.getFfaCeremonyPairs(slots);
+                        }
+                        const uniq = [];
+                        for (const s of slots) {
+                                if (ALL_ONLINE_SLOTS.includes(s) && !uniq.includes(s)) uniq.push(s);
+                        }
+                        if (uniq.length < 2) return uniq.length === 1 ? [[uniq[0]]] : [];
+                        if (uniq.length === 2) return [[uniq[0], uniq[1]]];
+                        if (uniq.length === 3) return [[uniq[0], uniq[1]], [uniq[2]]];
+                        const seedStr = String((this.net1v1 && this.net1v1.roomCode) || this.customRoomCode || 'FFA4P');
+                        let h = 0;
+                        for (let i = 0; i < seedStr.length; i += 1) h = ((h * 31) + seedStr.charCodeAt(i)) >>> 0;
+                        const idx = h % 3;
+                        if (idx === 1) return [[uniq[0], uniq[2]], [uniq[1], uniq[3]]];
+                        if (idx === 2) return [[uniq[0], uniq[3]], [uniq[1], uniq[2]]];
+                        return [[uniq[0], uniq[1]], [uniq[2], uniq[3]]];
+                }
                 setOnlineMatchMode(rawMode, syncServer = true) {
                         const next = (rawMode === '2v2' || rawMode === 'ffa') ? rawMode : '1v1';
                         this.onlineMatchMode = next;
@@ -24944,6 +24972,8 @@
                                         this.dangerBox.update(dt, false, bounds.minDim, false);
                                         this.blueCar.thrusterPhase = (this.blueCar.thrusterPhase || 0) + dt * 9;
                                         this.redCar.thrusterPhase = (this.redCar.thrusterPhase || 0) + dt * 9;
+                                        if (this.cyanCar) this.cyanCar.thrusterPhase = (this.cyanCar.thrusterPhase || 0) + dt * 9;
+                                        if (this.orangeCar) this.orangeCar.thrusterPhase = (this.orangeCar.thrusterPhase || 0) + dt * 9;
                                         this.effects.update(dt, dt, dt);
                                         return;
                                 }
@@ -25031,6 +25061,8 @@
                                 this.dangerBox.update(dt, false, bounds.minDim, false);
                                 this.blueCar.thrusterPhase = (this.blueCar.thrusterPhase || 0) + dt * (p >= revStart ? 28 : 10);
                                 this.redCar.thrusterPhase = (this.redCar.thrusterPhase || 0) + dt * (p >= revStart ? 28 : 10);
+                                if (this.cyanCar) this.cyanCar.thrusterPhase = (this.cyanCar.thrusterPhase || 0) + dt * (p >= revStart ? 28 : 10);
+                                if (this.orangeCar) this.orangeCar.thrusterPhase = (this.orangeCar.thrusterPhase || 0) + dt * (p >= revStart ? 28 : 10);
                                 this.effects.update(dt, dt, dt);
                                 return;
                         }
@@ -25577,10 +25609,77 @@
                                 this.arena.drawCanopyAndAmbient(ctx);
                                 if (isCelebration) { this.effects.drawVictoryConfetti(ctx); }
                         };
-                        const drewCutscene3D = false; // Original pre-3D overhead/2D sprite + spotlight handshake & split-screen boarding intro
-                        if (isCutscene && this.canvas3d) { this.canvas3d.hidden = true; }
-                        if (false) {
-                                // Handled in real-time Three.js 3D CHASE framing above (skip 2D split-screen & spotlights)
+                        const isMultiCutscene = isCutscene && this.isMultiOnlineMode();
+                        let drewCutscene3D = false; // Keep 1V1 pre-3D intro intact; run 3D 4-slot split screen & ceremony for 4P modes (2V2 & FFA)
+                        if (isMultiCutscene && this.renderer3d && this.renderer3d.available && typeof this.renderer3d.renderCutscene === 'function') {
+                                try {
+                                        const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+                                        const rDt = this._lastRenderTimeMs > 0 ? clamp((nowMs - this._lastRenderTimeMs) * 0.001, 0.001, 0.05) : 0.016;
+                                        this._lastRenderTimeMs = nowMs;
+                                        if (this.canvas3d) { this.canvas3d.hidden = false; }
+                                        drewCutscene3D = Boolean(this.renderer3d.renderCutscene(this, vw, vh, rDt, {
+                                                elapsed: this.cutsceneElapsed,
+                                                p: cutP,
+                                                splitB,
+                                                isQuick: this.cutsceneIsQuick,
+                                                inColdOpen,
+                                                inCrowdCut,
+                                                crowdCutU: this.cutsceneCrowdCutU || 0,
+                                                coldDur,
+                                        }));
+                                        if (drewCutscene3D) {
+                                                ctx.clearRect(0, 0, vw, vh);
+                                                if (splitB > 0.02 && !inColdOpen && !inCrowdCut && cutP < 0.855) {
+                                                        this.drawQuadSplitOverlay(ctx, vw, vh, splitB);
+                                                }
+                                        }
+                                } catch (err) {
+                                        console.warn('[DANGER] 4P 3D cutscene render warning:', err);
+                                        drewCutscene3D = false;
+                                }
+                        }
+                        if (isCutscene && !drewCutscene3D && this.canvas3d) { this.canvas3d.hidden = true; }
+                        if (drewCutscene3D) {
+                                // 4P 3D WebGL ceremony & 2x2 scissor split-screen rendered cleanly above
+                        } else if (isMultiCutscene && splitB > 0.01) {
+                                // 2D fallback 4-slot 2x2 quadrant clipping for 4P modes (P1 TL, P2 TR, P3 BL, P4 BR)
+                                if (this.canvas3d) { this.canvas3d.hidden = true; }
+                                const halfW = vw * 0.5, halfH = vh * 0.5;
+                                const poses = this.getCutsceneRig(bounds, cutP);
+                                const splitZoom = 1.52;
+                                const padX = Math.max(24, (vw - bounds.width) * 0.5), padY = Math.max(24, (vh - bounds.height) * 0.5);
+                                const clampQuadCam = (rx, ry, z) => {
+                                        const hvw = (halfW * 0.5) / z, hvh = (halfH * 0.5) / z;
+                                        const minX = bounds.left - padX + hvw, maxX = bounds.right + padX - hvw;
+                                        const minY = bounds.top - padY + hvh, maxY = bounds.bottom + padY - hvh;
+                                        return { x: minX <= maxX ? clamp(rx, minX, maxX) : bounds.centerX, y: minY <= maxY ? clamp(ry, minY, maxY) : bounds.centerY };
+                                };
+                                const quadRects = [
+                                        { x: 0, y: 0, w: halfW, h: halfH },
+                                        { x: halfW, y: 0, w: vw - halfW, h: halfH },
+                                        { x: 0, y: halfH, w: halfW, h: vh - halfH },
+                                        { x: halfW, y: halfH, w: vw - halfW, h: vh - halfH },
+                                ];
+                                for (let i = 0; i < 4; i++) {
+                                        const qr = quadRects[i];
+                                        const d = poses.sides[i] || poses.sides[0];
+                                        const rawX = d && d.car ? lerp(d.board.x, d.car.x, 0.55) : bounds.centerX;
+                                        const rawY = d && d.car ? lerp(d.board.y, d.car.y, 0.55) : bounds.centerY;
+                                        const target = clampQuadCam(rawX, rawY, splitZoom);
+                                        const ax = lerp(vw * 0.5, qr.x + qr.w * 0.5, splitB);
+                                        const ay = lerp(vh * 0.5, qr.y + qr.h * 0.5, splitB);
+                                        const fx = lerp(bounds.centerX, target.x, splitB);
+                                        const fy = lerp(bounds.centerY, target.y, splitB);
+                                        const z = lerp(1.0, splitZoom, splitB);
+                                        ctx.save();
+                                        ctx.beginPath(); ctx.rect(qr.x, qr.y, qr.w, qr.h); ctx.clip();
+                                        ctx.fillStyle = '#0d1117'; ctx.fillRect(qr.x, qr.y, qr.w, qr.h);
+                                        ctx.translate(ax, ay); ctx.scale(z, z); ctx.translate(-fx, -fy);
+                                        ctx.translate(shake.x, shake.y);
+                                        drawWorld();
+                                        ctx.restore();
+                                }
+                                this.drawQuadSplitOverlay(ctx, vw, vh, splitB);
                         } else if (isCutscene && splitB > 0.01) {
                                 if (this.canvas3d) { this.canvas3d.hidden = true; }
                                 const halfW = vw * 0.5;
@@ -25874,6 +25973,72 @@
                         ctx.fillRect(barX, 8, barW * frac, 4);
                         ctx.restore();
                 }
+                drawQuadSplitOverlay(ctx, vw, vh, splitB = 1) {
+                        const alpha = clamp(splitB, 0, 1);
+                        if (alpha <= 0.01) return;
+                        const halfW = Math.round(vw * 0.5);
+                        const halfH = Math.round(vh * 0.5);
+                        const isTwoVsTwo = this.onlineMatchMode === '2v2';
+                        const localSlot = this.getLocalOnlineSlot();
+                        const activeSet = new Set(this.getActiveSlots());
+                        const slotColors = {
+                                blue: '#2f81f7',
+                                cyan: isTwoVsTwo ? '#2f81f7' : '#22c55e',
+                                red: '#e5484d',
+                                orange: isTwoVsTwo ? '#e5484d' : '#eab308',
+                        };
+                        ctx.save();
+                        ctx.globalAlpha = alpha;
+                        ctx.shadowBlur = 0;
+                        // Clean matte charcoal-slate 2x2 cross divider + subtle inner hairline
+                        ctx.fillStyle = '#0d1117';
+                        ctx.fillRect(halfW - 2, 0, 4, vh);
+                        ctx.fillRect(0, halfH - 2, vw, 4);
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+                        ctx.fillRect(halfW - 0.5, 0, 1, vh);
+                        ctx.fillRect(0, halfH - 0.5, vw, 1);
+                        // Subtle outer matte frame
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(1, 1, vw - 2, vh - 2);
+
+                        // Compact corner labels tucked safely beside the center horizontal divider (zero overlap with top #hud)
+                        const quads = [
+                                { slot: 'blue', code: 'P1', team: 'BLUE', x: 14, y: halfH - 34 },
+                                { slot: 'cyan', code: 'P2', team: 'BLUE', x: halfW + 14, y: halfH - 34 },
+                                { slot: 'red', code: 'P3', team: 'RED', x: 14, y: halfH + 12 },
+                                { slot: 'orange', code: 'P4', team: 'RED', x: halfW + 14, y: halfH + 12 },
+                        ];
+                        for (const q of quads) {
+                                const isActive = activeSet.has(q.slot);
+                                const isYou = q.slot === localSlot;
+                                const accent = slotColors[q.slot] || '#58a6ff';
+                                const name = isActive ? this.getSlotLabel(q.slot) : 'OPEN';
+                                const cleanName = String(name || q.code).toUpperCase().slice(0, 12);
+                                const namePart = cleanName !== q.code ? ` · ${cleanName}` : '';
+                                const teamPart = isTwoVsTwo ? ` · ${q.team}` : '';
+                                const youPart = isYou ? ' · YOU' : '';
+                                const text = `${q.code}${namePart}${teamPart}${youPart}`;
+                                ctx.font = '700 11px "JetBrains Mono", Consolas, ui-monospace, monospace';
+                                const tw = Math.ceil(ctx.measureText(text).width) + 22;
+                                const th = 22;
+                                traceRoundedRect(ctx, q.x, q.y, tw, th, 6);
+                                ctx.fillStyle = isYou ? 'rgba(28, 35, 46, 0.92)' : 'rgba(22, 27, 34, 0.88)';
+                                ctx.fill();
+                                ctx.strokeStyle = isYou ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.12)';
+                                ctx.lineWidth = 1;
+                                ctx.stroke();
+                                // Crisp 3px left accent stripe
+                                ctx.fillStyle = accent;
+                                traceRoundedRect(ctx, q.x + 1, q.y + 3, 3, th - 6, 1.5);
+                                ctx.fill();
+                                ctx.fillStyle = isActive ? '#eef3f8' : '#8b949e';
+                                ctx.textAlign = 'left';
+                                ctx.textBaseline = 'middle';
+                                ctx.fillText(text, q.x + 11, q.y + th * 0.5 + 0.5);
+                        }
+                        ctx.restore();
+                }
                 getCutsceneRig(bounds, p) {
                         const gateX = bounds.centerX, gateY = bounds.top + 18;
                         const dangerTop = bounds.centerY - (this.dangerBox ? this.dangerBox.size * 0.5 : 80);
@@ -25884,8 +26049,78 @@
                         const ss = (t) => { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); };
                         const getBoard = (car) => {
                                 const perpA = car.headingAngle + Math.PI * 0.5;
-                                return { x: car.x + Math.cos(perpA) * boardOffset, y: car.y + Math.sin(perpA) * boardOffset };
+                                const bx1 = car.x + Math.cos(perpA) * boardOffset, by1 = car.y + Math.sin(perpA) * boardOffset;
+                                if (!this.isMultiOnlineMode()) return { x: bx1, y: by1 };
+                                const bx2 = car.x - Math.cos(perpA) * boardOffset, by2 = car.y - Math.sin(perpA) * boardOffset;
+                                const d1 = Math.hypot(bx1 - bounds.centerX, by1 - bounds.centerY);
+                                const d2 = Math.hypot(bx2 - bounds.centerX, by2 - bounds.centerY);
+                                return d1 <= d2 ? { x: bx1, y: by1 } : { x: bx2, y: by2 };
                         };
+                        if (this.isMultiOnlineMode()) {
+                                const isTwoVsTwo = this.onlineMatchMode === '2v2';
+                                const activeSlots = this.getActiveSlots();
+                                const activeSet = new Set(activeSlots);
+                                const metaBySlot = {};
+                                if (isTwoVsTwo) {
+                                        const blueRep = activeSet.has('blue') ? 'blue' : 'cyan';
+                                        const blueFlank = blueRep === 'blue' ? 'cyan' : 'blue';
+                                        const redRep = activeSet.has('red') ? 'red' : 'orange';
+                                        const redFlank = redRep === 'red' ? 'orange' : 'red';
+                                        metaBySlot[blueRep] = { role: 'rep', standbyX: refX - 36, standbyY: yMeet, xMeet: refX - 18.5, yMeet, gateOff: -24, facing: 1, rimSide: -1, claspCenter: { x: refX, y: yMeet } };
+                                        metaBySlot[blueFlank] = { role: 'flank', standbyX: refX - 66, standbyY: refY + 5, xMeet: refX - 66, yMeet: refY + 5, gateOff: -54, facing: 1, rimSide: -1, claspCenter: null };
+                                        metaBySlot[redRep] = { role: 'rep', standbyX: refX + 36, standbyY: yMeet, xMeet: refX + 18.5, yMeet, gateOff: 24, facing: -1, rimSide: 1, claspCenter: { x: refX, y: yMeet } };
+                                        metaBySlot[redFlank] = { role: 'flank', standbyX: refX + 66, standbyY: refY + 5, xMeet: refX + 66, yMeet: refY + 5, gateOff: 54, facing: -1, rimSide: 1, claspCenter: null };
+                                } else {
+                                        const pairs = this.getFfaCeremonyPairs(activeSlots);
+                                        const centers = pairs.length >= 2 && pairs[1].length >= 2
+                                                ? [{ x: refX - 58, y: yMeet + 6 }, { x: refX + 58, y: yMeet + 6 }]
+                                                : pairs.length >= 2
+                                                        ? [{ x: refX - 44, y: yMeet + 6 }, { x: refX + 46, y: yMeet + 6 }]
+                                                        : [{ x: refX, y: yMeet }];
+                                        const stdXs = pairs.length >= 2 && pairs[1].length >= 2
+                                                ? [[refX - 84, refX - 30], [refX + 30, refX + 84]]
+                                                : pairs.length >= 2
+                                                        ? [[refX - 70, refX - 18], [refX + 46]]
+                                                        : [[refX - 36, refX + 36]];
+                                        for (let pi = 0; pi < pairs.length; pi++) {
+                                                const pair = pairs[pi] || [];
+                                                const c = centers[pi] || { x: refX, y: yMeet };
+                                                const sx = stdXs[pi] || [c.x - 24, c.x + 24];
+                                                if (pair.length >= 2) {
+                                                        metaBySlot[pair[0]] = { role: 'rep', standbyX: sx[0], standbyY: refY + 5, xMeet: c.x - 18.5, yMeet: c.y, gateOff: sx[0] - refX, facing: 1, rimSide: -1, claspCenter: c };
+                                                        metaBySlot[pair[1]] = { role: 'rep', standbyX: sx[1], standbyY: refY + 5, xMeet: c.x + 18.5, yMeet: c.y, gateOff: sx[1] - refX, facing: -1, rimSide: 1, claspCenter: c };
+                                                } else if (pair.length === 1) {
+                                                        metaBySlot[pair[0]] = { role: 'flank', standbyX: c.x, standbyY: c.y, xMeet: c.x, yMeet: c.y, gateOff: c.x - refX, facing: -1, rimSide: 1, claspCenter: null };
+                                                }
+                                        }
+                                }
+                                const sides = ALL_ONLINE_SLOTS.map((slot) => {
+                                        const car = this.getCarBySlot(slot);
+                                        const m = metaBySlot[slot] || { role: 'none', standbyX: refX, standbyY: yMeet, xMeet: refX, yMeet, gateOff: 0, facing: 1, rimSide: -1, claspCenter: null };
+                                        const paintKey = this.getSlotPaintKey(slot);
+                                        const board = car ? getBoard(car) : { x: bounds.centerX, y: bounds.centerY };
+                                        return {
+                                                slot,
+                                                team: paintKey === 'red' ? 'red' : 'blue',
+                                                paintKey,
+                                                active: activeSet.has(slot),
+                                                car,
+                                                role: m.role,
+                                                standbyX: m.standbyX,
+                                                standbyY: m.standbyY,
+                                                xMeet: m.xMeet,
+                                                yMeet: m.yMeet,
+                                                gateOff: m.gateOff,
+                                                facing: m.facing,
+                                                rimSide: m.rimSide,
+                                                claspCenter: m.claspCenter,
+                                                board,
+                                                camX: board.x,
+                                                camY: board.y,
+                                        };
+                                });
+                                return { gateX, gateY, refX, refY, yMeet, carW, carL, sides, ss, isMulti: true };
+                        }
                         const sides = [
                                 { team: 'blue', car: this.blueCar, xMeet: refX - 18.5, yMeet, gateOff: -24, facing: 1, rimSide: -1, board: getBoard(this.blueCar), camX: refX - 18.5, camY: yMeet },
                                 { team: 'red', car: this.redCar, xMeet: refX + 18.5, yMeet, gateOff: 24, facing: -1, rimSide: 1, board: getBoard(this.redCar), camX: refX + 18.5, camY: yMeet },
@@ -26147,9 +26382,14 @@
                                 const ry = lerp(gateY + 8, refY, e);
                                 drawReferee3D(ctx, { x: refX, y: ry, phase: coldT * 4.2, scale: 1.05, signal: 0 });
                                 for (const d of sides) {
-                                        const dx = lerp(gateX + (d.team === 'blue' ? -28 : 28), refX + (d.team === 'blue' ? -22 : 22), e);
-                                        const dy = lerp(gateY + 18, yMeet, e);
-                                        drawDriver3D(ctx, { x: dx, y: dy, z: 0, team: d.team, driverId: d.team === 'blue' ? this.equippedDriverId : 'spark', pose: 'walk', phase: coldT * 4.2, scale: 1.02, facing: d.facing, rimSide: d.rimSide });
+                                        if (rig.isMulti && !d.active) continue;
+                                        const startX = rig.isMulti ? (gateX + d.gateOff) : (gateX + (d.team === 'blue' ? -28 : 28));
+                                        const endX = rig.isMulti ? d.standbyX : (refX + (d.team === 'blue' ? -22 : 22));
+                                        const endY = rig.isMulti ? d.standbyY : yMeet;
+                                        const dx = lerp(startX, endX, e);
+                                        const dy = lerp(gateY + 18, endY, e);
+                                        const drvId = (!rig.isMulti && d.team === 'blue') ? this.equippedDriverId : (rig.isMulti && d.slot === this.getLocalOnlineSlot() && this.onlineMatchMode !== '2v2' ? this.equippedDriverId : 'spark');
+                                        drawDriver3D(ctx, { x: dx, y: dy, z: 0, team: d.team, paintKey: d.paintKey || '', driverId: drvId, pose: 'walk', phase: coldT * 4.2, scale: 1.02, facing: d.facing, rimSide: d.rimSide });
                                 }
                                 return;
                         }
@@ -26211,29 +26451,32 @@
                                 }
                         };
                         const drawStepBoarding = (d, col, startP, reachP, openP, stepP, closeP, revEndP) => {
+                                if (rig.isMulti && !d.active) return;
+                                const drvId = (!rig.isMulti && d.team === 'blue') ? this.equippedDriverId : (rig.isMulti && d.slot === this.getLocalOnlineSlot() && this.onlineMatchMode !== '2v2' ? this.equippedDriverId : 'spark');
+                                const pk = d.paintKey || '';
                                 const inFace = d.car.x >= d.board.x ? 1 : -1;
                                 const seatX = d.car.x, seatY = d.car.y - 2;
                                 if (p < reachP) {
                                         const u = ss(clamp((p - startP) / Math.max(0.01, reachP - startP), 0, 1));
                                         this.drawMechanicalCanopy(ctx, d.car, col, carL, carW, 0, 1, 0);
-                                        drawDriver3D(ctx, { x: d.board.x, y: d.board.y, z: 0, team: d.team, driverId: d.team === 'blue' ? this.equippedDriverId : 'spark', pose: 'handshake', reach: u, phase: this.cutsceneElapsed * 2.6, scale: 1.0, facing: inFace, rimSide: d.rimSide });
+                                        drawDriver3D(ctx, { x: d.board.x, y: d.board.y, z: 0, team: d.team, paintKey: pk, driverId: drvId, pose: 'handshake', reach: u, phase: this.cutsceneElapsed * 2.6, scale: 1.0, facing: inFace, rimSide: d.rimSide });
                                 } else if (p < openP) {
                                         const u = ss(clamp((p - reachP) / Math.max(0.01, openP - reachP), 0, 1));
                                         this.drawMechanicalCanopy(ctx, d.car, col, carL, carW, u, 2, 0);
-                                        drawDriver3D(ctx, { x: d.board.x, y: d.board.y, z: 0, team: d.team, driverId: d.team === 'blue' ? this.equippedDriverId : 'spark', pose: 'idle', phase: this.cutsceneElapsed * 2.4, scale: 1.0, facing: inFace, rimSide: d.rimSide });
+                                        drawDriver3D(ctx, { x: d.board.x, y: d.board.y, z: 0, team: d.team, paintKey: pk, driverId: drvId, pose: 'idle', phase: this.cutsceneElapsed * 2.4, scale: 1.0, facing: inFace, rimSide: d.rimSide });
                                 } else if (p < stepP) {
                                         const u = clamp((p - openP) / Math.max(0.01, stepP - openP), 0, 1);
                                         this.drawMechanicalCanopy(ctx, d.car, col, carL, carW, 1, 2, 0);
                                         if (u < 0.7) {
                                                 const m = ss(u / 0.7);
-                                                drawDriver3D(ctx, { x: lerp(d.board.x, seatX, m), y: lerp(d.board.y, seatY, m), z: Math.sin(m * Math.PI) * 10, team: d.team, driverId: d.team === 'blue' ? this.equippedDriverId : 'spark', pose: 'crouch', phase: this.cutsceneElapsed * 4.5, scale: lerp(0.98, 0.66, m), facing: inFace, rimSide: d.rimSide });
+                                                drawDriver3D(ctx, { x: lerp(d.board.x, seatX, m), y: lerp(d.board.y, seatY, m), z: Math.sin(m * Math.PI) * 10, team: d.team, paintKey: pk, driverId: drvId, pose: 'crouch', phase: this.cutsceneElapsed * 4.5, scale: lerp(0.98, 0.66, m), facing: inFace, rimSide: d.rimSide });
                                         } else {
-                                                drawDriver3D(ctx, { x: seatX, y: seatY, z: 0, team: d.team, driverId: d.team === 'blue' ? this.equippedDriverId : 'spark', pose: 'idle', phase: this.cutsceneElapsed * 2.0, scale: 0.62, facing: inFace, rimSide: d.rimSide });
+                                                drawDriver3D(ctx, { x: seatX, y: seatY, z: 0, team: d.team, paintKey: pk, driverId: drvId, pose: 'idle', phase: this.cutsceneElapsed * 2.0, scale: 0.62, facing: inFace, rimSide: d.rimSide });
                                         }
                                 } else if (p < closeP) {
                                         const u = ss(clamp((p - stepP) / Math.max(0.01, closeP - stepP), 0, 1));
                                         ctx.save(); ctx.globalAlpha = clamp(1 - u * 1.15, 0, 1);
-                                        drawDriver3D(ctx, { x: seatX, y: seatY, z: 0, team: d.team, driverId: d.team === 'blue' ? this.equippedDriverId : 'spark', pose: 'idle', phase: this.cutsceneElapsed * 2.0, scale: 0.62, facing: inFace, rimSide: d.rimSide });
+                                        drawDriver3D(ctx, { x: seatX, y: seatY, z: 0, team: d.team, paintKey: pk, driverId: drvId, pose: 'idle', phase: this.cutsceneElapsed * 2.0, scale: 0.62, facing: inFace, rimSide: d.rimSide });
                                         ctx.restore();
                                         const flash = u >= 0.7 ? clamp((u - 0.7) / 0.3, 0, 1) : 0;
                                         this.drawMechanicalCanopy(ctx, d.car, col, carL, carW, 1 - u, u > 0.8 ? 3 : 2, flash);
@@ -26263,42 +26506,57 @@
                         const inClasp = hsU >= 0.22 && hsU <= 0.74;
                         const holdT = inClasp ? (hsU - 0.22) / 0.52 : 0;
                         const shakeY = inClasp ? Math.sin(holdT * Math.PI * 6) * 1.25 * Math.sin(holdT * Math.PI) : 0;
+                        const claspPoints = [];
                         for (const d of sides) {
-                                const col = d.team === 'blue' ? '#00e5ff' : '#ff2a55';
+                                if (rig.isMulti && !d.active) continue;
+                                const col = (d.car && d.car.palette && d.car.palette.neon) || (d.team === 'blue' ? '#00e5ff' : '#ff2a55');
+                                const pk = d.paintKey || '';
+                                const drvId = (!rig.isMulti && d.team === 'blue') ? this.equippedDriverId : (rig.isMulti && d.slot === this.getLocalOnlineSlot() && this.onlineMatchMode !== '2v2' ? this.equippedDriverId : 'spark');
+                                const isRep = !rig.isMulti || d.role === 'rep';
                                 if (p < 0.17) {
                                         const fromCold = (this.cutsceneColdDur || 0) > 0;
-                                        const sx = fromCold ? refX + (d.team === 'blue' ? -22 : 22) : gateX + d.gateOff;
-                                        const sy = fromCold ? d.yMeet : gateY + 14;
+                                        const sx = fromCold ? (rig.isMulti ? d.standbyX : (refX + (d.team === 'blue' ? -22 : 22))) : (gateX + d.gateOff);
+                                        const sy = fromCold ? (rig.isMulti ? d.standbyY : d.yMeet) : (gateY + 14);
                                         if (p < 0.125) {
                                                 const e = ss(clamp(p / 0.125, 0, 1));
                                                 const damp = 1 - ss(clamp((p - 0.08) / 0.045, 0, 1));
-                                                drawDriver3D(ctx, { x: lerp(sx, d.xMeet, e), y: lerp(sy, d.yMeet, e), z: 0, team: d.team, driverId: d.team === 'blue' ? this.equippedDriverId : 'spark', pose: damp > 0.15 ? 'walk' : 'idle', phase: this.cutsceneElapsed * 4.4 * damp, scale: 1.0, facing: d.facing, rimSide: d.rimSide });
+                                                drawDriver3D(ctx, { x: lerp(sx, d.xMeet, e), y: lerp(sy, d.yMeet, e), z: 0, team: d.team, paintKey: pk, driverId: drvId, pose: damp > 0.15 ? 'walk' : 'idle', phase: this.cutsceneElapsed * 4.4 * damp, scale: 1.0, facing: d.facing, rimSide: d.rimSide });
                                         } else {
-                                                // Smoothly locked onto center handshake mark with zero residual arm-swing/flail
-                                                drawDriver3D(ctx, { x: d.xMeet, y: d.yMeet, z: 0, team: d.team, driverId: d.team === 'blue' ? this.equippedDriverId : 'spark', pose: 'idle', phase: 0, scale: 1.02, facing: d.facing, rimSide: d.rimSide });
+                                                // Smoothly locked onto handshake mark with zero residual arm-swing/flail
+                                                drawDriver3D(ctx, { x: d.xMeet, y: d.yMeet, z: 0, team: d.team, paintKey: pk, driverId: drvId, pose: 'idle', phase: 0, scale: 1.02, facing: d.facing, rimSide: d.rimSide });
                                         }
                                 } else if (p < 0.375) {
-                                        const reach = hsU < 0.22 ? ss(hsU / 0.22) : hsU <= 0.74 ? 1 : 1 - ss((hsU - 0.74) / 0.26);
-                                        drawDriver3D(ctx, { x: d.xMeet, y: d.yMeet + shakeY, z: 0, team: d.team, driverId: d.team === 'blue' ? this.equippedDriverId : 'spark', pose: 'handshake', reach, phase: hsPh, scale: 1.02, facing: d.facing, rimSide: d.rimSide });
+                                        if (isRep) {
+                                                const reach = hsU < 0.22 ? ss(hsU / 0.22) : hsU <= 0.74 ? 1 : 1 - ss((hsU - 0.74) / 0.26);
+                                                drawDriver3D(ctx, { x: d.xMeet, y: d.yMeet + shakeY, z: 0, team: d.team, paintKey: pk, driverId: drvId, pose: 'handshake', reach, phase: hsPh, scale: 1.02, facing: d.facing, rimSide: d.rimSide });
+                                                if (rig.isMulti && d.claspCenter && !claspPoints.some((cp) => Math.hypot(cp.x - d.claspCenter.x, cp.y - d.claspCenter.y) < 4)) {
+                                                        claspPoints.push(d.claspCenter);
+                                                }
+                                        } else {
+                                                drawDriver3D(ctx, { x: d.xMeet, y: d.yMeet, z: 0, team: d.team, paintKey: pk, driverId: drvId, pose: inClasp ? 'celebrate' : 'idle', phase: this.cutsceneElapsed * 2.2, scale: 1.0, facing: d.facing, rimSide: d.rimSide });
+                                        }
                                 } else if (p < 0.545) {
                                         const e = ss((p - 0.375) / 0.17);
                                         const fx = d.board.x >= d.xMeet ? 1 : -1;
-                                        drawDriver3D(ctx, { x: lerp(d.xMeet, d.board.x, e), y: lerp(d.yMeet, d.board.y, e), z: 0, team: d.team, driverId: d.team === 'blue' ? this.equippedDriverId : 'spark', pose: 'walk', phase: this.cutsceneElapsed * 5.8, scale: 1.0, facing: fx, rimSide: d.rimSide });
+                                        drawDriver3D(ctx, { x: lerp(d.xMeet, d.board.x, e), y: lerp(d.yMeet, d.board.y, e), z: 0, team: d.team, paintKey: pk, driverId: drvId, pose: 'walk', phase: this.cutsceneElapsed * 5.8, scale: 1.0, facing: fx, rimSide: d.rimSide });
                                 } else {
                                         drawStepBoarding(d, col, 0.545, 0.585, 0.643, 0.718, 0.773, 0.886);
                                 }
                         }
                         if (inClasp) {
-                                const cx = refX, cy = yMeet + shakeY - (Math.sin(hsPh) * 0.8 + 2.5) * 1.02;
+                                const drawPoints = rig.isMulti && claspPoints.length > 0 ? claspPoints : [{ x: refX, y: yMeet }];
                                 const sp = clamp(holdT < 0.3 ? Math.sin((holdT / 0.3) * Math.PI) : 0.25 + 0.2 * Math.sin(holdT * Math.PI * 6), 0, 1);
-                                ctx.save(); ctx.translate(cx, cy);
-                                const gg = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 9 + sp * 6);
-                                gg.addColorStop(0, `rgba(255,252,225,${(0.95 * sp).toFixed(2)})`); gg.addColorStop(0.45, `rgba(255,214,102,${(0.6 * sp).toFixed(2)})`); gg.addColorStop(1, 'rgba(0,0,0,0)');
-                                ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 0, 9 + sp * 6, 0, Math.PI * 2); ctx.fill();
-                                const ray = 3.5 + sp * 5.2;
-                                ctx.strokeStyle = `rgba(255,255,255,${(0.88 * sp).toFixed(2)})`; ctx.lineWidth = 1.25; ctx.lineCap = 'round';
-                                ctx.beginPath(); ctx.moveTo(-ray, 0); ctx.lineTo(ray, 0); ctx.moveTo(0, -ray); ctx.lineTo(0, ray); ctx.stroke();
-                                ctx.restore();
+                                for (const pt of drawPoints) {
+                                        const cx = pt.x, cy = pt.y + shakeY - (Math.sin(hsPh) * 0.8 + 2.5) * 1.02;
+                                        ctx.save(); ctx.translate(cx, cy);
+                                        const gg = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 9 + sp * 6);
+                                        gg.addColorStop(0, `rgba(255,252,225,${(0.95 * sp).toFixed(2)})`); gg.addColorStop(0.45, `rgba(255,214,102,${(0.6 * sp).toFixed(2)})`); gg.addColorStop(1, 'rgba(0,0,0,0)');
+                                        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 0, 9 + sp * 6, 0, Math.PI * 2); ctx.fill();
+                                        const ray = 3.5 + sp * 5.2;
+                                        ctx.strokeStyle = `rgba(255,255,255,${(0.88 * sp).toFixed(2)})`; ctx.lineWidth = 1.25; ctx.lineCap = 'round';
+                                        ctx.beginPath(); ctx.moveTo(-ray, 0); ctx.lineTo(ray, 0); ctx.moveTo(0, -ray); ctx.lineTo(0, ray); ctx.stroke();
+                                        ctx.restore();
+                                }
                         }
                 }
                 drawCameraman3D(ctx, opts = {}) {
@@ -26502,6 +26760,7 @@
                         ctx.restore();
                 }
                 drawCutsceneSkipHint(ctx) {
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) return; // Skip is blocked during Online intro/countdown
                         const bounds = this.arena.bounds;
                         const x = bounds.centerX, y = bounds.bottom - 22;
                         ctx.save();

@@ -3793,6 +3793,10 @@
       if (this.cutsceneGroup && this.cutsceneGroup.visible) {
         this.cutsceneGroup.visible = false;
         this.camState.settleTimer = Math.max(this.camState.settleTimer || 0, 0.45);
+        if (this.renderer && typeof this.renderer.setScissorTest === 'function') {
+          this.renderer.setScissorTest(false);
+          this.renderer.setViewport(0, 0, vw, vh);
+        }
       }
       if (this.victoryGroup && this.victoryGroup.visible) {
         this.victoryGroup.visible = false;
@@ -4666,16 +4670,60 @@
       };
     }
 
+    _applySlotDriverAppearance(actor, paintKey, driverMeta = null) {
+      if (!actor || !actor.mats) return;
+      const pk = String(paintKey || 'blue').toLowerCase();
+      if (pk === 'red') {
+        this._applyDriverAppearance(actor, null, true);
+        return;
+      }
+      if (pk === 'blue' && driverMeta) {
+        this._applyDriverAppearance(actor, driverMeta, false);
+        return;
+      }
+      const m = actor.mats;
+      const sig = `slot_${pk}`;
+      if (actor._driverSig === sig) return;
+      actor._driverSig = sig;
+      const presets = {
+        blue: { suit: 0x1b6ef3, pants: 0x0a2559, accent: 0x38bdf8, panel: 0xf0f7ff, helm: 0x14387a, brow: 0x93c5fd, visor: 0x00d8f5, crest: 0x38bdf8 },
+        cyan: { suit: 0x0891b2, pants: 0x083344, accent: 0x22d3ee, panel: 0xecfeff, helm: 0x155e75, brow: 0xa5f3fc, visor: 0x38f2ff, crest: 0x22d3ee },
+        green: { suit: 0x16a34a, pants: 0x052e16, accent: 0x4ade80, panel: 0xf0fdf4, helm: 0x14532d, brow: 0xbbf7d0, visor: 0x4ade80, crest: 0x4ade80 },
+        orange: { suit: 0xea580c, pants: 0x431407, accent: 0xff9f1c, panel: 0xfff7ed, helm: 0x7c2d12, brow: 0xfed7aa, visor: 0xff9f1c, crest: 0xff9f1c },
+        yellow: { suit: 0xca8a04, pants: 0x2e1a03, accent: 0xfde047, panel: 0xfefce8, helm: 0x713f12, brow: 0xfef08a, visor: 0xfacc15, crest: 0xfde047 },
+      };
+      const pal = presets[pk] || presets.blue;
+      if (m.suitMat) m.suitMat.color.setHex(pal.suit);
+      if (m.pantsMat) m.pantsMat.color.setHex(pal.pants);
+      if (m.accentMat) m.accentMat.color.setHex(pal.accent);
+      if (m.panelMat) m.panelMat.color.setHex(pal.panel);
+      if (m.helmMat) m.helmMat.color.setHex(pal.helm);
+      if (m.browMat) m.browMat.color.setHex(pal.brow);
+      if (m.visorMat) {
+        m.visorMat.color.setHex(0x090c14);
+        if (m.visorMat.emissive) {
+          m.visorMat.emissive.setHex(pal.visor);
+          m.visorMat.emissiveIntensity = 0.28;
+        }
+      }
+      if (m.crestMat) m.crestMat.color.setHex(pal.crest);
+      if (actor.crownRing) actor.crownRing.visible = false;
+    }
+
     _ensureCutsceneActors() {
       if (this.cutsceneActors) return this.cutsceneActors;
       this.cutsceneActors = {
         blue: this._buildCharacter3D('blue'),
+        cyan: this._buildCharacter3D('blue'),
         red: this._buildCharacter3D('red'),
+        orange: this._buildCharacter3D('red'),
         ref: this._buildCharacter3D('ref'),
         cam: this._buildCharacter3D('cam'),
       };
       this.cutsceneGroup.add(this.cutsceneActors.blue.root);
+      this.cutsceneGroup.add(this.cutsceneActors.cyan.root);
       this.cutsceneGroup.add(this.cutsceneActors.red.root);
+      this.cutsceneGroup.add(this.cutsceneActors.orange.root);
       this.cutsceneGroup.add(this.cutsceneActors.ref.root);
       this.cutsceneGroup.add(this.cutsceneActors.cam.root);
       this._initVictoryFxPool();
@@ -5160,11 +5208,555 @@
       return { ok: true, flashAlpha };
     }
 
-    renderCutscene(_game, _vw, _vh, _dt, _cutState) {
-      // Disabled: classic overhead/2D sprite + spotlight handshake & round-start intro are used instead
-      if (this.cutsceneGroup) this.cutsceneGroup.visible = false;
-      if (this.victoryGroup) this.victoryGroup.visible = false;
-      return false;
+    renderCutscene(game, vw, vh, dt, cutState) {
+      // Keep 1V1 / AI / Local 2P pre-3D intro completely intact; render 3D 4-slot split screen & ceremony for 4P modes (2V2 & FFA)
+      if (!game || typeof game.isMultiOnlineMode !== 'function' || !game.isMultiOnlineMode()) {
+        if (this.cutsceneGroup) this.cutsceneGroup.visible = false;
+        if (this.victoryGroup) this.victoryGroup.visible = false;
+        return false;
+      }
+      return this._renderMulti4PCutscene(game, vw, vh, dt, cutState);
+    }
+
+    _computeMultiCeremonyLayout(game, b, dSize) {
+      const hs = this._getHandshakeSpec();
+      const mode = (game && game.onlineMatchMode === '2v2') ? '2v2' : 'ffa';
+      const activeSlots = (game && typeof game.getActiveSlots === 'function')
+        ? game.getActiveSlots()
+        : ALL_KART_SLOTS.slice();
+      const activeSet = new Set(activeSlots);
+      // Fixed clear anchor for Referee in the open north apron (clear of both north wall and center danger pit)
+      const zRef = clamp(-dSize * 0.5 - 86, -b.height * 0.36, -86);
+      const zMeet = zRef + 28;
+      const zGate = -b.height * 0.44;
+      const slots = {};
+
+      if (mode === '2v2') {
+        const blueActive = ['blue', 'cyan'].filter((s) => activeSet.has(s));
+        const redActive = ['red', 'orange'].filter((s) => activeSet.has(s));
+        const blueRep = blueActive[0] || 'blue';
+        const blueFlank = blueActive[1] || (blueRep === 'blue' ? 'cyan' : 'blue');
+        const redRep = redActive[0] || 'red';
+        const redFlank = redActive[1] || (redRep === 'red' ? 'orange' : 'red');
+
+        slots[blueRep] = {
+          active: activeSet.has(blueRep),
+          role: 'rep',
+          side: 'left',
+          gateX: -24, gateZ: zGate,
+          standbyX: -38, standbyZ: zMeet - 4,
+          meetX: -hs.halfSepX, meetZ: zMeet - hs.sideOffsetZ,
+          faceYaw: 0,
+          standbyYaw: -0.15,
+        };
+        slots[blueFlank] = {
+          active: activeSet.has(blueFlank),
+          role: 'flank',
+          side: 'left',
+          gateX: -54, gateZ: zGate - 10,
+          standbyX: -66, standbyZ: zRef + 8,
+          meetX: -66, meetZ: zRef + 8,
+          faceYaw: -0.38,
+          standbyYaw: -0.38,
+        };
+        slots[redRep] = {
+          active: activeSet.has(redRep),
+          role: 'rep',
+          side: 'right',
+          gateX: 24, gateZ: zGate,
+          standbyX: 38, standbyZ: zMeet + 4,
+          meetX: hs.halfSepX, meetZ: zMeet + hs.sideOffsetZ,
+          faceYaw: Math.PI,
+          standbyYaw: Math.PI + 0.15,
+        };
+        slots[redFlank] = {
+          active: activeSet.has(redFlank),
+          role: 'flank',
+          side: 'right',
+          gateX: 54, gateZ: zGate - 10,
+          standbyX: 66, standbyZ: zRef + 8,
+          meetX: 66, meetZ: zRef + 8,
+          faceYaw: Math.PI + 0.38,
+          standbyYaw: Math.PI + 0.38,
+        };
+        return { mode, ref: { x: 0, z: zRef, gateZ: zGate - 8 }, zMeet, hs, slots, pairs: [[blueRep, redRep]] };
+      }
+
+      // FFA (SOLO): all 4 players spawn in distinct non-overlapping slots around Referee;
+      // Pair 1 shakes cleanly on Side A (front-left) and Pair 2 shakes cleanly on Side B (front-right).
+      const pairs = (game && typeof game.getFfaCeremonyPairs === 'function')
+        ? game.getFfaCeremonyPairs(activeSlots)
+        : (activeSlots.length >= 4
+          ? [[activeSlots[0], activeSlots[1]], [activeSlots[2], activeSlots[3]]]
+          : activeSlots.length === 3
+            ? [[activeSlots[0], activeSlots[1]], [activeSlots[2]]]
+            : [[activeSlots[0] || 'blue', activeSlots[1] || 'red']]);
+
+      const pairCenters = pairs.length >= 2 && pairs[1].length >= 2
+        ? [{ cx: -54, cz: zMeet + 4 }, { cx: 54, cz: zMeet + 4 }]
+        : pairs.length >= 2
+          ? [{ cx: -42, cz: zMeet + 4 }, { cx: 46, cz: zMeet + 4 }]
+          : [{ cx: 0, cz: zMeet }];
+
+      const standbyXMap = pairs.length >= 2 && pairs[1].length >= 2
+        ? [[-82, -28], [28, 82]]
+        : pairs.length >= 2
+          ? [[-68, -18], [46]]
+          : [[-36, 36]];
+
+      for (let pi = 0; pi < pairs.length; pi++) {
+        const pair = pairs[pi] || [];
+        const center = pairCenters[pi] || { cx: 0, cz: zMeet };
+        const sxs = standbyXMap[pi] || [center.cx - 24, center.cx + 24];
+        if (pair.length >= 2) {
+          const leftSlot = pair[0];
+          const rightSlot = pair[1];
+          slots[leftSlot] = {
+            active: activeSet.has(leftSlot),
+            role: 'rep',
+            pairIndex: pi,
+            side: 'left',
+            gateX: sxs[0], gateZ: zGate,
+            standbyX: sxs[0], standbyZ: zRef + 4,
+            meetX: center.cx - hs.halfSepX, meetZ: center.cz - hs.sideOffsetZ,
+            faceYaw: 0,
+            standbyYaw: -0.25,
+          };
+          slots[rightSlot] = {
+            active: activeSet.has(rightSlot),
+            role: 'rep',
+            pairIndex: pi,
+            side: 'right',
+            gateX: sxs[1], gateZ: zGate,
+            standbyX: sxs[1], standbyZ: zRef + 6,
+            meetX: center.cx + hs.halfSepX, meetZ: center.cz + hs.sideOffsetZ,
+            faceYaw: Math.PI,
+            standbyYaw: Math.PI + 0.25,
+          };
+        } else if (pair.length === 1) {
+          const soloSlot = pair[0];
+          slots[soloSlot] = {
+            active: activeSet.has(soloSlot),
+            role: 'flank',
+            pairIndex: pi,
+            side: 'right',
+            gateX: sxs[0], gateZ: zGate,
+            standbyX: center.cx, standbyZ: center.cz,
+            meetX: center.cx, meetZ: center.cz,
+            faceYaw: -Math.PI * 0.5,
+            standbyYaw: -Math.PI * 0.5,
+          };
+        }
+      }
+      for (const s of ALL_KART_SLOTS) {
+        if (!slots[s]) {
+          slots[s] = { active: false, role: 'none', gateX: 0, gateZ: zGate, standbyX: 0, standbyZ: zRef, meetX: 0, meetZ: zMeet, faceYaw: 0, standbyYaw: 0 };
+        }
+      }
+      return { mode, ref: { x: 0, z: zRef, gateZ: zGate - 8 }, zMeet, hs, slots, pairs };
+    }
+
+    _renderMulti4PCutscene(game, vw, vh, dt, cutState) {
+      if (!this.available || !game || !game.arena || !game.arena.bounds || !cutState) return false;
+      const THREE = this.THREE;
+      const safeDt = clamp(dt || 0.016, 0.001, 0.05);
+      const b = game.arena.bounds;
+      this.lastBounds = b;
+      if (this.vw !== vw || this.vh !== vh) this.handleResize(vw, vh);
+
+      const bKey = `${Math.round(b.width)}x${Math.round(b.height)}`;
+      const resolvedMapId = resolveMapId(game.arena.mapId);
+      if (this.currentMapId !== resolvedMapId || this.currentBoundsKey !== bKey) {
+        this._rebuildArena(game.arena);
+      }
+
+      // Live arena hazard basin & crowd atmosphere during 4P intro
+      const dShape = (game.arena.mapConfig && game.arena.mapConfig.dangerShape) || 'rect';
+      this._ensureDangerZone(dShape, false);
+      const rawDSize = game.dangerBox ? game.dangerBox.size : 100;
+      const dSize = Number.isFinite(rawDSize) ? clamp(rawDSize, 4, 1600) : 100;
+      this.dangerGroup.scale.set(dSize, 1, dSize);
+      const time = cutState.elapsed || 0;
+      if (this.dangerBadge) this.dangerBadge.visible = false;
+      if (this.dangerTopTex) { this.dangerTopTex.offset.x = (time * 0.035) % 1; this.dangerTopTex.offset.y = (time * 0.025) % 1; }
+      if (this.lavaFallTex) this.lavaFallTex.offset.y = (time * 0.92) % 1;
+      this._updateMapParticles3D(safeDt, time);
+      this._updateCornerTorches(game, time, Boolean(cutState.inCrowdCut) ? 1.75 : 1.15);
+      this._crowdAnimAccum = (this._crowdAnimAccum || 0) + safeDt;
+      this._updateStadiumCrowd3D(time, false, Boolean(cutState.inCrowdCut) ? 1.55 : 1.15);
+
+      // Hide combat pools during pre-match ceremony
+      for (const p of this.pickupPool) p.group.visible = false;
+      for (const r of this.rocketPool) { r.group.visible = false; if (r.ribbonMesh) r.ribbonMesh.visible = false; }
+      for (const m of this.bombPool) m.group.visible = false;
+      for (const e of this.empPool) e.mesh.visible = false;
+      for (const o of this.oilPool) o.group.visible = false;
+      for (const br of this.burstPool) br.mesh.visible = false;
+      for (const fx of this.fxPool) fx.mesh.visible = false;
+      for (const tr of Object.values(this.trails || {})) { tr.mesh.visible = false; tr.coreLine.visible = false; }
+
+      const isTwoVsTwo = game.onlineMatchMode === '2v2';
+      const activeSlots = (typeof game.getActiveSlots === 'function') ? game.getActiveSlots() : ALL_KART_SLOTS.slice();
+      const activeSet = new Set(activeSlots);
+      const localSlot = (typeof game.getLocalOnlineSlot === 'function') ? game.getLocalOnlineSlot() : 'blue';
+      const getSpec = typeof this.opts.getKart3DSpec === 'function' ? this.opts.getKart3DSpec : (id) => ({ id });
+
+      const paintForSlot = (slot) => {
+        if (isTwoVsTwo) return (slot === 'blue' || slot === 'cyan') ? 'blue' : 'red';
+        if (slot === 'cyan') return 'green';
+        if (slot === 'orange') return 'yellow';
+        return slot === 'red' ? 'red' : 'blue';
+      };
+
+      // Sync all 4 karts on their spawn corners with strict 2v2 / FFA colors
+      for (const slot of ALL_KART_SLOTS) {
+        const car = typeof game.getCarBySlot === 'function' ? game.getCarBySlot(slot) : null;
+        const paintKey = paintForSlot(slot);
+        const km = this._ensureKart(slot, car && car.kartId, getSpec(car && car.kartId), paintKey);
+        const paint = km.paint || KART_PAINT_TABLE[paintKey] || KART_PAINT_TABLE.blue;
+        const showKart = Boolean(car && activeSet.has(slot));
+        km.group.visible = showKart;
+        if (showKart) {
+          km.group.position.set(car.x - b.centerX, 0, car.y - b.centerY);
+          km.group.rotation.y = -car.headingAngle;
+          km.bodyGroup.rotation.x = 0;
+          km.bodyGroup.position.y = 0;
+          const useCustomDriver = !isTwoVsTwo && slot === localSlot;
+          this._applyDriverToKart(km, useCustomDriver ? this._getDriverMeta(car && car.driverId) : null, isTwoVsTwo ? (paintKey === 'red') : (!useCustomDriver && slot === 'red'), paint);
+          if (km.shieldGroup) km.shieldGroup.visible = false;
+          if (km.stunRing) km.stunRing.visible = false;
+          if (km.skidArc) km.skidArc.visible = false;
+          for (const cl of this.ghostClones[slot] || []) cl.group.visible = false;
+        }
+      }
+
+      const actors = this._ensureCutsceneActors();
+      this.victoryGroup.visible = false;
+      this.cutsceneGroup.visible = true;
+      for (const k of ['blue', 'cyan', 'red', 'orange', 'ref']) {
+        if (actors[k] && actors[k].root.parent !== this.cutsceneGroup) this.cutsceneGroup.add(actors[k].root);
+        this._resetActorPose(actors[k]);
+        if (actors[k]) actors[k].root.visible = false;
+      }
+      if (actors.cam) actors.cam.root.visible = false;
+
+      // Apply strict 2v2 / FFA driver appearance to all 4 cutscene driver actors
+      for (const slot of ALL_KART_SLOTS) {
+        const car = typeof game.getCarBySlot === 'function' ? game.getCarBySlot(slot) : null;
+        const paintKey = paintForSlot(slot);
+        const useCustomDriver = !isTwoVsTwo && slot === localSlot && paintKey === 'blue';
+        this._applySlotDriverAppearance(actors[slot], paintKey, useCustomDriver ? this._getDriverMeta(car && car.driverId || game.equippedDriverId) : null);
+      }
+
+      const ss = (v) => { const c = clamp(v, 0, 1); return c * c * (3 - 2 * c); };
+      const layout = this._computeMultiCeremonyLayout(game, b, dSize);
+      const p = clamp(cutState.p || 0, 0, 1);
+      const splitB = clamp(cutState.splitB || 0, 0, 1);
+      const isQuick = Boolean(cutState.isQuick);
+      const inColdOpen = Boolean(cutState.inColdOpen);
+      const inCrowdCut = Boolean(cutState.inCrowdCut);
+      const bp = isQuick ? clamp(p / 0.72, 0, 1) : clamp((p - 0.375) / 0.425, 0, 1);
+      const isRev = isQuick ? p >= 0.558 : p >= 0.788;
+
+      const tPos = this._scratchPos || (this._scratchPos = new THREE.Vector3());
+      const tLook = this._scratchLook || (this._scratchLook = new THREE.Vector3());
+      let tFov = 50;
+
+      // Ensure full viewport before any non-split pass
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0, 0, vw, vh);
+      this.camera.aspect = Math.max(0.4, vw / Math.max(1, vh));
+
+      if (!isQuick && (inColdOpen || p < 0.375)) {
+        // ACT 1: Clean Non-Overlapping Handshake Ceremony (2V2 Team Reps or FFA Dual Simultaneous Pairs)
+        const hs = layout.hs;
+        const walkU = inColdOpen ? ss(time / Math.max(0.1, cutState.coldDur || 2.0)) : 1.0;
+        const stride = inColdOpen ? Math.sin(time * 12) * 0.52 * (1 - Math.max(0, walkU - 0.85) / 0.15) : 0;
+
+        // Referee centered at fixed anchor (0, 0, zRef)
+        actors.ref.root.visible = true;
+        actors.ref.root.position.set(layout.ref.x, 0, lerp(layout.ref.gateZ, layout.ref.z, walkU));
+        actors.ref.root.rotation.y = -Math.PI * 0.5;
+        actors.ref.leftLeg.rotation.z = stride; actors.ref.rightLeg.rotation.z = -stride;
+        if (actors.ref.leftKnee) actors.ref.leftKnee.rotation.z = -Math.max(0, stride) * 0.65;
+        if (actors.ref.rightKnee) actors.ref.rightKnee.rotation.z = -Math.max(0, -stride) * 0.65;
+        actors.ref.leftArm.rotation.z = -stride * 0.65; actors.ref.rightArm.rotation.z = stride * 0.65;
+
+        const stepU = !inColdOpen ? ss(clamp((p - 0.04) / 0.12, 0, 1)) : 0;
+        const hsU = !inColdOpen ? ss(clamp((p - 0.13) / 0.08, 0, 1)) * (1 - ss(clamp((p - 0.32) / 0.05, 0, 1)) * 0.45) : 0;
+        const inClasp = !inColdOpen && p >= 0.19 && p < 0.33;
+        const hsWave = inClasp ? Math.sin((p - 0.19) * 84) * 0.22 : 0;
+        const nod = inClasp ? Math.sin((p - 0.19) * 42) * 0.12 : 0;
+        const stepStride = (!inColdOpen && stepU > 0.02 && stepU < 0.96) ? Math.sin(time * 16) * 0.46 * Math.sin(stepU * Math.PI) : 0;
+
+        if (!inColdOpen && p >= 0.12) {
+          // Referee initiates & observes ceremony cleanly from center anchor
+          actors.ref.rightArm.rotation.z = 1.25 * (1 - ss(clamp((p - 0.29) / 0.06, 0, 1)) * 0.72);
+          if (actors.ref.leftElbow && p < 0.24) {
+            actors.ref.leftArm.rotation.z = 1.08;
+            actors.ref.leftElbow.rotation.z = 1.28;
+          }
+        }
+
+        for (const slot of ALL_KART_SLOTS) {
+          const info = layout.slots[slot];
+          const a = actors[slot];
+          const km = this.karts[slot];
+          if (km) {
+            if (km.helmetGroup) km.helmetGroup.visible = false;
+            if (km.canopyPivot) km.canopyPivot.rotation.x = 0;
+            if (km.doorLeftPivot) km.doorLeftPivot.rotation.y = 0;
+            if (km.doorRightPivot) km.doorRightPivot.rotation.y = 0;
+            for (const fl of km.flames || []) { fl.mesh.scale.set(0.45, 1, 1); fl.mat.opacity = 0.4; }
+          }
+          if (!a || !info || !info.active) continue;
+          a.root.visible = true;
+          if (inColdOpen) {
+            a.root.position.set(lerp(info.gateX, info.standbyX, walkU), 0, lerp(info.gateZ, info.standbyZ, walkU));
+            a.root.rotation.y = lerp(-Math.PI * 0.5, info.standbyYaw, ss((walkU - 0.58) / 0.42));
+            a.leftLeg.rotation.z = stride; a.rightLeg.rotation.z = -stride;
+            if (a.leftKnee) a.leftKnee.rotation.z = -Math.max(0, stride) * 0.65;
+            if (a.rightKnee) a.rightKnee.rotation.z = -Math.max(0, -stride) * 0.65;
+            a.leftArm.rotation.z = -stride * 0.65; a.rightArm.rotation.z = stride * 0.65;
+          } else if (info.role === 'rep') {
+            // Rep steps forward cleanly to exact arm-reach mark and performs non-overlapping handshake
+            a.root.position.set(lerp(info.standbyX, info.meetX, stepU), 0, lerp(info.standbyZ, info.meetZ, stepU));
+            a.root.rotation.y = lerp(info.standbyYaw, info.faceYaw, stepU);
+            a.body.rotation.z = -hs.lean * hsU;
+            a.leftLeg.rotation.z = stepStride; a.rightLeg.rotation.z = -stepStride;
+            if (a.leftKnee) a.leftKnee.rotation.z = -Math.max(0, stepStride) * 0.65;
+            if (a.rightKnee) a.rightKnee.rotation.z = -Math.max(0, -stepStride) * 0.65;
+            a.leftArm.rotation.z = -stepStride * 0.5;
+            a.rightArm.rotation.set(-hs.armInward * hsU, 0, hs.shAng * hsU);
+            if (a.rightElbow) a.rightElbow.rotation.z = hs.elAng * hsU + hsWave;
+            a.head.rotation.z = nod;
+          } else {
+            // Non-rep flank teammates (2v2 P2/P4 or 3P FFA solo) stand cleanly clear & cheer
+            a.root.position.set(info.standbyX, 0, info.standbyZ);
+            a.root.rotation.y = info.faceYaw;
+            const cheerPulse = inClasp ? (0.4 + 0.3 * Math.sin(time * 12 + (info.side === 'left' ? 0 : 1.5))) : 0.12;
+            a.body.position.y = 10.6 + (inClasp ? Math.abs(Math.sin(time * 8)) * 0.65 : 0);
+            a.leftArm.rotation.z = 0.65 * cheerPulse;
+            a.rightArm.rotation.z = 0.95 * cheerPulse;
+            if (a.rightElbow) a.rightElbow.rotation.z = 0.45 * cheerPulse;
+            a.head.rotation.z = inClasp ? Math.sin(time * 6) * 0.08 : 0;
+          }
+        }
+
+        // Wide 3/4 ceremony camera cleanly framing Referee + all 4 drivers (zero clipped flanks)
+        const orbit = inColdOpen ? lerp(-0.18, 0.06, walkU) : Math.sin(p * 6.2) * 0.14;
+        const dist = inColdOpen ? lerp(178, 152, walkU) : lerp(152, 134, stepU);
+        const focusZ = lerp(layout.ref.gateZ + 20, layout.ref.z + 18, walkU);
+        tPos.set(Math.sin(orbit) * dist, inColdOpen ? lerp(64, 52, walkU) : lerp(52, 46, stepU), focusZ + Math.cos(orbit) * dist);
+        tLook.set(0, 18, focusZ - 4);
+        tFov = 50;
+      } else if (inCrowdCut) {
+        // ACT 2: Live 3D stadium & crowd cutaway pan
+        const u = clamp(cutState.crowdCutU || 0, 0, 1);
+        const ang = lerp(-0.92, 0.92, u);
+        tPos.set(Math.sin(ang) * b.width * 0.36, 176 + Math.sin(u * Math.PI) * 34, Math.cos(ang) * b.height * 0.44);
+        tLook.set(0, 18, 0);
+        tFov = 54;
+        actors.ref.root.visible = true;
+        actors.ref.root.position.set(layout.ref.x, 0, layout.ref.z);
+        actors.ref.root.rotation.y = -Math.PI * 0.5;
+        for (const slot of ALL_KART_SLOTS) {
+          const km = this.karts[slot];
+          if (!km || !activeSet.has(slot)) continue;
+          if (km.helmetGroup) km.helmetGroup.visible = false;
+          if (km.canopyPivot) km.canopyPivot.rotation.x = 0;
+          if (km.doorLeftPivot) km.doorLeftPivot.rotation.y = 0;
+          if (km.doorRightPivot) km.doorRightPivot.rotation.y = 0;
+          for (const fl of km.flames || []) { fl.mesh.scale.set(0.65 + Math.sin(time * 28) * 0.14, 1, 1); fl.mat.opacity = 0.62; }
+        }
+      } else {
+        // ACT 3: 4-Player Boarding Animation (walk to corner kart -> open door & canopy -> climb in -> close latch -> rev)
+        actors.ref.root.visible = bp < 0.30 || p >= 0.86;
+        actors.ref.root.position.set(layout.ref.x, 0, layout.ref.z);
+        actors.ref.root.rotation.y = -Math.PI * 0.5;
+        if (p >= 0.88) {
+          const whU = ss(clamp((p - 0.88) / 0.05, 0, 1));
+          actors.ref.leftArm.rotation.z = 1.2 * whU;
+          if (actors.ref.leftElbow) actors.ref.leftElbow.rotation.z = 1.35 * whU;
+          actors.ref.rightArm.rotation.z = 1.4 * whU;
+        }
+
+        const boardAnchors = {};
+        for (const slot of ALL_KART_SLOTS) {
+          const car = typeof game.getCarBySlot === 'function' ? game.getCarBySlot(slot) : null;
+          const km = this.karts[slot];
+          const a = actors[slot];
+          if (!car || !km || !activeSet.has(slot)) continue;
+          const cx = car.x - b.centerX, cz = car.y - b.centerY;
+          const hX = Math.cos(car.headingAngle), hZ = Math.sin(car.headingAngle);
+          // Choose the kart side facing inward toward arena center so driver and camera never clip walls
+          const pX = -hZ, pZ = hX;
+          const inDot = (-cx) * pX + (-cz) * pZ;
+          const sideSign = inDot >= 0 ? 1 : -1;
+          const sX = pX * sideSign, sZ = pZ * sideSign;
+          const bx = cx + sX * 26, bz = cz + sZ * 26;
+          const walkStartX = cx + sX * 56 - hX * 26;
+          const walkStartZ = cz + sZ * 56 - hZ * 26;
+          boardAnchors[slot] = { cx, cz, bx, bz, hX, hZ, sX, sZ, sideSign };
+
+          const door = sideSign >= 0 ? km.doorRightPivot : km.doorLeftPivot;
+          const otherDoor = sideSign >= 0 ? km.doorLeftPivot : km.doorRightPivot;
+          if (otherDoor) otherDoor.rotation.y = 0;
+
+          if (bp < 0.34) {
+            const u = ss(bp / 0.34);
+            const swing = Math.sin(bp * 46) * 0.62;
+            a.root.visible = true;
+            a.root.position.set(lerp(walkStartX, bx, u), 0, lerp(walkStartZ, bz, u));
+            a.root.rotation.y = -Math.atan2(bz - walkStartZ, bx - walkStartX);
+            a.leftLeg.rotation.z = swing; a.rightLeg.rotation.z = -swing;
+            if (a.leftKnee) a.leftKnee.rotation.z = -Math.max(0, swing) * 0.65;
+            if (a.rightKnee) a.rightKnee.rotation.z = -Math.max(0, -swing) * 0.65;
+            a.leftArm.rotation.z = -swing * 0.7; a.rightArm.rotation.z = swing * 0.7;
+            if (km.canopyPivot) km.canopyPivot.rotation.x = 0;
+            if (door) door.rotation.y = 0;
+            if (km.helmetGroup) km.helmetGroup.visible = false;
+          } else if (bp < 0.54) {
+            const u = ss((bp - 0.34) / 0.20);
+            a.root.visible = true;
+            a.root.position.set(bx, 0, bz);
+            a.root.rotation.y = -Math.atan2(cz - bz, cx - bx);
+            a.rightArm.rotation.z = 1.05 * u;
+            if (a.rightElbow) a.rightElbow.rotation.z = 0.55 * u;
+            if (km.canopyPivot) km.canopyPivot.rotation.x = -1.18 * u;
+            if (door) door.rotation.y = sideSign * 1.08 * u;
+            if (km.helmetGroup) km.helmetGroup.visible = false;
+          } else if (bp < 0.76) {
+            const u = ss((bp - 0.54) / 0.22);
+            const sc = lerp(1.0, 0.72, u);
+            a.root.visible = true;
+            a.root.position.set(lerp(bx, cx, u), 0, lerp(bz, cz, u));
+            a.body.position.y = lerp(10.6, 6.8, u) + Math.sin(u * Math.PI) * 1.0;
+            a.body.rotation.z = -0.26 * Math.sin(u * Math.PI);
+            a.root.rotation.y = -car.headingAngle;
+            a.root.scale.set(sc, sc, sc);
+            a.leftLeg.rotation.z = 0.56; a.rightLeg.rotation.z = 0.50;
+            if (a.leftKnee) a.leftKnee.rotation.z = -0.76;
+            if (a.rightKnee) a.rightKnee.rotation.z = -0.70;
+            if (km.canopyPivot) km.canopyPivot.rotation.x = -1.18;
+            if (door) door.rotation.y = sideSign * 1.08;
+            if (km.helmetGroup) km.helmetGroup.visible = u > 0.70;
+          } else {
+            const u = ss(clamp((bp - 0.76) / 0.16, 0, 1));
+            a.root.visible = false;
+            if (km.canopyPivot) km.canopyPivot.rotation.x = -1.18 * (1 - u);
+            if (door) door.rotation.y = sideSign * 1.08 * (1 - u);
+            if (km.helmetGroup) km.helmetGroup.visible = true;
+          }
+
+          for (const fl of km.flames || []) {
+            const len = isRev ? (1.42 + Math.sin(time * 52) * 0.28) : 0.42;
+            fl.mesh.scale.set(len, 1, 1);
+            fl.mat.opacity = isRev ? 0.94 : 0.42;
+          }
+          if (km.rearGlow) {
+            const gs = isRev ? 25 + Math.sin(time * 40) * 4 : 15;
+            km.rearGlow.scale.set(gs, gs * 0.72, 1);
+            km.rearGlow.material.opacity = isRev ? 0.76 : 0.26;
+          }
+        }
+
+        // 4-Slot 2x2 Split Screen using WebGL setViewport / setScissor during boarding beat
+        const useQuadSplit = splitB > 0.02 && p < 0.855;
+        if (useQuadSplit) {
+          const halfW = Math.max(1, Math.floor(vw * 0.5));
+          const halfH = Math.max(1, Math.floor(vh * 0.5));
+          const rightW = Math.max(1, vw - halfW);
+          const topH = Math.max(1, vh - halfH);
+          // WebGL origin is bottom-left: P1 top-left, P2 top-right, P3 bottom-left, P4 bottom-right
+          const quads = [
+            { slot: 'blue', x: 0, y: halfH, w: halfW, h: topH },
+            { slot: 'cyan', x: halfW, y: halfH, w: rightW, h: topH },
+            { slot: 'red', x: 0, y: 0, w: halfW, h: halfH },
+            { slot: 'orange', x: halfW, y: 0, w: rightW, h: halfH },
+          ];
+          const wallInset = 24;
+          const minX = -b.width * 0.5 + wallInset, maxX = b.width * 0.5 - wallInset;
+          const minZ = -b.height * 0.5 + wallInset, maxZ = b.height * 0.5 - wallInset;
+          const localAnchor = boardAnchors[localSlot] || boardAnchors.blue || { cx: 0, cz: 0, bx: 0, bz: 0, hX: 1, hZ: 0, sX: 0, sZ: 1 };
+
+          this.renderer.setScissorTest(true);
+          try {
+            for (const q of quads) {
+              const anc = boardAnchors[q.slot];
+              const cornerFallbacks = {
+                blue: { cx: -b.width * 0.33, cz: -b.height * 0.28, hX: 0.77, hZ: 0.64, sX: -0.64, sZ: 0.77 },
+                cyan: { cx: -b.width * 0.33, cz: b.height * 0.28, hX: 0.77, hZ: -0.64, sX: 0.64, sZ: 0.77 },
+                red: { cx: b.width * 0.33, cz: -b.height * 0.28, hX: -0.77, hZ: 0.64, sX: -0.64, sZ: -0.77 },
+                orange: { cx: b.width * 0.33, cz: b.height * 0.28, hX: -0.77, hZ: -0.64, sX: 0.64, sZ: -0.77 },
+              };
+              const ref = anc || cornerFallbacks[q.slot];
+              const orbitU = clamp(bp, 0, 1);
+              const qCamX = clamp(ref.cx + ref.sX * lerp(84, 64, orbitU) - ref.hX * lerp(48, 72, orbitU), minX, maxX);
+              const qCamZ = clamp(ref.cz + ref.sZ * lerp(84, 64, orbitU) - ref.hZ * lerp(48, 72, orbitU), minZ, maxZ);
+              const qCamY = lerp(46, 56, orbitU);
+              const qLookX = anc ? lerp(anc.bx, anc.cx, 0.55) : ref.cx;
+              const qLookZ = anc ? lerp(anc.bz, anc.cz, 0.55) : ref.cz;
+
+              this.renderer.setViewport(q.x, q.y, q.w, q.h);
+              this.renderer.setScissor(q.x, q.y, q.w, q.h);
+              this.camera.aspect = Math.max(0.4, q.w / Math.max(1, q.h));
+              this.camera.fov = 48;
+              this.camera.updateProjectionMatrix();
+              this.camera.position.set(qCamX, qCamY, qCamZ);
+              this.camera.lookAt(qLookX, 14, qLookZ);
+              this.renderer.render(this.scene, this.camera);
+
+              // Seed camState from the local player's quadrant so exit transition glides seamlessly
+              if (q.slot === localSlot) {
+                this.camState.pos.set(qCamX, qCamY, qCamZ);
+                this.camState.look.set(qLookX, 14, qLookZ);
+                this.camState.fov = 48;
+                this.camState.initialized = true;
+              }
+            }
+          } finally {
+            this.renderer.setScissorTest(false);
+            this.renderer.setViewport(0, 0, vw, vh);
+            this.camera.aspect = Math.max(0.4, vw / Math.max(1, vh));
+            this.camera.updateProjectionMatrix();
+          }
+          if (!this.camState.initialized && localAnchor) {
+            this.camState.pos.set(clamp(localAnchor.cx + localAnchor.sX * 64 - localAnchor.hX * 72, minX, maxX), 56, clamp(localAnchor.cz + localAnchor.sZ * 64 - localAnchor.hZ * 72, minZ, maxZ));
+            this.camState.look.set(localAnchor.cx, 14, localAnchor.cz);
+            this.camState.fov = 48;
+            this.camState.initialized = true;
+          }
+          this.camState.settleTimer = 0.65;
+          return true;
+        }
+
+        // Smooth full-screen handoff from boarding straight into the active player's selected camera angle
+        this.camState.settleTimer = 0.65;
+        this._updateCamera(game, safeDt, vw, vh);
+        this.renderer.render(this.scene, this.camera);
+        return true;
+      }
+
+      if (!this.camState.initialized) {
+        this.camState.pos.copy(tPos);
+        this.camState.look.copy(tLook);
+        this.camState.fov = tFov;
+        this.camState.initialized = true;
+      } else {
+        const a = 1 - Math.exp(-6.2 * safeDt);
+        this.camState.pos.lerp(tPos, a);
+        this.camState.look.lerp(tLook, a);
+        this.camState.fov = lerp(this.camState.fov, tFov, a);
+      }
+      this.camState.mode = game.cameraMode || 'chase';
+      this.camState.settleTimer = 0.55;
+
+      this.camera.position.copy(this.camState.pos);
+      this.camera.lookAt(this.camState.look);
+      this.camera.updateProjectionMatrix();
+      this.renderer.render(this.scene, this.camera);
+      return true;
     }
 
     _renderCutscene3DDisabled(game, vw, vh, dt, cutState) {
