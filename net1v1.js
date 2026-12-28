@@ -16,6 +16,7 @@
   const INPUT_KEEPALIVE_MS = 200; // 5 Hz keepalive when idle
   const STATE_SYNC_INTERVAL_MS = 50; // 20 Hz fixed active state cadence
   const STATE_KEEPALIVE_MS = 200; // 5 Hz keepalive when idle
+  const PING_INTERVAL_MS = 2000; // 0.5 Hz RTT probe during active Online 1v1
   const MAX_CLIENT_BUFFERED_BYTES = 16384; // drop stale intermediate frames instead of queueing
   const CONNECT_RETRY_DELAYS_MS = [2500, 4500, 7000]; // Render free-tier cold-start retries
 
@@ -145,6 +146,59 @@
       this.hasLoggedWsUrl = false;
       this._lastStartedKey = '';
       this._lastRoundStartedTs = 0;
+      this.rttMs = null;
+      this.pingTimer = null;
+      this._diagTx = 0;
+      this._diagRx = 0;
+      this._diagDroppedWindow = 0;
+      this._diagDroppedTotal = 0;
+    }
+
+    sendPing() {
+      if (!this.isConnected()) return false;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      return this.safeSend({ type: 'ping', ct: Math.round(now) });
+    }
+
+    startPingLoop() {
+      this.stopPingLoop();
+      this.sendPing();
+      this.pingTimer = setInterval(() => {
+        if (!this.isConnected() || this.status !== 'playing') {
+          this.stopPingLoop();
+          return;
+        }
+        this.sendPing();
+      }, PING_INTERVAL_MS);
+    }
+
+    stopPingLoop() {
+      if (this.pingTimer) {
+        clearInterval(this.pingTimer);
+        this.pingTimer = null;
+      }
+    }
+
+    resetDiagnostics() {
+      this._diagTx = 0;
+      this._diagRx = 0;
+      this._diagDroppedWindow = 0;
+      this._diagDroppedTotal = 0;
+    }
+
+    consumeDiagnostics(windowSec = 2) {
+      const sec = Math.max(0.25, Number(windowSec) || 2);
+      const out = {
+        txPerSec: Math.round((this._diagTx / sec) * 10) / 10,
+        rxPerSec: Math.round((this._diagRx / sec) * 10) / 10,
+        rttMs: Number.isFinite(this.rttMs) ? this.rttMs : null,
+        droppedWindow: this._diagDroppedWindow,
+        droppedTotal: this._diagDroppedTotal,
+      };
+      this._diagTx = 0;
+      this._diagRx = 0;
+      this._diagDroppedWindow = 0;
+      return out;
     }
 
     clearRetryTimer() {
@@ -547,7 +601,7 @@
       this.lastSentSteer = clamped;
       this.lastSentReversing = rev;
       this.lastSentAt = now;
-      return this.safeSend({
+      const sent = this.safeSend({
         type: 'input',
         seq: this.localInputSeq,
         steer: clamped,
@@ -555,6 +609,8 @@
         fireSkill: Boolean(fireSkill),
         skillSeq: this.localSkillSeq,
       }, !fireSkill);
+      if (sent) this._diagTx += 1;
+      return sent;
     }
 
     sendStateSync(snapshot, force = false) {
@@ -567,19 +623,25 @@
       this.lastStateSig = sig;
       this.lastStateSyncAt = now;
       this.localStateSeq += 1;
-      return this.safeSend({
+      const sent = this.safeSend({
         type: 'state_sync',
         seq: this.localStateSeq,
         t: Math.round(now),
         snapshot,
       }, true);
+      if (sent) this._diagTx += 1;
+      return sent;
     }
 
-    resetSyncSeqs() {
-      this.localInputSeq = 0;
-      this.lastRemoteInputSeq = 0;
-      this.localStateSeq = 0;
-      this.lastRemoteStateSeq = 0;
+    resetSyncSeqs(fullReset = false) {
+      // Keep seq strictly monotonic across rounds on the same socket so in-flight packets
+      // from a round transition can NEVER poison the next round's seq check!
+      if (fullReset) {
+        this.localInputSeq = 0;
+        this.lastRemoteInputSeq = 0;
+        this.localStateSeq = 0;
+        this.lastRemoteStateSeq = 0;
+      }
       this.lastStateSig = '';
       this.lastStateSyncAt = 0;
     }
@@ -612,7 +674,9 @@
       if (!this.isConnected() && this.players < 2) return;
       if (playing) {
         this.status = 'playing';
+        this.startPingLoop();
       } else {
+        this.stopPingLoop();
         this.localReady = false;
         this.remoteReady = false;
         this.readyCount = 0;
@@ -636,6 +700,15 @@
       }
       if (!data || typeof data !== 'object') return;
       const type = String(data.type || '').toLowerCase();
+
+      if (type === 'pong') {
+        const ct = Number(data.ct);
+        if (Number.isFinite(ct) && ct > 0) {
+          const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          this.rttMs = Math.max(0, Math.round(now - ct));
+        }
+        return;
+      }
 
       if (type === 'queued') {
         this.roomMode = 'quick';
@@ -751,7 +824,9 @@
         }
         this.status = 'playing';
         this.message = '';
-        this.resetSyncSeqs();
+        this.resetSyncSeqs(false);
+        this.resetDiagnostics();
+        this.startPingLoop();
         this.emitState();
         const startKey = `${this.roomCode}|${this.roundEndsAt || 0}|${this.mapId}`;
         if (this._lastStartedKey !== startKey) {
@@ -765,8 +840,13 @@
 
       if (type === 'input') {
         if (data.fromSlot && this.slot && data.fromSlot === this.slot) return;
+        this._diagRx += 1;
         const inSeq = Number.isFinite(Number(data.seq)) ? Math.floor(Number(data.seq)) : 0;
-        if (inSeq > 0 && !data.fireSkill && inSeq <= this.lastRemoteInputSeq) return; // drop stale input
+        if (inSeq > 0 && !data.fireSkill && inSeq <= this.lastRemoteInputSeq) {
+          this._diagDroppedWindow += 1;
+          this._diagDroppedTotal += 1;
+          return; // drop stale input
+        }
         if (inSeq > this.lastRemoteInputSeq) this.lastRemoteInputSeq = inSeq;
         const steer = Number(data.steer);
         if (Number.isFinite(steer)) {
@@ -783,8 +863,13 @@
 
       if (type === 'state_sync') {
         if (data.fromSlot && this.slot && data.fromSlot === this.slot) return; // never apply own echo
+        this._diagRx += 1;
         const stSeq = Number.isFinite(Number(data.seq)) ? Math.floor(Number(data.seq)) : 0;
-        if (stSeq > 0 && stSeq <= this.lastRemoteStateSeq) return; // drop stale/out-of-order snapshot
+        if (stSeq > 0 && stSeq <= this.lastRemoteStateSeq) {
+          this._diagDroppedWindow += 1;
+          this._diagDroppedTotal += 1;
+          return; // drop stale/out-of-order snapshot
+        }
         if (stSeq > this.lastRemoteStateSeq) this.lastRemoteStateSeq = stSeq;
         if (this.onStateSync && data.snapshot) {
           try { this.onStateSync(data.snapshot, data.fromSlot || '', Number(data.t) || 0); } catch (_) {}
@@ -801,7 +886,7 @@
           this._lastRoundStartedTs = nextRoundEnds;
         }
         if (data.event === 'round_started' || data.event === 'next_round' || data.event === 'sudden_death' || data.event === 'rematch') {
-          this.resetSyncSeqs();
+          this.resetSyncSeqs(false);
         }
         if (nextRoundEnds > 0) {
           this.roundEndsAt = nextRoundEnds;
@@ -830,11 +915,13 @@
         this._lastStartedKey = '';
         this._lastRoundStartedTs = 0;
         if (isForfeitWin) {
+          this.stopPingLoop();
           this.roomCode = '';
           this.players = 0;
           this.status = 'idle';
           this.message = 'Opponent left';
         } else {
+          this.stopPingLoop();
           this.players = 1;
           this.status = 'waiting';
           this.message = 'Opponent left';
@@ -861,6 +948,7 @@
     }
 
     closeSocketOnly(keepRetry = false) {
+      this.stopPingLoop();
       if (!keepRetry) {
         this.clearRetryTimer();
       }
@@ -907,7 +995,9 @@
       this.remoteReversing = false;
       this.remoteSkillPending = false;
       this.lastRemoteSkillSeq = 0;
-      this.resetSyncSeqs();
+      this.resetSyncSeqs(true);
+      this.resetDiagnostics();
+      this.rttMs = null;
       this.lastSentAt = 0;
       this._lastStartedKey = '';
       this._lastRoundStartedTs = 0;

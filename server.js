@@ -52,6 +52,10 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
+function round4(n) {
+  return Math.round(n * 10000) / 10000;
+}
+
 function normalizeOriginEntry(raw) {
   let clean = String(raw || '').trim().replace(/^['"]+|['"]+$/g, '').trim();
   if (!clean) return '';
@@ -357,22 +361,36 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
   const snapCar = (c) => {
     if (!c || typeof c !== 'object') return null;
     const isNum = (v) => (v !== undefined && v !== null && Number.isFinite(Number(v)));
+    const isNormalized = Number(c.n) === 1 && isNum(c.u) && isNum(c.v);
     const rawZ = isNum(c.z) ? c.z : c.y;
-    if (!isNum(c.x) || !isNum(rawZ)) return null;
+    if (!isNormalized && (!isNum(c.x) || !isNum(rawZ))) return null;
     const rawA = isNum(c.a) ? c.a : c.h;
     const rawTr = isNum(c.tr) ? c.tr : c.t;
     const rawVz = isNum(c.vz) ? c.vz : c.vy;
-    const outCar = {
-      x: round2(clampNum(c.x, -5000, 10000, 0)),
-      z: round2(clampNum(rawZ, -5000, 10000, 0)),
-      a: round2(clampNum(rawA, -Math.PI * 4, Math.PI * 4, 0)),
-      tr: round2(clampNum(rawTr, -Math.PI * 4, Math.PI * 4, 0)),
-      vx: round2(clampNum(c.vx, -3000, 3000, 0)),
-      vz: round2(clampNum(rawVz, -3000, 3000, 0)),
-      av: round2(clampNum(c.av, -20, 20, 0)),
-      sf: round2(clampNum(c.sf, -1.2, 1.8, 1)),
-      al: c.al !== undefined ? Boolean(c.al) : Boolean(c.alive),
-    };
+    const outCar = isNormalized
+      ? {
+          n: 1,
+          u: round4(clampNum(c.u, -0.1, 1.1, 0.5)),
+          v: round4(clampNum(c.v, -0.1, 1.1, 0.5)),
+          a: round2(clampNum(rawA, -Math.PI * 4, Math.PI * 4, 0)),
+          tr: round2(clampNum(rawTr, -Math.PI * 4, Math.PI * 4, 0)),
+          vu: round4(clampNum(c.vu, -6, 6, 0)),
+          vv: round4(clampNum(c.vv, -6, 6, 0)),
+          av: round2(clampNum(c.av, -20, 20, 0)),
+          sf: round2(clampNum(c.sf, -1.2, 1.8, 1)),
+          al: c.al !== undefined ? Boolean(c.al) : Boolean(c.alive),
+        }
+      : {
+          x: round2(clampNum(c.x, -5000, 10000, 0)),
+          z: round2(clampNum(rawZ, -5000, 10000, 0)),
+          a: round2(clampNum(rawA, -Math.PI * 4, Math.PI * 4, 0)),
+          tr: round2(clampNum(rawTr, -Math.PI * 4, Math.PI * 4, 0)),
+          vx: round2(clampNum(c.vx, -3000, 3000, 0)),
+          vz: round2(clampNum(rawVz, -3000, 3000, 0)),
+          av: round2(clampNum(c.av, -20, 20, 0)),
+          sf: round2(clampNum(c.sf, -1.2, 1.8, 1)),
+          al: c.al !== undefined ? Boolean(c.al) : Boolean(c.alive),
+        };
     if (c.rev) outCar.rev = 1;
     if (c.sh) outCar.sh = 1;
     const gh = round2(clampNum(c.gh, 0, 30, 0));
@@ -392,8 +410,10 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
   const ownerCar = snapCar(raw.car || (fromSlot === 'red' ? raw.red : raw.blue));
   if (!ownerCar) return null;
   const out = { car: ownerCar };
+  if (Number(raw.n) === 1 || ownerCar.n === 1) out.n = 1;
   // Only Host ('blue') is authoritative for arena hazard, round clock, scores, events, and pickups
   if (fromSlot === 'blue') {
+    if (Number.isFinite(Number(raw.ds))) out.ds = round4(clampNum(raw.ds, 0, 2, 0));
     if (Number.isFinite(Number(raw.dangerSize))) out.dangerSize = round2(clampNum(raw.dangerSize, 0, 6000, 0));
     if (Number.isFinite(Number(raw.dangerProgress))) out.dangerProgress = round2(clampNum(raw.dangerProgress, 0, 1, 0));
     if (Number.isFinite(Number(raw.roundTime))) out.roundTime = round2(clampNum(raw.roundTime, 0, 600, 90));
@@ -409,12 +429,23 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
       out.activeEvent = null;
     }
     if (Array.isArray(raw.powerUps)) {
-      out.powerUps = raw.powerUps.slice(0, 12).map((p) => ({
-        id: typeof p.id === 'string' ? p.id.slice(0, 20) : '',
-        k: typeof p.k === 'string' ? p.k.slice(0, 20) : '',
-        x: round2(clampNum(p.x, -5000, 10000, 0)),
-        y: round2(clampNum(p.y, -5000, 10000, 0)),
-      }));
+      out.powerUps = raw.powerUps.slice(0, 12).map((p) => {
+        const hasUV = p && p.u !== undefined && p.v !== undefined && Number.isFinite(Number(p.u)) && Number.isFinite(Number(p.v));
+        if (hasUV) {
+          return {
+            id: typeof p.id === 'string' ? p.id.slice(0, 20) : '',
+            k: typeof p.k === 'string' ? p.k.slice(0, 20) : '',
+            u: round4(clampNum(p.u, 0, 1, 0.5)),
+            v: round4(clampNum(p.v, 0, 1, 0.5)),
+          };
+        }
+        return {
+          id: typeof p.id === 'string' ? p.id.slice(0, 20) : '',
+          k: typeof p.k === 'string' ? p.k.slice(0, 20) : '',
+          x: round2(clampNum(p.x, -5000, 10000, 0)),
+          y: round2(clampNum(p.y, -5000, 10000, 0)),
+        };
+      });
     }
   }
   return out;
@@ -442,7 +473,8 @@ function handleWsMessage(ws, raw) {
   const type = String(msg.type || '').toLowerCase();
 
   if (type === 'ping') {
-    safeSend(ws, { type: 'pong', ts: Date.now() });
+    const ct = Number.isFinite(Number(msg.ct)) ? Math.floor(Number(msg.ct)) : 0;
+    safeSend(ws, { type: 'pong', ts: Date.now(), ct });
     return;
   }
 
@@ -635,7 +667,6 @@ function handleWsMessage(ws, raw) {
     broadcastRoomState(room, 'room_state');
     if (room.players.size === 2 && getReadyCount(room) === 2 && !room.started) {
       room.started = true;
-      resetRoomSeqs(room);
       room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
       broadcastAll(room, {
         type: 'start',
@@ -664,7 +695,6 @@ function handleWsMessage(ws, raw) {
       return;
     }
     room.started = true;
-    resetRoomSeqs(room);
     room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
     broadcastAll(room, {
       type: 'start',
@@ -752,7 +782,6 @@ function handleWsMessage(ws, raw) {
       // Guard against duplicate round_started packets inside the same second
       if (room.roundStartedAt && nowMs - room.roundStartedAt < 1000) return;
       room.roundStartedAt = nowMs;
-      resetRoomSeqs(room);
       const dur = clampNum(rawPayload.roundDuration, 10, 600, DEFAULT_ROUND_DURATION_SEC);
       room.roundEndsAt = nowMs + Math.round(dur * 1000);
       rawPayload.roundEndsAt = room.roundEndsAt;
@@ -769,7 +798,6 @@ function handleWsMessage(ws, raw) {
     if (eventName === 'rematch' || eventName === 'next_round' || eventName === 'sudden_death') {
       room.started = true;
       room.roundStartedAt = 0;
-      resetRoomSeqs(room);
       room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
       rawPayload.roundEndsAt = room.roundEndsAt;
       rawPayload.mapId = room.mapId;
