@@ -271,7 +271,7 @@ function broadcastAll(room, payload) {
   }
 }
 
-function leaveCurrentRoom(ws, notifyOpponent = true) {
+function leaveCurrentRoom(ws, notifyOpponent = true, reason = 'disconnect') {
   removeFromQuickQueue(ws);
   const code = ws._dangerRoomCode;
   const slot = ws._dangerSlot;
@@ -280,11 +280,14 @@ function leaveCurrentRoom(ws, notifyOpponent = true) {
   if (!code || !slot) return;
   const room = rooms.get(code);
   if (!room) return;
+  const wasActiveMatch = Boolean(room.started);
   const current = room.players.get(slot);
   if (current && current.ws === ws) {
     room.players.delete(slot);
   }
   room.started = false;
+  room.roundEndsAt = 0;
+  room.roundStartedAt = 0;
   for (const entry of room.players.values()) {
     entry.ready = false;
   }
@@ -297,17 +300,28 @@ function leaveCurrentRoom(ws, notifyOpponent = true) {
     for (const [remainingSlot, entry] of room.players.entries()) {
       safeSend(entry.ws, {
         type: 'opponent_left',
+        forfeitWin: wasActiveMatch,
+        winner: wasActiveMatch ? remainingSlot : null,
+        reason: String(reason || 'disconnect').slice(0, 20),
         roomCode: room.code,
         roomMode: room.roomMode || 'custom',
         slot: remainingSlot,
-        players: room.players.size,
+        players: wasActiveMatch ? 0 : room.players.size,
         readyCount: 0,
         localReady: false,
         remoteReady: false,
         mapId: room.mapId,
+        arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
         rules: room.rules,
       });
+      if (wasActiveMatch && entry && entry.ws) {
+        entry.ws._dangerRoomCode = '';
+        entry.ws._dangerSlot = null;
+      }
     }
+  }
+  if (wasActiveMatch) {
+    rooms.delete(code);
   }
 }
 
@@ -731,7 +745,8 @@ function handleWsMessage(ws, raw) {
   }
 
   if (type === 'leave') {
-    leaveCurrentRoom(ws, true);
+    const reason = typeof msg.reason === 'string' && msg.reason.trim() ? msg.reason.trim().slice(0, 20) : 'quit';
+    leaveCurrentRoom(ws, true, reason);
   }
 }
 

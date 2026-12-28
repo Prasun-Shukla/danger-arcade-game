@@ -18827,6 +18827,9 @@
                                 onMatchEvent: (eventName, payload) => {
                                         this.handleOnlineMatchEvent(eventName, payload);
                                 },
+                                onOpponentLeft: (info) => {
+                                        this.handleOnlineOpponentLeft(info);
+                                },
                         });
                         this.syncOnlineRoomUi(this.net1v1.getState());
                 }
@@ -19138,6 +19141,59 @@
                                 if (Number.isFinite(Number(payload.roundEndsAt)) && Number(payload.roundEndsAt) > 0) { this.onlineRoundEndsAt = Math.floor(Number(payload.roundEndsAt)); }
                                 this.startNewMatch(true);
                         }
+                }
+                handleOnlineOpponentLeft(info = {}) {
+                        if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
+                        const inMatch = this.state === 'cutscene' || this.state === 'intro' || this.state === 'active' || this.state === 'slow_mo' || this.state === 'round_over';
+                        if (!inMatch || this.isMatchOver || this.isMatchTied) return;
+                        if (!info.forfeitWin && this.state === 'idle') return;
+                        const winnerSlot = (info.winner === 'blue' || info.winner === 'red')
+                                ? info.winner
+                                : this.getLocalOnlineSlot();
+                        this.roundResolved = true;
+                        this.isMatchPaused = false;
+                        this.closeQuitConfirmModal(false);
+                        this.onlineRoundEndsAt = 0;
+                        this._remoteSyncBuffer = null;
+                        this._lastSyncedPowerUpSig = '';
+                        this.weapons.clear();
+                        this.tactical.clear();
+                        this.powerUps.clear();
+                        this.activeEvent = null;
+                        const targetScore = this.getEffectiveTargetScore();
+                        if (winnerSlot === 'blue') {
+                                this.blueScore = Math.max(this.blueScore, targetScore);
+                        } else {
+                                this.redScore = Math.max(this.redScore, targetScore);
+                        }
+                        this.isMatchOver = true;
+                        this.isMatchTied = false;
+                        this.syncScoreHud();
+                        if (!this.matchOutcomeRecorded) {
+                                this.recordMatchOutcome(winnerSlot);
+                        }
+                        if (!this.matchCoinsAwarded) {
+                                this.matchCoinsAwarded = true;
+                                const isLocalWin = winnerSlot === this.getLocalOnlineSlot();
+                                const total = CONFIG.REWARDS.matchCompleteCoins + (isLocalWin ? CONFIG.REWARDS.matchWinBonusCoins : 0);
+                                const detail = isLocalWin
+                                        ? `FORFEIT WIN +${CONFIG.REWARDS.matchWinBonusCoins} • FINISH +${CONFIG.REWARDS.matchCompleteCoins}`
+                                        : `MATCH COMPLETE +${CONFIG.REWARDS.matchCompleteCoins}`;
+                                this.lastRoundCoinReward = { amount: total, detail };
+                                this.lastMatchCoinReward = { amount: total, detail };
+                                this.awardCoins(total, detail);
+                        }
+                        this._vfxLedgerPlayed = false;
+                        this._vfxTriggeredForMatch = false;
+                        const outcome = {
+                                winner: winnerSlot,
+                                forfeit: true,
+                                badge: 'FORFEIT · FINAL',
+                                title: 'OPPONENT LEFT — YOU WIN',
+                                subtitle: 'OPPONENT LEFT — YOU WIN',
+                        };
+                        try { this.sound.playMatchVictory(); } catch (_) { }
+                        this.enterRoundOver(outcome);
                 }
                 handleOnlineJoin() {
                         if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) { this.setRedControlMode(RED_CONTROLLER.ONLINE_1V1); }
@@ -19709,6 +19765,13 @@
                                 }
                                 return;
                         }
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && (this.state === 'cutscene' || this.state === 'intro')) {
+                                // Block Spacebar and all skip/restart keys during Online 1v1 handshake/intro/countdown
+                                if (event.code === 'Space' || event.key === ' ' || event.keyCode === 32 || event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'KeyR') {
+                                        event.preventDefault();
+                                        return;
+                                }
+                        }
                         if (event.code === 'KeyR') {
                                 event.preventDefault();
                                 if (this.isMatchOver || this.isMatchTied) {
@@ -19720,6 +19783,7 @@
                                 return;
                         }
                         if (this.state === 'cutscene') {
+                                if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) return;
                                 if (event.code === 'Space' || event.code === 'Enter' || event.code === 'NumpadEnter') { event.preventDefault(); this.skipCutscene(); }
                                 return;
                         }
@@ -20079,6 +20143,10 @@
                         this.returnToLobby();
                 }
                 returnToLobby() {
+                        const wasInOnlineMatch = this.redControlMode === RED_CONTROLLER.ONLINE_1V1
+                                && this.net1v1
+                                && this.net1v1.isConnected()
+                                && (this.state === 'cutscene' || this.state === 'intro' || this.state === 'active' || this.state === 'slow_mo' || this.state === 'celebration' || (this.state === 'round_over' && !this.isMatchOver && !this.isMatchTied));
                         this.isMatchPaused = false;
                         this.toggleHudSensPopover(false);
                         this.closeAllCamPopovers();
@@ -20100,7 +20168,11 @@
                         this._remoteSyncBuffer = null;
                         this._lastSyncedPowerUpSig = '';
                         this.matchStats = this.createEmptyMatchStats();
-                        if (this.net1v1 && this.redControlMode === RED_CONTROLLER.ONLINE_1V1) { this.net1v1.setPlaying(false); }
+                        if (wasInOnlineMatch && typeof this.net1v1.leaveMatch === 'function') {
+                                this.net1v1.leaveMatch('quit');
+                        } else if (this.net1v1 && this.redControlMode === RED_CONTROLLER.ONLINE_1V1) {
+                                this.net1v1.setPlaying(false);
+                        }
                         this.resetToReady();
                 }
                 startNewMatch(fromRemote = false) {
@@ -20254,7 +20326,12 @@
                         if (!isQuickRematch) { this.sound.playCrowdCheer(0.45, 1.8); }
                 }
                 handleCutsceneCanvasPointer(event) {
-                        if (this.state === 'cutscene') { this.sound.unlock(); this.skipCutscene(); return; }
+                        if (this.state === 'cutscene' || this.state === 'intro') {
+                                this.sound.unlock();
+                                if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) return; // never skip Online 1v1 intro/countdown on click
+                                if (this.state === 'cutscene') { this.skipCutscene(); }
+                                return;
+                        }
                         if (this.state === 'celebration') {
                                 this.sound.unlock();
                                 this.enterRoundOver(this.pendingOutcome);
@@ -20263,6 +20340,7 @@
                 }
                 skipCutscene() {
                         if (this.state !== 'cutscene') return;
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) return;
                         this.enterCountdownPhase();
                 }
                 getPyroAudioCallbacks() {
@@ -20561,11 +20639,15 @@
                                 this.roundOverEl.classList.add('is-match-end');
                                 this.roundCardEl.classList.add('is-match-win');
                                 const matchWinner = this.blueScore > this.redScore ? 'Blue' : 'Red';
-                                this.roundBadgeEl.textContent = this.isSuddenDeath
-                                        ? 'SD · FINAL'
-                                        : 'BO5 · FINAL';
-                                this.roundTitleEl.textContent = `${matchWinner} wins (${this.blueScore}–${this.redScore})`;
-                                this.roundSubtitleEl.textContent = formatCaption(outcome.title);
+                                this.roundBadgeEl.textContent = (outcome && outcome.forfeit)
+                                        ? 'FORFEIT · FINAL'
+                                        : (this.isSuddenDeath ? 'SD · FINAL' : `BO${this.getEffectiveMaxRounds()} · FINAL`);
+                                this.roundTitleEl.textContent = (outcome && outcome.forfeit)
+                                        ? 'OPPONENT LEFT — YOU WIN'
+                                        : `${matchWinner} wins (${this.blueScore}–${this.redScore})`;
+                                this.roundSubtitleEl.textContent = (outcome && outcome.forfeit)
+                                        ? `${matchWinner} awarded forfeit victory (${this.blueScore}–${this.redScore})`
+                                        : formatCaption(outcome.title);
                                 this.populateMatchStats();
                                 if (this.matchStatsEl) this.matchStatsEl.hidden = false;
                                 this.playAgainBtnEl.hidden = true;
@@ -20705,7 +20787,7 @@
                         if (!this.slowMoShouldZoom) { this.sound.playShortCheerBurst(0.75); }
                         this.syncPlayButtonHud();
                 }
-                showWinnerBanner(winnerId = 'tie', blueScore = this.blueScore, redScore = this.redScore) {
+                showWinnerBanner(winnerId = 'tie', blueScore = this.blueScore, redScore = this.redScore, customTitle = '', customSub = '') {
                         try {
                                 const el = this.winnerBannerEl || (typeof document !== 'undefined' ? document.getElementById('winner-banner') : null);
                                 if (!el) return;
@@ -20720,18 +20802,18 @@
                                 if (winnerId === 'blue') {
                                         el.classList.add('is-blue');
                                         if (kEl) kEl.textContent = 'WINNER';
-                                        if (tEl) tEl.textContent = 'BLUE WINS';
-                                        if (sEl) sEl.textContent = `${Math.max(b, r)} \u2013 ${Math.min(b, r)} \u00b7 FT${target}`;
+                                        if (tEl) tEl.textContent = customTitle || 'BLUE WINS';
+                                        if (sEl) sEl.textContent = customSub || `${Math.max(b, r)} \u2013 ${Math.min(b, r)} \u00b7 FT${target}`;
                                 } else if (winnerId === 'red') {
                                         el.classList.add('is-red');
                                         if (kEl) kEl.textContent = 'WINNER';
-                                        if (tEl) tEl.textContent = 'RED WINS';
-                                        if (sEl) sEl.textContent = `${Math.max(b, r)} \u2013 ${Math.min(b, r)} \u00b7 FT${target}`;
+                                        if (tEl) tEl.textContent = customTitle || 'RED WINS';
+                                        if (sEl) sEl.textContent = customSub || `${Math.max(b, r)} \u2013 ${Math.min(b, r)} \u00b7 FT${target}`;
                                 } else {
                                         el.classList.add('is-tie');
                                         if (kEl) kEl.textContent = 'MATCH COMPLETE';
-                                        if (tEl) tEl.textContent = 'MATCH TIED';
-                                        if (sEl) sEl.textContent = `${b} \u2013 ${r} \u00b7 FT${target}`;
+                                        if (tEl) tEl.textContent = customTitle || 'MATCH TIED';
+                                        if (sEl) sEl.textContent = customSub || `${b} \u2013 ${r} \u00b7 FT${target}`;
                                 }
                                 el.hidden = true;
                                 void el.offsetWidth;
@@ -20986,7 +21068,14 @@
                                 const wId = this.isMatchTied ? 'tie' : (this.blueScore >= this.redScore ? 'blue' : 'red');
                                 this._vfxLedgerPlayed = true;
                                 this._vfxTriggeredForMatch = true;
-                                this.showWinnerBanner(wId, this.blueScore, this.redScore);
+                                const isForfeit = Boolean(outcome && outcome.forfeit);
+                                this.showWinnerBanner(
+                                        wId,
+                                        this.blueScore,
+                                        this.redScore,
+                                        isForfeit ? 'OPPONENT LEFT — YOU WIN' : '',
+                                        isForfeit ? `${wId.toUpperCase()} WINS BY FORFEIT` : ''
+                                );
                                 this.triggerVictoryPopper(wId, true, 42);
                                 try { this.sound.playPartyPopper(); } catch (_) { }
                                 try { this.sound.playCameraShutter(); } catch (_) { }

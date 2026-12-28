@@ -106,6 +106,7 @@
       this.onMatchStart = typeof options.onMatchStart === 'function' ? options.onMatchStart : null;
       this.onStateSync = typeof options.onStateSync === 'function' ? options.onStateSync : null;
       this.onMatchEvent = typeof options.onMatchEvent === 'function' ? options.onMatchEvent : null;
+      this.onOpponentLeft = typeof options.onOpponentLeft === 'function' ? options.onOpponentLeft : null;
       this.ws = null;
       this.status = 'idle'; // idle | connecting | queueing | waiting | ready | playing | offline | error
       this.roomMode = 'custom'; // 'quick' | 'custom'
@@ -782,18 +783,44 @@
         return;
       }
 
-      if (type === 'opponent_left' || type === 'left') {
-        this.players = 1;
+      if (type === 'opponent_left' || type === 'forfeit_win' || type === 'left') {
+        const isForfeitWin = Boolean(data.forfeitWin || type === 'forfeit_win' || this.status === 'playing');
+        const winnerSlot = (data.winner === 'blue' || data.winner === 'red')
+          ? data.winner
+          : (this.slot === 'red' ? 'red' : 'blue');
+        const reason = typeof data.reason === 'string' ? data.reason : 'disconnect';
         this.readyCount = 0;
+        this.localReady = false;
         this.remoteReady = false;
         this.opponentName = '';
         this.opponentKartId = '';
         this.remoteSteer = 0;
         this.remoteReversing = false;
         this.remoteSkillPending = false;
-        this.status = 'waiting';
-        this.message = 'Opponent left';
+        this.roundEndsAt = 0;
+        this._lastStartedKey = '';
+        this._lastRoundStartedTs = 0;
+        if (isForfeitWin) {
+          this.roomCode = '';
+          this.players = 0;
+          this.status = 'idle';
+          this.message = 'Opponent left';
+        } else {
+          this.players = 1;
+          this.status = 'waiting';
+          this.message = 'Opponent left';
+        }
         this.emitState();
+        if (this.onOpponentLeft) {
+          try {
+            this.onOpponentLeft({
+              forfeitWin: isForfeitWin,
+              winner: winnerSlot,
+              reason,
+              roomCode: data.roomCode || '',
+            });
+          } catch (_) {}
+        }
         return;
       }
 
@@ -814,6 +841,13 @@
         this.intentionallyClosing = true;
         try { old.close(); } catch (_) {}
       }
+    }
+
+    leaveMatch(reason = 'quit') {
+      if (this.isConnected() && this.roomCode) {
+        this.safeSend({ type: 'leave', roomCode: this.roomCode, reason: String(reason || 'quit').slice(0, 20) });
+      }
+      this.disconnect();
     }
 
     disconnect() {
