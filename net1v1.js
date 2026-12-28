@@ -659,11 +659,16 @@
 
     sendMatchEvent(eventName, payload = {}) {
       if (!this.isConnected() || !this.roomCode) return false;
+      const evName = String(eventName || '');
+      const cleanPayload = payload && typeof payload === 'object' ? { ...payload } : {};
+      if ((evName === 'projectile_fired' || evName === 'skill_used') && !cleanPayload.owner && (this.slot === 'blue' || this.slot === 'red')) {
+        cleanPayload.owner = this.slot;
+      }
       const sent = this.safeSend({
         type: 'match_event',
         roomCode: this.roomCode,
-        event: String(eventName || ''),
-        payload,
+        event: evName,
+        payload: cleanPayload,
       }, false);
       if (sent) this._diagTx += 1;
       return sent;
@@ -908,7 +913,16 @@
           this.roundEndsAt = nextRoundEnds;
         }
         if (this.onMatchEvent && data.event) {
-          try { this.onMatchEvent(data.event, data.payload || {}, data.fromSlot || ''); } catch (_) {}
+          const evPayload = data.payload && typeof data.payload === 'object' ? { ...data.payload } : {};
+          if (data.event === 'projectile_fired' || data.event === 'skill_used') {
+            const rawOwner = typeof evPayload.owner === 'string' ? evPayload.owner.toLowerCase() : '';
+            if (rawOwner === 'host') evPayload.owner = 'blue';
+            else if (rawOwner === 'joiner') evPayload.owner = 'red';
+            else if (rawOwner !== 'blue' && rawOwner !== 'red' && (data.fromSlot === 'blue' || data.fromSlot === 'red')) {
+              evPayload.owner = data.fromSlot;
+            }
+          }
+          try { this.onMatchEvent(data.event, evPayload, data.fromSlot || ''); } catch (_) {}
         }
         return;
       }

@@ -8929,8 +8929,10 @@
                         }
                         mx = clamp(mx, arenaBounds.left + wallPad, arenaBounds.right - wallPad);
                         my = clamp(my, arenaBounds.top + wallPad, arenaBounds.bottom - wallPad);
+                        const ownerId = (override && (override.owner === 'blue' || override.owner === 'red')) ? override.owner : car.palette.id;
+                        const ownerPalette = CAR_PALETTES[ownerId] || car.palette;
                         this.mines.push({
-                                owner: car.palette.id, palette: car.palette, x: mx, y: my, radius, age: 0, grace: CONFIG.WEAPONS.bombGraceDuration, ttl: CONFIG.WEAPONS.bombTTL, pulsePhase: 0, lastPulseBeat: 0, proxAlert: 0,
+                                owner: ownerId, palette: ownerPalette, x: mx, y: my, radius, age: 0, grace: CONFIG.WEAPONS.bombGraceDuration, ttl: CONFIG.WEAPONS.bombTTL, pulsePhase: 0, lastPulseBeat: 0, proxAlert: 0,
                         });
                         return true;
                 }
@@ -9159,7 +9161,7 @@
                                 if (m.age >= 0.08) {
                                         for (const c of [blueCar, redCar]) {
                                                 if (!c || !c.alive) continue;
-                                                if (c.palette && c.palette.id === m.owner && m.age < m.grace) continue;
+                                                if (c.palette && c.palette.id === m.owner) continue; // owner is immune to own bomb
                                                 const d = Math.hypot(c.x - m.x, c.y - m.y);
                                                 const pVal = clamp(1 - (d - m.radius) / Math.max(40, m.radius * 2.1), 0, 1);
                                                 if (pVal > proxAlert) proxAlert = pVal;
@@ -9206,35 +9208,38 @@
                                 const pulse = 0.5 + 0.5 * Math.sin(Number.isFinite(m.pulsePhase) ? m.pulsePhase : (m.age || 0) * (fastWarn ? 20 : 6.5));
                                 const urgency = armed ? Math.max(prox, clamp(1 - timeLeft / Math.max(0.001, m.ttl - m.grace), 0, 1)) : 0;
                                 const fadeOut = timeLeft < 1.0 ? clamp(timeLeft / 1.0, 0.45, 1) : 1;
-                                const warnCol = fastWarn ? (pulse > 0.5 ? '#ff9f1c' : '#ff2a55') : (armed ? '#ff2a55' : m.palette.neon);
+                                const isBlueOwner = m.owner === 'blue' || m.owner === 'host';
+                                const baseCol = isBlueOwner ? '#00e5ff' : '#ff3b30';
+                                const altCol = isBlueOwner ? '#38bdf8' : '#ff7b1c';
+                                const baseRgb = isBlueOwner ? '0, 229, 255' : '255, 59, 48';
+                                const altRgb = isBlueOwner ? '47, 129, 247' : '255, 123, 28';
+                                const warnCol = fastWarn ? (pulse > 0.5 ? altCol : baseCol) : baseCol;
                                 ctx.save();
                                 ctx.globalAlpha = fadeOut;
                                 ctx.translate(m.x, m.y);
-                                // Ground armed blast-radius telegraph & pulsing red-amber hazard ring
+                                // Owner-colored ground blast-radius telegraph (cyan/blue for Blue, red/orange for Red)
                                 const grad = ctx.createRadialGradient(0, 0, m.radius * 0.14, 0, 0, m.radius);
                                 grad.addColorStop(0, fastWarn
-                                        ? `rgba(255, 128, 28, ${(0.28 + pulse * 0.34).toFixed(3)})`
-                                        : armed ? `rgba(255, 42, 85, ${(0.20 + pulse * 0.18).toFixed(3)})` : `rgba(${m.palette.neonRgb}, 0.12)`);
-                                grad.addColorStop(0.75, armed ? 'rgba(255, 42, 85, 0.11)' : 'rgba(0, 0, 0, 0)');
-                                grad.addColorStop(1, 'rgba(255, 42, 85, 0)');
+                                        ? `rgba(${altRgb}, ${(0.30 + pulse * 0.34).toFixed(3)})`
+                                        : `rgba(${baseRgb}, ${(0.22 + pulse * 0.20).toFixed(3)})`);
+                                grad.addColorStop(0.75, `rgba(${baseRgb}, 0.14)`);
+                                grad.addColorStop(1, `rgba(${baseRgb}, 0)`);
                                 ctx.fillStyle = grad;
                                 ctx.beginPath(); ctx.arc(0, 0, m.radius, 0, Math.PI * 2); ctx.fill();
                                 if (armed) {
-                                        ctx.strokeStyle = `rgba(255, ${Math.round(lerp(48, 185, pulse))}, 36, ${((1 - pulse) * (0.42 + urgency * 0.35)).toFixed(3)})`;
-                                        ctx.lineWidth = 1.6 + urgency * 1.4;
+                                        ctx.strokeStyle = `rgba(${pulse > 0.5 ? altRgb : baseRgb}, ${((1 - pulse) * (0.48 + urgency * 0.36)).toFixed(3)})`;
+                                        ctx.lineWidth = 1.8 + urgency * 1.4;
                                         ctx.beginPath(); ctx.arc(0, 0, m.radius * (0.82 + pulse * 0.34), 0, Math.PI * 2); ctx.stroke();
                                 }
-                                ctx.strokeStyle = fastWarn
-                                        ? `rgba(255, ${Math.round(lerp(60, 195, pulse))}, 32, ${(0.68 + pulse * 0.32).toFixed(3)})`
-                                        : armed ? `rgba(255, 48, 86, ${(0.52 + pulse * 0.42).toFixed(3)})` : `rgba(${m.palette.neonRgb}, 0.5)`;
-                                ctx.lineWidth = fastWarn ? 3.2 : armed ? 2.2 : 1.4;
+                                ctx.strokeStyle = `rgba(${fastWarn && pulse > 0.5 ? altRgb : baseRgb}, ${(0.72 + pulse * 0.28).toFixed(3)})`;
+                                ctx.lineWidth = fastWarn ? 3.4 : armed ? 2.6 : 1.8;
                                 ctx.setLineDash(armed ? [] : [5, 5]);
                                 ctx.beginPath(); ctx.arc(0, 0, m.radius, 0, Math.PI * 2); ctx.stroke();
                                 ctx.setLineDash([]);
-                                // Rotating radar countdown sweep ring (escalates speed & color near detonation)
+                                // Rotating radar countdown sweep ring (owner-colored for instant readability)
                                 const ringFrac = armed ? clamp(timeLeft / Math.max(0.001, m.ttl - m.grace), 0, 1) : clamp(m.age / m.grace, 0, 1);
-                                ctx.strokeStyle = armed ? warnCol : '#ffb703';
-                                ctx.lineWidth = armed ? 2.2 : 2.4;
+                                ctx.strokeStyle = armed ? warnCol : altCol;
+                                ctx.lineWidth = armed ? 2.4 : 2.2;
                                 ctx.beginPath();
                                 ctx.arc(0, 0, m.radius * 0.62, -Math.PI * 0.5, -Math.PI * 0.5 + ringFrac * Math.PI * 2);
                                 ctx.stroke();
@@ -9288,7 +9293,7 @@
                                 const ledG = ctx.createRadialGradient(-ledR * 0.25, -ledR * 0.25, ledR * 0.08, 0, 0, ledR * 1.1);
                                 ledG.addColorStop(0, '#fffdf5');
                                 ledG.addColorStop(0.45, warnCol);
-                                ledG.addColorStop(1, isFinalWindow ? '#a82208' : '#5e0b1e');
+                                ledG.addColorStop(1, isBlueOwner ? '#0a3d66' : (isFinalWindow ? '#a82208' : '#5e0b1e'));
                                 ctx.fillStyle = ledG;
                                 ctx.shadowColor = warnCol;
                                 ctx.shadowBlur = isFinalWindow ? 18 : armed ? (10 + urgency * 8) : 6;
@@ -9529,8 +9534,10 @@
                         const ang = (override && Number.isFinite(override.angle)) ? override.angle : car.headingAngle;
                         const x = ox - Math.cos(ang) * L * 0.72;
                         const y = oy - Math.sin(ang) * L * 0.72;
+                        const ownerId = (override && (override.owner === 'blue' || override.owner === 'red')) ? override.owner : car.palette.id;
+                        const ownerPalette = CAR_PALETTES[ownerId] || car.palette;
                         this.oils.push({
-                                owner: car.palette.id, palette: car.palette, x, y, radius: W * 1.78, age: 0, ttl: TACTICAL.oilTTL, seed: Math.random() * 100,
+                                owner: ownerId, palette: ownerPalette, x, y, radius: W * 1.78, age: 0, ttl: TACTICAL.oilTTL, seed: Math.random() * 100,
                         });
                         // Pool cap with FIFO eviction
                         while (this.oils.length > TACTICAL.oilMax) this.oils.shift();
@@ -9596,7 +9603,7 @@
                                 if (o.age >= o.ttl) { this.oils.splice(i, 1); continue; }
                                 for (const car of cars) {
                                         if (!car.alive || car.ghostTimer > 0 || car.skidTimer > 0 || car.oilCooldown > 0) continue;
-                                        if (o.owner === car.palette.id && o.age < TACTICAL.oilOwnerGrace) continue;
+                                        if (o.owner === car.palette.id) continue; // owner is immune to own oil slick
                                         if (Math.hypot(car.x - o.x, car.y - o.y) > o.radius * 0.92 + carRadius * 0.45) continue;
                                         car.skidTimer = TACTICAL.skidDuration;
                                         car.oilCooldown = TACTICAL.skidCooldown;
@@ -9639,9 +9646,12 @@
                                         const rr = R * (0.88 + 0.14 * Math.sin(i * 2.3 + o.seed) + 0.06 * Math.sin(i * 5.1 + o.seed * 1.7));
                                         pts.push([o.x + Math.cos(ang) * rr, o.y + Math.sin(ang) * rr]);
                                 }
+                                const isBlueOil = o.owner === 'blue' || o.owner === 'host';
+                                const oilRimCol = isBlueOil ? '#00e5ff' : '#ff4d24';
+                                const oilAltCol = isBlueOil ? '#2f81f7' : '#ff8c1a';
                                 ctx.save();
                                 ctx.globalAlpha = a;
-                                ctx.shadowColor = '#8a3dff';
+                                ctx.shadowColor = oilRimCol;
                                 ctx.shadowBlur = 12;
                                 ctx.beginPath();
                                 for (let i = 0; i < N; i++) {
@@ -9652,29 +9662,30 @@
                                 }
                                 ctx.closePath();
                                 const g = ctx.createRadialGradient(o.x - R * 0.2, o.y - R * 0.2, R * 0.1, o.x, o.y, R * 1.05);
-                                g.addColorStop(0, 'rgba(66, 24, 118, 0.96)');
-                                g.addColorStop(0.65, 'rgba(26, 8, 52, 0.96)');
-                                g.addColorStop(1, 'rgba(10, 3, 22, 0.96)');
+                                g.addColorStop(0, isBlueOil ? 'rgba(18, 64, 114, 0.96)' : 'rgba(116, 30, 18, 0.96)');
+                                g.addColorStop(0.65, isBlueOil ? 'rgba(9, 26, 52, 0.96)' : 'rgba(48, 12, 10, 0.96)');
+                                g.addColorStop(1, isBlueOil ? 'rgba(5, 12, 26, 0.97)' : 'rgba(20, 6, 6, 0.97)');
                                 ctx.fillStyle = g;
                                 ctx.fill();
                                 ctx.shadowBlur = 0;
-                                // Iridescent rim
-                                ctx.lineWidth = 3.4;
+                                // High-contrast owner-colored rim (cyan/blue for Blue, red/orange for Red)
+                                ctx.lineWidth = 3.8;
                                 for (let i = 0; i < N; i++) {
                                         const p0 = pts[i], p1 = pts[(i + 1) % N];
-                                        ctx.strokeStyle = `hsla(${((time * 95 + i * (360 / N)) % 360).toFixed(0)}, 98%, 68%, 0.94)`;
+                                        ctx.strokeStyle = i % 2 === 0 ? oilRimCol : oilAltCol;
                                         ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
                                 }
-                                ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
-                                ctx.lineWidth = 0.9;
+                                ctx.strokeStyle = isBlueOil ? 'rgba(180, 248, 255, 0.55)' : 'rgba(255, 224, 178, 0.55)';
+                                ctx.lineWidth = 1.1;
                                 ctx.beginPath();
-                                for (let i = 0; i <= N; i++) { const p = pts[i % N]; const qx = o.x + (p[0] - o.x) * 0.94, qy = o.y + (p[1] - o.y) * 0.94; if (i === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy); }
+                                for (let i = 0; i <= N; i++) { const p = pts[i % N]; const qx = o.x + (p[0] - o.x) * 0.92, qy = o.y + (p[1] - o.y) * 0.92; if (i === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy); }
                                 ctx.stroke();
-                                // Glossy highlight + shimmer swirl
-                                ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+                                // Glossy highlight + owner-tinted shimmer swirl
+                                ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
                                 ctx.beginPath(); ctx.ellipse(o.x - R * 0.3, o.y - R * 0.32, R * 0.34, R * 0.14, -0.55, 0, Math.PI * 2); ctx.fill();
-                                ctx.strokeStyle = `hsla(${((time * 90 + 180) % 360).toFixed(0)}, 95%, 70%, 0.45)`;
-                                ctx.lineWidth = 2.0;
+                                ctx.strokeStyle = oilRimCol;
+                                ctx.globalAlpha = a * 0.65;
+                                ctx.lineWidth = 2.2;
                                 ctx.beginPath(); ctx.arc(o.x + R * 0.05, o.y + R * 0.08, R * 0.5, time * 0.8, time * 0.8 + 1.5); ctx.stroke();
                                 ctx.restore();
                         }
@@ -13138,7 +13149,7 @@
                                         if (dSq < minSelfDistSq) minSelfDistSq = dSq;
                                 }
                                 for (const m of mines) {
-                                        if (m.owner === 'red' && m.age < m.grace) continue;
+                                        if (m.owner === 'red') continue; // AI is immune to its own mines
                                         const mDist = Math.hypot(sx - m.x, sy - m.y) - (m.radius + carWidth * 0.42);
                                         if (mDist < minMineThreat) minMineThreat = mDist;
                                 }
@@ -15338,14 +15349,17 @@
                                 const ang = (i / 10) * Math.PI * 2;
                                 hl.push([o.x - R * 0.3 + Math.cos(ang) * R * 0.3, o.y - R * 0.32 + Math.sin(ang) * R * 0.13, 0.8]);
                         }
-                        proj.drawPoly(ctx, outer, `rgba(22, 6, 46, ${(0.94 * a).toFixed(3)})`);
-                        proj.drawPoly(ctx, inner, `rgba(72, 26, 128, ${(0.62 * a).toFixed(3)})`);
+                        const isBlueOil = o.owner === 'blue' || o.owner === 'host';
+                        const oilRimCol = isBlueOil ? '#00e5ff' : '#ff4d24';
+                        const oilAltCol = isBlueOil ? '#2f81f7' : '#ff8c1a';
+                        proj.drawPoly(ctx, outer, isBlueOil ? `rgba(8, 24, 48, ${(0.95 * a).toFixed(3)})` : `rgba(42, 12, 10, ${(0.95 * a).toFixed(3)})`);
+                        proj.drawPoly(ctx, inner, isBlueOil ? `rgba(18, 72, 128, ${(0.66 * a).toFixed(3)})` : `rgba(128, 34, 18, ${(0.66 * a).toFixed(3)})`);
                         for (let i = 0; i < N; i++) {
-                                proj.drawLine(ctx, outer[i], outer[(i + 1) % N], `hsl(${((time * 95 + i * (360 / N)) % 360).toFixed(0)}, 98%, 68%)`, 3.4, 0.95 * a);
+                                proj.drawLine(ctx, outer[i], outer[(i + 1) % N], i % 2 === 0 ? oilRimCol : oilAltCol, 3.8, 0.96 * a);
                         }
                         for (let i = 0; i < 6; i++) {
                                 const a0 = time * 0.9 + i * 0.26, a1 = a0 + 0.26;
-                                proj.drawLine(ctx, [o.x + Math.cos(a0) * R * 0.52, o.y + Math.sin(a0) * R * 0.52, 0.72], [o.x + Math.cos(a1) * R * 0.52, o.y + Math.sin(a1) * R * 0.52, 0.72], `hsl(${((time * 120 + 180 + i * 24) % 360).toFixed(0)}, 96%, 72%)`, 2.4, 0.55 * a);
+                                proj.drawLine(ctx, [o.x + Math.cos(a0) * R * 0.52, o.y + Math.sin(a0) * R * 0.52, 0.72], [o.x + Math.cos(a1) * R * 0.52, o.y + Math.sin(a1) * R * 0.52, 0.72], oilRimCol, 2.5, 0.65 * a);
                         }
                         proj.drawPoly(ctx, hl, 'rgba(255, 255, 255, 0.28)', null, 1, a);
                 }
@@ -15760,8 +15774,12 @@
                         const prox = clamp(Number.isFinite(m.proxAlert) ? m.proxAlert : 0, 0, 1);
                         const urgent = timeLeft <= CONFIG.WEAPONS.bombFastPulseWindow || prox > 0.45;
                         const pulse = 0.5 + 0.5 * Math.sin(Number.isFinite(m.pulsePhase) ? m.pulsePhase : time * (urgent ? 20 : 7));
-                        const warnCol = urgent ? (pulse > 0.5 ? '#ff9f1c' : '#ff2a55') : (armed ? '#ff2a55' : (m.owner === 'blue' ? '#00e5ff' : '#ff2a55'));
-                        // Ground blast-radius telegraph disc + pulsing perimeter ring + echo wave + countdown sweep arc
+                        const isBlueOwner = m.owner === 'blue' || m.owner === 'host';
+                        const baseCol = isBlueOwner ? '#00e5ff' : '#ff3b30';
+                        const altCol = isBlueOwner ? '#38bdf8' : '#ff7b1c';
+                        const discRgb = isBlueOwner ? '0, 229, 255' : '255, 59, 48';
+                        const warnCol = urgent ? (pulse > 0.5 ? altCol : baseCol) : baseCol;
+                        // Owner-colored ground blast-radius telegraph disc + pulsing perimeter ring + echo wave + countdown sweep arc
                         const discPts = [], ringPts = [], echoPts = [];
                         for (let i = 0; i < 16; i++) {
                                 const a = (i / 16) * Math.PI * 2;
@@ -15769,17 +15787,17 @@
                                 ringPts.push([m.x + Math.cos(a) * m.radius, m.y + Math.sin(a) * m.radius, 0.72]);
                                 if (armed) echoPts.push([m.x + Math.cos(a) * m.radius * (0.82 + pulse * 0.34), m.y + Math.sin(a) * m.radius * (0.82 + pulse * 0.34), 0.8]);
                         }
-                        proj.drawPoly(ctx, discPts, `rgba(255, 42, 85, ${(0.10 + pulse * (urgent ? 0.22 : 0.10)).toFixed(3)})`);
-                        for (let i = 0; i < 16; i++) proj.drawLine(ctx, ringPts[i], ringPts[(i + 1) % 16], warnCol, urgent ? 3.0 : 1.9, 0.62 + pulse * 0.38);
+                        proj.drawPoly(ctx, discPts, `rgba(${discRgb}, ${(0.12 + pulse * (urgent ? 0.22 : 0.12)).toFixed(3)})`);
+                        for (let i = 0; i < 16; i++) proj.drawLine(ctx, ringPts[i], ringPts[(i + 1) % 16], warnCol, urgent ? 3.2 : 2.2, 0.72 + pulse * 0.28);
                         if (armed) {
-                                for (let i = 0; i < 16; i++) proj.drawLine(ctx, echoPts[i], echoPts[(i + 1) % 16], urgent ? '#ff9f1c' : '#ff2a55', 1.6, (1 - pulse) * 0.65);
+                                for (let i = 0; i < 16; i++) proj.drawLine(ctx, echoPts[i], echoPts[(i + 1) % 16], urgent ? altCol : baseCol, 1.8, (1 - pulse) * 0.72);
                         }
                         const sweepFrac = armed ? clamp(timeLeft / Math.max(0.001, m.ttl - m.grace), 0, 1) : clamp(m.age / m.grace, 0, 1);
                         const sweepSegs = Math.max(1, Math.round(sweepFrac * 16));
                         for (let i = 0; i < sweepSegs; i++) {
                                 const a0 = -Math.PI * 0.5 + (i / 16) * Math.PI * 2;
                                 const a1 = -Math.PI * 0.5 + ((i + 1) / 16) * Math.PI * 2;
-                                proj.drawLine(ctx, [m.x + Math.cos(a0) * m.radius * 0.62, m.y + Math.sin(a0) * m.radius * 0.62, 0.9], [m.x + Math.cos(a1) * m.radius * 0.62, m.y + Math.sin(a1) * m.radius * 0.62, 0.9], armed ? warnCol : '#ffb703', 2.2);
+                                proj.drawLine(ctx, [m.x + Math.cos(a0) * m.radius * 0.62, m.y + Math.sin(a0) * m.radius * 0.62, 0.9], [m.x + Math.cos(a1) * m.radius * 0.62, m.y + Math.sin(a1) * m.radius * 0.62, 0.9], armed ? warnCol : altCol, 2.2);
                         }
                         // Solid 3D octagonal armored dark-steel proximity mine casing + bolted ribs
                         const casingR = clamp(m.radius * 0.36, 9, 17);
@@ -19541,7 +19559,10 @@
                         }
                         if (eventName === 'projectile_fired' || eventName === 'skill_used') {
                                 if (this.state !== 'active') return;
-                                const ownerSlot = (payload.owner === 'blue' || payload.owner === 'red') ? payload.owner : fromSlot;
+                                const rawOwner = typeof payload.owner === 'string' ? payload.owner.toLowerCase() : '';
+                                const ownerSlot = (rawOwner === 'blue' || rawOwner === 'host')
+                                        ? 'blue'
+                                        : ((rawOwner === 'red' || rawOwner === 'joiner') ? 'red' : fromSlot);
                                 if (!ownerSlot || ownerSlot === localSlot) return; // never double-spawn own projectile/skill
                                 const ownerCar = ownerSlot === 'red' ? this.redCar : this.blueCar;
                                 if (!ownerCar) return;
@@ -19549,7 +19570,7 @@
                                 const fx = isNorm ? (bLeft + clamp(payload.u, 0, 1) * bW) : (Number.isFinite(payload.x) ? payload.x : ownerCar.x);
                                 const fy = isNorm ? (bTop + clamp(payload.v, 0, 1) * bH) : (Number.isFinite(payload.z) ? payload.z : ownerCar.y);
                                 const ang = Number.isFinite(payload.angle) ? payload.angle : ownerCar.headingAngle;
-                                const override = { x: fx, y: fy, angle: ang, variant: payload.variant || '' };
+                                const override = { x: fx, y: fy, angle: ang, variant: payload.variant || '', owner: ownerSlot };
                                 const sType = payload.type;
                                 if (sType === 'rocket') {
                                         if (!override.variant) override.variant = ownerCar.rocketVariant || 'arrow';
@@ -22402,8 +22423,8 @@
                                 for (const car of [this.blueCar, this.redCar]) {
                                         if (!car.alive || car.ghostTimer > 0 || this.roundResolved) continue;
                                         const isOwner = car.palette.id === m.owner;
-                                        if (isOwner && m.age < m.grace) continue;
-                                        if (!isOwner && m.age < 0.08) continue;
+                                        if (isOwner) continue; // owner is completely immune to own bomb (no damage/knockback/death)
+                                        if (m.age < 0.08) continue;
                                         let hitMine = false;
                                         const hullCircles = car.getHullCircles(this.arena.bounds.minDim);
                                         for (const hc of hullCircles) {
@@ -22503,8 +22524,8 @@
                                 if (!closeShave) {
                                         for (const m of this.weapons.mines) {
                                                 const isOwner = m.owner === car.palette.id;
-                                                if (isOwner && m.age < m.grace) continue;
-                                                if (!isOwner && m.age < 0.08) continue;
+                                                if (isOwner) continue; // owner is immune to own mine
+                                                if (m.age < 0.08) continue;
                                                 const clearance = Math.hypot(car.x - m.x, car.y - m.y) - (carRadius + m.radius);
                                                 if (clearance > 0 && clearance <= band) {
                                                         closeShave = true;

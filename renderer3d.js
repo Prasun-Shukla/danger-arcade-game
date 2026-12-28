@@ -1299,14 +1299,15 @@
         const base = new THREE.Mesh(mBaseGeo, new THREE.MeshStandardMaterial({ color: 0x1a202c, roughness: 0.48, metalness: 0.65 }));
         base.position.y = 3.1; base.castShadow = false; // mine already has contact shadow blob
         g.add(base);
+        const studMat = new THREE.MeshStandardMaterial({ color: 0xff9f1c, emissive: 0xff4500, emissiveIntensity: 0.45, roughness: 0.38 });
         for (let k = 0; k < 4; k++) {
           const a = (k / 4) * Math.PI * 2 + Math.PI * 0.25;
-          const stud = new THREE.Mesh(mStudGeo, new THREE.MeshStandardMaterial({ color: 0xff9f1c, emissive: 0xff4500, emissiveIntensity: 0.35, roughness: 0.4 }));
+          const stud = new THREE.Mesh(mStudGeo, studMat);
           stud.position.set(Math.cos(a) * 10.6, 5.4, Math.sin(a) * 10.6);
           stud.rotation.y = -a;
           g.add(stud);
         }
-        const domeMat = new THREE.MeshStandardMaterial({ color: 0xff2a55, emissive: 0xff2a55, emissiveIntensity: 0.9, roughness: 0.24 });
+        const domeMat = new THREE.MeshStandardMaterial({ color: 0xff2a55, emissive: 0xff2a55, emissiveIntensity: 0.95, roughness: 0.22 });
         const dome = new THREE.Mesh(mDomeGeo, domeMat);
         dome.position.y = 6.2;
         g.add(dome);
@@ -1318,14 +1319,14 @@
         const spark = new THREE.Mesh(mSparkGeo, sparkMat);
         spark.position.set(3.2, 18.8, 0);
         g.add(spark);
-        const rMat = new THREE.MeshBasicMaterial({ color: 0xff2a55, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false });
+        const rMat = new THREE.MeshBasicMaterial({ color: 0xff2a55, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
         const ring = new THREE.Mesh(mRingGeo, rMat);
         ring.rotation.x = -Math.PI * 0.5;
         ring.position.y = 0.85;
         g.add(ring);
         g.visible = false;
         this.dynamicGroup.add(g);
-        this.bombPool.push({ group: g, domeMat, spark, sparkMat, ring, ringMat: rMat });
+        this.bombPool.push({ group: g, studMat, domeMat, spark, sparkMat, ring, ringMat: rMat });
       }
 
       // EMP expanding ring pool
@@ -1340,13 +1341,13 @@
         this.empPool.push({ mesh: m, mat });
       }
 
-      // Oil slick puddle pool (glossy ground-hugging dark oil + organic lobe + crisp iridescent rim)
+      // Oil slick puddle pool (glossy ground-hugging dark oil + organic lobe + crisp owner-colored rim)
       const oilGeo = new THREE.CylinderGeometry(1, 1, 1.0, 24);
-      const oilRimGeo = new THREE.TorusGeometry(1, 0.058, 6, 28);
+      const oilRimGeo = new THREE.TorusGeometry(1, 0.085, 6, 30);
       const OilMatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
       for (let i = 0; i < 10; i++) {
         const g = new THREE.Group();
-        const oilParams = { color: 0x140826, roughness: 0.06, metalness: 0.85, transparent: true, opacity: 0.94 };
+        const oilParams = { color: 0x0b1626, roughness: 0.06, metalness: 0.85, transparent: true, opacity: 0.95 };
         if (OilMatCls === THREE.MeshPhysicalMaterial) { oilParams.clearcoat = 1.0; oilParams.clearcoatRoughness = 0.05; }
         const oilMat = new OilMatCls(oilParams);
         const puddle = new THREE.Mesh(oilGeo, oilMat);
@@ -1356,20 +1357,20 @@
         lobe.position.set(0.32, 0.52, -0.22);
         lobe.scale.set(0.66, 0.95, 0.72);
         g.add(lobe);
-        const rimMat = new THREE.MeshBasicMaterial({ color: 0xd8b4fe, transparent: true, opacity: 0.85 });
+        const rimMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.92 });
         const rim = new THREE.Mesh(oilRimGeo, rimMat);
         rim.rotation.x = Math.PI * 0.5;
-        rim.position.y = 1.15;
+        rim.position.y = 1.18;
         g.add(rim);
-        const outerSheenMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false });
+        const outerSheenMat = new THREE.MeshBasicMaterial({ color: 0x2f81f7, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false });
         const outerSheen = new THREE.Mesh(oilRimGeo, outerSheenMat);
         outerSheen.rotation.x = Math.PI * 0.5;
-        outerSheen.scale.set(1.06, 1.06, 1);
-        outerSheen.position.y = 1.18;
+        outerSheen.scale.set(1.08, 1.08, 1);
+        outerSheen.position.y = 1.22;
         g.add(outerSheen);
         g.visible = false;
         this.dynamicGroup.add(g);
-        this.oilPool.push({ group: g, rimMat, outerSheenMat });
+        this.oilPool.push({ group: g, oilMat, rimMat, outerSheenMat });
       }
 
       // Pickup burst ring pool
@@ -3358,7 +3359,7 @@
         }
       }
 
-      // Sync bombs/mines (danger ring + flickering fuse spark)
+      // Sync bombs/mines (owner-coded cyan/blue vs red/orange danger ring + flickering fuse spark)
       const mines = (game.weapons && game.weapons.mines) || [];
       for (let i = 0; i < this.bombPool.length; i++) {
         const slot = this.bombPool[i];
@@ -3366,16 +3367,28 @@
         if (!m) { slot.group.visible = false; continue; }
         slot.group.visible = true;
         slot.group.position.set(m.x - b.centerX, 0, m.y - b.centerY);
+        const isBlue = m.owner === 'blue' || m.owner === 'host';
+        const domeHex = isBlue ? 0x00d8ff : 0xff2e3b;
+        const ringHex = isBlue ? 0x00e5ff : 0xff4522;
+        const studHex = isBlue ? 0x38bdf8 : 0xff8c1a;
+        const studEmissive = isBlue ? 0x0077ff : 0xff3b1f;
+        slot.domeMat.color.setHex(domeHex);
+        slot.domeMat.emissive.setHex(domeHex);
+        slot.ringMat.color.setHex(ringHex);
+        if (slot.studMat) {
+          slot.studMat.color.setHex(studHex);
+          slot.studMat.emissive.setHex(studEmissive);
+        }
         const blink = 0.5 + 0.5 * Math.sin(time * (m.proxAlert > 0.2 ? 20 : 8) + i);
-        slot.domeMat.emissiveIntensity = 0.62 + blink * 1.0;
-        const rs = 0.92 + blink * 0.34;
+        slot.domeMat.emissiveIntensity = 0.72 + blink * 1.05;
+        const rs = 0.94 + blink * 0.34;
         slot.ring.scale.set(rs, rs, 1);
-        slot.ringMat.opacity = 0.42 + blink * 0.52;
+        slot.ringMat.opacity = 0.62 + blink * 0.36;
         if (slot.spark) {
           const spScale = 0.72 + Math.abs(Math.sin(time * 38 + i * 2.1)) * 0.85;
           slot.spark.scale.set(spScale, spScale, spScale);
           slot.spark.rotation.y = time * 16 + i;
-          slot.sparkMat.color.setHex(blink > 0.55 ? 0xffffff : 0xffb703);
+          slot.sparkMat.color.setHex(blink > 0.55 ? 0xffffff : (isBlue ? 0x45f3ff : 0xffa62b));
         }
       }
 
@@ -3393,7 +3406,7 @@
         slot.mat.opacity = (1 - t) * 0.9;
       }
 
-      // Sync oil slicks
+      // Sync oil slicks (owner-coded cyan/blue vs red/orange rim & sheen for bright turf readability)
       const oils = (game.tactical && game.tactical.oils) || [];
       for (let i = 0; i < this.oilPool.length; i++) {
         const slot = this.oilPool[i];
@@ -3403,9 +3416,13 @@
         slot.group.position.set(o.x - b.centerX, 0, o.y - b.centerY);
         const r = Math.max(10, o.radius || 32);
         slot.group.scale.set(r, 1, r * 0.88);
+        const isBlue = o.owner === 'blue' || o.owner === 'host';
+        if (slot.oilMat) slot.oilMat.color.setHex(isBlue ? 0x071a30 : 0x260c09);
+        slot.rimMat.color.setHex(isBlue ? 0x00e5ff : 0xff4d24);
+        if (slot.outerSheenMat) slot.outerSheenMat.color.setHex(isBlue ? 0x2f81f7 : 0xff8c1a);
         const fade = o.ttl - o.age < 1.2 ? clamp((o.ttl - o.age) / 1.2, 0, 1) : 1;
-        slot.rimMat.opacity = (0.72 + 0.16 * Math.sin(time * 4 + i)) * fade;
-        if (slot.outerSheenMat) slot.outerSheenMat.opacity = (0.36 + 0.14 * Math.cos(time * 3.2 + i)) * fade;
+        slot.rimMat.opacity = (0.86 + 0.12 * Math.sin(time * 4 + i)) * fade;
+        if (slot.outerSheenMat) slot.outerSheenMat.opacity = (0.56 + 0.16 * Math.cos(time * 3.2 + i)) * fade;
       }
 
       // Sync pickup burst rings
