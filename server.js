@@ -431,20 +431,25 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue') {
     if (Array.isArray(raw.powerUps)) {
       out.powerUps = raw.powerUps.slice(0, 12).map((p) => {
         const hasUV = p && p.u !== undefined && p.v !== undefined && Number.isFinite(Number(p.u)) && Number.isFinite(Number(p.v));
+        const uid = p && typeof p.uid === 'string' ? p.uid.slice(0, 24) : '';
         if (hasUV) {
-          return {
+          const item = {
             id: typeof p.id === 'string' ? p.id.slice(0, 20) : '',
             k: typeof p.k === 'string' ? p.k.slice(0, 20) : '',
             u: round4(clampNum(p.u, 0, 1, 0.5)),
             v: round4(clampNum(p.v, 0, 1, 0.5)),
           };
+          if (uid) item.uid = uid;
+          return item;
         }
-        return {
+        const item = {
           id: typeof p.id === 'string' ? p.id.slice(0, 20) : '',
           k: typeof p.k === 'string' ? p.k.slice(0, 20) : '',
           x: round2(clampNum(p.x, -5000, 10000, 0)),
           y: round2(clampNum(p.y, -5000, 10000, 0)),
         };
+        if (uid) item.uid = uid;
+        return item;
       });
     }
   }
@@ -509,6 +514,7 @@ function handleWsMessage(ws, raw) {
         rules: partner.rules || rules,
         roundEndsAt,
         started: true,
+        pickedPowerUps: new Set(),
         createdAt: now,
         lastActivityAt: now,
         players: new Map(),
@@ -579,6 +585,7 @@ function handleWsMessage(ws, raw) {
       rules: sanitizeRules(msg.rules),
       roundEndsAt: 0,
       started: false,
+      pickedPowerUps: new Set(),
       createdAt: now,
       lastActivityAt: now,
       players: new Map(),
@@ -667,6 +674,7 @@ function handleWsMessage(ws, raw) {
     broadcastRoomState(room, 'room_state');
     if (room.players.size === 2 && getReadyCount(room) === 2 && !room.started) {
       room.started = true;
+      if (room.pickedPowerUps) room.pickedPowerUps.clear();
       room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
       broadcastAll(room, {
         type: 'start',
@@ -695,6 +703,7 @@ function handleWsMessage(ws, raw) {
       return;
     }
     room.started = true;
+    if (room.pickedPowerUps) room.pickedPowerUps.clear();
     room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
     broadcastAll(room, {
       type: 'start',
@@ -773,15 +782,95 @@ function handleWsMessage(ws, raw) {
     if (!room || !slot) return;
     touchRoom(room);
     const eventName = typeof msg.event === 'string' ? msg.event.toLowerCase().slice(0, 24) : '';
-    const allowedEvents = new Set(['round_over', 'round_started', 'next_round', 'match_end', 'rematch', 'sudden_death']);
+    const allowedEvents = new Set([
+      'round_over',
+      'round_started',
+      'next_round',
+      'match_end',
+      'rematch',
+      'sudden_death',
+      'powerup_spawn',
+      'powerup_pickup',
+      'skill_used',
+      'projectile_fired',
+    ]);
     if (!allowedEvents.has(eventName)) return;
     const rawPayload = msg.payload && typeof msg.payload === 'object' ? { ...msg.payload } : {};
+    if (eventName === 'powerup_spawn') {
+      if (slot !== 'blue') return; // Host ('blue') is single authority for powerup spawns
+      const id = typeof rawPayload.id === 'string' ? rawPayload.id.slice(0, 24) : '';
+      const pType = typeof rawPayload.type === 'string' ? rawPayload.type.slice(0, 20) : '';
+      if (!id || !pType) return;
+      const cleanSpawn = {
+        id,
+        type: pType,
+        variant: typeof rawPayload.variant === 'string' ? rawPayload.variant.slice(0, 16) : '',
+        n: 1,
+        u: round4(clampNum(rawPayload.u, 0, 1, 0.5)),
+        v: round4(clampNum(rawPayload.v, 0, 1, 0.5)),
+        x: round2(clampNum(rawPayload.x, -5000, 10000, 0)),
+        z: round2(clampNum(rawPayload.z, -5000, 10000, 0)),
+        createdAt: Number.isFinite(Number(rawPayload.createdAt)) ? Math.floor(Number(rawPayload.createdAt)) : Date.now(),
+      };
+      const other = room.players.get('red');
+      if (other && other.ws !== ws) {
+        safeSend(other.ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanSpawn });
+      }
+      return;
+    }
+    if (eventName === 'powerup_pickup') {
+      const id = typeof rawPayload.id === 'string' ? rawPayload.id.slice(0, 24) : '';
+      const pType = typeof rawPayload.type === 'string' ? rawPayload.type.slice(0, 20) : '';
+      if (!id || !pType) return;
+      if (!room.pickedPowerUps) room.pickedPowerUps = new Set();
+      if (room.pickedPowerUps.has(id)) return; // atomic server double-pick guard
+      room.pickedPowerUps.add(id);
+      if (room.pickedPowerUps.size > 200) {
+        const first = room.pickedPowerUps.values().next().value;
+        if (first !== undefined) room.pickedPowerUps.delete(first);
+      }
+      const cleanPickup = {
+        id,
+        by: slot === 'blue' ? 'host' : 'joiner',
+        slot,
+        type: pType,
+        variant: typeof rawPayload.variant === 'string' ? rawPayload.variant.slice(0, 16) : '',
+      };
+      const otherSlot = slot === 'blue' ? 'red' : 'blue';
+      const other = room.players.get(otherSlot);
+      if (other && other.ws !== ws) {
+        safeSend(other.ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanPickup });
+      }
+      return;
+    }
+    if (eventName === 'skill_used' || eventName === 'projectile_fired') {
+      const sType = typeof rawPayload.type === 'string' ? rawPayload.type.slice(0, 20) : '';
+      if (!sType) return;
+      const cleanSkill = {
+        type: sType,
+        variant: typeof rawPayload.variant === 'string' ? rawPayload.variant.slice(0, 16) : '',
+        owner: slot,
+        n: 1,
+        u: round4(clampNum(rawPayload.u, 0, 1, 0.5)),
+        v: round4(clampNum(rawPayload.v, 0, 1, 0.5)),
+        x: round2(clampNum(rawPayload.x, -5000, 10000, 0)),
+        z: round2(clampNum(rawPayload.z, -5000, 10000, 0)),
+        angle: round2(clampNum(rawPayload.angle, -Math.PI * 4, Math.PI * 4, 0)),
+      };
+      const otherSlot = slot === 'blue' ? 'red' : 'blue';
+      const other = room.players.get(otherSlot);
+      if (other && other.ws !== ws) {
+        safeSend(other.ws, { type: 'match_event', roomCode: room.code, fromSlot: slot, event: eventName, payload: cleanSkill });
+      }
+      return;
+    }
     if (eventName === 'round_started') {
       if (slot !== 'blue') return; // host-authoritative round clock anchor
       const nowMs = Date.now();
       // Guard against duplicate round_started packets inside the same second
       if (room.roundStartedAt && nowMs - room.roundStartedAt < 1000) return;
       room.roundStartedAt = nowMs;
+      if (room.pickedPowerUps) room.pickedPowerUps.clear();
       const dur = clampNum(rawPayload.roundDuration, 10, 600, DEFAULT_ROUND_DURATION_SEC);
       room.roundEndsAt = nowMs + Math.round(dur * 1000);
       rawPayload.roundEndsAt = room.roundEndsAt;
@@ -798,6 +887,7 @@ function handleWsMessage(ws, raw) {
     if (eventName === 'rematch' || eventName === 'next_round' || eventName === 'sudden_death') {
       room.started = true;
       room.roundStartedAt = 0;
+      if (room.pickedPowerUps) room.pickedPowerUps.clear();
       room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
       rawPayload.roundEndsAt = room.roundEndsAt;
       rawPayload.mapId = room.mapId;
@@ -812,7 +902,7 @@ function handleWsMessage(ws, raw) {
     };
     const otherSlot = slot === 'blue' ? 'red' : 'blue';
     const other = room.players.get(otherSlot);
-    if (other) {
+    if (other && other.ws !== ws) {
       safeSend(other.ws, payload);
     }
     return;

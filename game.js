@@ -8138,6 +8138,8 @@
                         this.lastSpawnedType = null;
                         this.lastSectorKey = -1;
                         this.nextRocketVariantIdx = 0;
+                        this.nextId = 1;
+                        this.onSpawn = null;
                 }
                 clear() {
                         this.items.length = 0;
@@ -8146,6 +8148,38 @@
                         this.lastSpawnedType = null;
                         this.lastSectorKey = -1;
                         this.nextRocketVariantIdx = 0;
+                        this.nextId = 1;
+                }
+                addSyncedItem(spec) {
+                        if (!spec || !spec.id || !spec.type || !Number.isFinite(spec.x) || !Number.isFinite(spec.y)) return null;
+                        for (const existing of this.items) {
+                                if (existing.id === spec.id) return existing;
+                        }
+                        const item = {
+                                id: spec.id,
+                                type: spec.type,
+                                x: spec.x,
+                                y: spec.y,
+                                age: 0,
+                                ttl: CONFIG.POWERUPS.orbTTL,
+                                pulsePhase: 0,
+                                spawnScale: 0.15,
+                                createdAt: Number.isFinite(spec.createdAt) ? spec.createdAt : Date.now(),
+                        };
+                        if (spec.type === 'rocket' && spec.rocketVariant) {
+                                item.rocketVariant = spec.rocketVariant;
+                        }
+                        this.items.push(item);
+                        return item;
+                }
+                removeById(id) {
+                        if (!id) return null;
+                        for (let i = this.items.length - 1; i >= 0; i--) {
+                                if (this.items[i] && this.items[i].id === id) {
+                                        return this.items.splice(i, 1)[0];
+                                }
+                        }
+                        return null;
                 }
                 refillTypeDeck() {
                         const deck = CONFIG.POWERUPS.types.slice();
@@ -8405,13 +8439,17 @@
                         const type = this.drawNextType();
                         this.lastSectorKey = chosen.key;
                         const item = {
-                                type, x: chosen.x, y: chosen.y, age: 0, ttl: CONFIG.POWERUPS.orbTTL, pulsePhase: Math.random() * Math.PI * 2, spawnScale: 0.1,
+                                id: `pu_${this.nextId++}`,
+                                type, x: chosen.x, y: chosen.y, age: 0, ttl: CONFIG.POWERUPS.orbTTL, pulsePhase: Math.random() * Math.PI * 2, spawnScale: 0.1, createdAt: Date.now(),
                         };
                         if (type === 'rocket') {
                                 item.rocketVariant = ROCKET_VARIANTS[this.nextRocketVariantIdx % ROCKET_VARIANTS.length];
                                 this.nextRocketVariantIdx += 1;
                         }
                         this.items.push(item);
+                        if (typeof this.onSpawn === 'function') {
+                                try { this.onSpawn(item); } catch (_) { }
+                        }
                         return true;
                 }
                 consumeForCar(car, arenaMinDim, effects = null) {
@@ -8777,9 +8815,9 @@
                                 mapPt(m);
                         }
                 }
-                fireRocket(car, arenaMinDim, effects = null) {
-                        const variant = car.rocketVariant;
-                        if (!variant || !car.alive) return null;
+                fireRocket(car, arenaMinDim, effects = null, override = null) {
+                        const variant = (override && override.variant) || car.rocketVariant;
+                        if (!variant || (!override && !car.alive)) return null;
                         car.rocketVariant = null;
                         const { length: L } = Car.getDimensions(arenaMinDim);
                         const baseSpeed = Car.getBaseSpeed(arenaMinDim);
@@ -8792,12 +8830,15 @@
                         }
                         const speed = baseSpeed * speedMult;
                         const spawnDist = L * 0.54;
+                        const originX = (override && Number.isFinite(override.x)) ? override.x : car.x;
+                        const originY = (override && Number.isFinite(override.y)) ? override.y : car.y;
+                        const baseHeading = (override && Number.isFinite(override.angle)) ? override.angle : car.headingAngle;
                         for (const offset of offsets) {
-                                const angle = normalizeAngle(car.headingAngle + offset);
-                                const sx = car.x + Math.cos(angle) * spawnDist;
-                                const sy = car.y + Math.sin(angle) * spawnDist;
+                                const angle = normalizeAngle(baseHeading + offset);
+                                const sx = originX + Math.cos(angle) * spawnDist;
+                                const sy = originY + Math.sin(angle) * spawnDist;
                                 this.rockets.push({
-                                        owner: car.palette.id, palette: car.palette, variant, x: sx, y: sy, prevX: car.x, prevY: car.y, angle, speed, bouncesLeft: 1, age: 0, ttl: CONFIG.WEAPONS.rocketMaxTTL, fxAccum: 0, trail: [{ x: sx, y: sy }],
+                                        owner: car.palette.id, palette: car.palette, variant, x: sx, y: sy, prevX: originX, prevY: originY, angle, speed, bouncesLeft: 1, age: 0, ttl: CONFIG.WEAPONS.rocketMaxTTL, fxAccum: 0, trail: [{ x: sx, y: sy }],
                                 });
                                 if (effects && typeof effects.spawnRocketLaunch === 'function') {
                                         effects.spawnRocketLaunch(sx, sy, angle, car.palette, variant);
@@ -8805,13 +8846,16 @@
                         }
                         return variant;
                 }
-                dropMine(car, arenaBounds, dangerBox, pillars = [], barriers = [], angledPillars = []) {
-                        if (car.bombAmmo <= 0 || !car.alive) return false;
-                        car.bombAmmo -= 1;
+                dropMine(car, arenaBounds, dangerBox, pillars = [], barriers = [], angledPillars = [], override = null) {
+                        if (!override && (car.bombAmmo <= 0 || !car.alive)) return false;
+                        car.bombAmmo = Math.max(0, (car.bombAmmo || 0) - 1);
                         const { length: L } = Car.getDimensions(arenaBounds.minDim);
                         const radius = clamp(arenaBounds.minDim * CONFIG.WEAPONS.bombRadiusRatio, CONFIG.WEAPONS.bombMinRadius, CONFIG.WEAPONS.bombMaxRadius);
-                        let mx = car.x - Math.cos(car.headingAngle) * (L * 0.66);
-                        let my = car.y - Math.sin(car.headingAngle) * (L * 0.66);
+                        const originX = (override && Number.isFinite(override.x)) ? override.x : car.x;
+                        const originY = (override && Number.isFinite(override.y)) ? override.y : car.y;
+                        const baseHeading = (override && Number.isFinite(override.angle)) ? override.angle : car.headingAngle;
+                        let mx = originX - Math.cos(baseHeading) * (L * 0.66);
+                        let my = originY - Math.sin(baseHeading) * (L * 0.66);
                         const wallPad = radius + 6;
                         mx = clamp(mx, arenaBounds.left + wallPad, arenaBounds.right - wallPad);
                         my = clamp(my, arenaBounds.top + wallPad, arenaBounds.bottom - wallPad);
@@ -9468,18 +9512,23 @@
                                 ctx.restore();
                         }
                 }
-                castEmp(car, arenaMinDim) {
+                castEmp(car, arenaMinDim, override = null) {
                         const maxR = clamp(arenaMinDim * TACTICAL.empRadiusRatio, TACTICAL.empMinRadius, TACTICAL.empMaxRadius);
+                        const ox = (override && Number.isFinite(override.x)) ? override.x : car.x;
+                        const oy = (override && Number.isFinite(override.y)) ? override.y : car.y;
                         this.emps.push({
-                                owner: car.palette.id, palette: car.palette, x: car.x, y: car.y, age: 0, ttl: TACTICAL.empDuration, maxR, hits: new Set(), spin: Math.random() * Math.PI * 2,
+                                owner: car.palette.id, palette: car.palette, x: ox, y: oy, age: 0, ttl: TACTICAL.empDuration, maxR, hits: new Set(), spin: Math.random() * Math.PI * 2,
                         });
                         while (this.emps.length > TACTICAL.empMax) this.emps.shift();
-                        this.flashes.push({ x: car.x, y: car.y, age: 0, ttl: 0.3, r: maxR * 0.2, color: '125, 249, 255' });
+                        this.flashes.push({ x: ox, y: oy, age: 0, ttl: 0.3, r: maxR * 0.2, color: '125, 249, 255' });
                 }
-                dropOil(car, arenaMinDim) {
+                dropOil(car, arenaMinDim, override = null) {
                         const { length: L, width: W } = Car.getDimensions(arenaMinDim);
-                        const x = car.x - Math.cos(car.headingAngle) * L * 0.72;
-                        const y = car.y - Math.sin(car.headingAngle) * L * 0.72;
+                        const ox = (override && Number.isFinite(override.x)) ? override.x : car.x;
+                        const oy = (override && Number.isFinite(override.y)) ? override.y : car.y;
+                        const ang = (override && Number.isFinite(override.angle)) ? override.angle : car.headingAngle;
+                        const x = ox - Math.cos(ang) * L * 0.72;
+                        const y = oy - Math.sin(ang) * L * 0.72;
                         this.oils.push({
                                 owner: car.palette.id, palette: car.palette, x, y, radius: W * 1.78, age: 0, ttl: TACTICAL.oilTTL, seed: Math.random() * 100,
                         });
@@ -16293,6 +16342,8 @@
                         this.onlineRoundEndsAt = 0;
                         this._remoteSyncBuffer = null;
                         this._pendingOnlineSnapshot = null;
+                        this._pendingOnlineEvents = [];
+                        this._pickedPowerUpIds = new Set();
                         this._lastSyncedPowerUpSig = '';
                         this._lastOpponentGapPx = 0;
                         this._netDiagEl = null;
@@ -18870,13 +18921,18 @@
                                 onStateSync: (snapshot, fromSlot, sentTs) => {
                                         this.applyOnlineStateSnapshot(snapshot, fromSlot, sentTs);
                                 },
-                                onMatchEvent: (eventName, payload) => {
-                                        this.handleOnlineMatchEvent(eventName, payload);
+                                onMatchEvent: (eventName, payload, fromSlot) => {
+                                        this.queueOnlineMatchEvent(eventName, payload, fromSlot);
                                 },
                                 onOpponentLeft: (info) => {
                                         this.handleOnlineOpponentLeft(info);
                                 },
                         });
+                        if (this.powerUps) {
+                                this.powerUps.onSpawn = (item) => {
+                                        this.broadcastOnlinePowerUpSpawn(item);
+                                };
+                        }
                         this.syncOnlineRoomUi(this.net1v1.getState());
                 }
                 normalizeSteerSensitivity(raw) {
@@ -19053,6 +19109,7 @@
                                 if (this.isSuddenDeath) snap.isSuddenDeath = 1;
                                 if (this.powerUps && Array.isArray(this.powerUps.items)) {
                                         const list = this.powerUps.items.slice(0, 12).map((p) => ({
+                                                uid: p.id || '',
                                                 id: p.rocketVariant || '',
                                                 k: p.type || '',
                                                 u: r4(clamp((p.x - bLeft) / bW, 0, 1)),
@@ -19170,13 +19227,22 @@
                                         }
                                 }
                                 if (Array.isArray(snapshot.powerUps) && this.powerUps && Array.isArray(this.powerUps.items)) {
+                                        const existingById = new Map();
+                                        for (const ex of this.powerUps.items) {
+                                                if (ex && ex.id) existingById.set(ex.id, ex);
+                                        }
                                         this.powerUps.items = snapshot.powerUps
                                                 .map((p) => {
                                                         if (!p) return null;
+                                                        const uid = typeof p.uid === 'string' && p.uid ? p.uid : '';
+                                                        if (uid && this._pickedPowerUpIds && this._pickedPowerUpIds.has(uid)) return null;
                                                         const px = Number.isFinite(p.u) ? (bLeft + clamp(p.u, 0, 1) * bW) : p.x;
                                                         const py = Number.isFinite(p.v) ? (bTop + clamp(p.v, 0, 1) * bH) : p.y;
                                                         if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
-                                                        const it = { type: p.k, x: px, y: py, age: 0, ttl: CONFIG.POWERUPS.orbTTL, pulsePhase: 0, spawnScale: 1 };
+                                                        const prev = uid ? existingById.get(uid) : null;
+                                                        const it = prev
+                                                                ? (prev.x = px, prev.y = py, prev)
+                                                                : { id: uid || `pu_sync_${p.k}_${Math.round(px)}_${Math.round(py)}`, type: p.k, x: px, y: py, age: 0, ttl: CONFIG.POWERUPS.orbTTL, pulsePhase: 0, spawnScale: 1 };
                                                         if (p.k === 'rocket' && p.id) it.rocketVariant = p.id;
                                                         return it;
                                                 })
@@ -19306,9 +19372,148 @@
                         this._netDiagGapSamples = 0;
                         this._netDiagGapMax = 0;
                 }
-                handleOnlineMatchEvent(eventName, payload = {}) {
+                broadcastOnlinePowerUpSpawn(item) {
+                        if (!item || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || this.state !== 'active') return;
+                        if (!this.net1v1 || !this.net1v1.isConnected() || this.getLocalOnlineSlot() !== 'blue') return;
+                        const b = this.arena && this.arena.bounds;
+                        const bW = Math.max(1, (b && b.width) || 1);
+                        const bH = Math.max(1, (b && b.height) || 1);
+                        const bLeft = (b && Number.isFinite(b.left)) ? b.left : 0;
+                        const bTop = (b && Number.isFinite(b.top)) ? b.top : 0;
+                        const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+                        const r4 = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
+                        this.net1v1.sendMatchEvent('powerup_spawn', {
+                                id: item.id,
+                                type: item.type,
+                                variant: item.rocketVariant || '',
+                                n: 1,
+                                u: r4(clamp((item.x - bLeft) / bW, 0, 1)),
+                                v: r4(clamp((item.y - bTop) / bH, 0, 1)),
+                                x: r2(item.x),
+                                z: r2(item.y),
+                                createdAt: item.createdAt || Date.now(),
+                        });
+                }
+                broadcastOnlineSkillUsed(eventName, car, type, variant = '') {
+                        if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1 || this.state !== 'active') return;
+                        if (!this.net1v1 || !this.net1v1.isConnected()) return;
+                        const localSlot = this.getLocalOnlineSlot();
+                        const localCar = localSlot === 'red' ? this.redCar : this.blueCar;
+                        if (car !== localCar) return;
+                        const b = this.arena && this.arena.bounds;
+                        const bW = Math.max(1, (b && b.width) || 1);
+                        const bH = Math.max(1, (b && b.height) || 1);
+                        const bLeft = (b && Number.isFinite(b.left)) ? b.left : 0;
+                        const bTop = (b && Number.isFinite(b.top)) ? b.top : 0;
+                        const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+                        const r4 = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
+                        this.net1v1.sendMatchEvent(eventName, {
+                                type,
+                                variant: variant || '',
+                                owner: localSlot,
+                                n: 1,
+                                u: r4(clamp((car.x - bLeft) / bW, 0, 1)),
+                                v: r4(clamp((car.y - bTop) / bH, 0, 1)),
+                                x: r2(car.x),
+                                z: r2(car.y),
+                                angle: r2(car.headingAngle),
+                        });
+                }
+                queueOnlineMatchEvent(eventName, payload = {}, fromSlot = '') {
+                        // Decoupled O(1) onmessage queue: zero DOM/physics/audio work inside WebSocket onmessage!
+                        if (!eventName || this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
+                        if (!Array.isArray(this._pendingOnlineEvents)) this._pendingOnlineEvents = [];
+                        if (this._pendingOnlineEvents.length >= 64) {
+                                this._pendingOnlineEvents.shift();
+                        }
+                        this._pendingOnlineEvents.push({ eventName, payload, fromSlot });
+                }
+                drainPendingOnlineEvents() {
+                        if (!Array.isArray(this._pendingOnlineEvents) || this._pendingOnlineEvents.length === 0) return;
+                        const queue = this._pendingOnlineEvents;
+                        this._pendingOnlineEvents = [];
+                        for (let i = 0; i < queue.length; i++) {
+                                const ev = queue[i];
+                                if (ev) this.handleOnlineMatchEvent(ev.eventName, ev.payload || {}, ev.fromSlot || '');
+                        }
+                }
+                handleOnlineMatchEvent(eventName, payload = {}, fromSlot = '') {
                         if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) return;
-                        if (eventName === 'round_over' && this.getLocalOnlineSlot() === 'red') {
+                        const localSlot = this.getLocalOnlineSlot();
+                        const b = this.arena && this.arena.bounds;
+                        const bW = Math.max(1, (b && b.width) || 1);
+                        const bH = Math.max(1, (b && b.height) || 1);
+                        const bLeft = (b && Number.isFinite(b.left)) ? b.left : 0;
+                        const bTop = (b && Number.isFinite(b.top)) ? b.top : 0;
+                        if (eventName === 'powerup_spawn') {
+                                if (localSlot !== 'red' || this.state !== 'active') return;
+                                const id = typeof payload.id === 'string' ? payload.id : '';
+                                const type = typeof payload.type === 'string' ? payload.type : '';
+                                if (!id || !type || (this._pickedPowerUpIds && this._pickedPowerUpIds.has(id))) return;
+                                const isNorm = Number(payload.n) === 1 && Number.isFinite(payload.u) && Number.isFinite(payload.v);
+                                const px = isNorm ? (bLeft + clamp(payload.u, 0, 1) * bW) : payload.x;
+                                const py = isNorm ? (bTop + clamp(payload.v, 0, 1) * bH) : payload.z;
+                                if (!Number.isFinite(px) || !Number.isFinite(py)) return;
+                                this.powerUps.addSyncedItem({
+                                        id,
+                                        type,
+                                        rocketVariant: payload.variant || '',
+                                        x: px,
+                                        y: py,
+                                        createdAt: payload.createdAt,
+                                });
+                                return;
+                        }
+                        if (eventName === 'powerup_pickup') {
+                                if (this.state !== 'active') return;
+                                const id = typeof payload.id === 'string' ? payload.id : '';
+                                if (!id) return;
+                                if (!this._pickedPowerUpIds) this._pickedPowerUpIds = new Set();
+                                if (this._pickedPowerUpIds.has(id)) return;
+                                this._pickedPowerUpIds.add(id);
+                                const removed = this.powerUps.removeById(id);
+                                const pickerSlot = (payload.slot === 'blue' || payload.slot === 'red')
+                                        ? payload.slot
+                                        : (payload.by === 'host' ? 'blue' : (payload.by === 'joiner' ? 'red' : (fromSlot === 'red' ? 'red' : 'blue')));
+                                if (pickerSlot === localSlot) return; // local pickup was already applied immediately
+                                const pickerCar = pickerSlot === 'red' ? this.redCar : this.blueCar;
+                                const picked = removed || {
+                                        id,
+                                        type: payload.type || 'shield',
+                                        rocketVariant: payload.variant || '',
+                                        x: pickerCar ? pickerCar.x : bLeft + bW * 0.5,
+                                        y: pickerCar ? pickerCar.y : bTop + bH * 0.5,
+                                };
+                                if (payload.variant && !picked.rocketVariant) picked.rocketVariant = payload.variant;
+                                if (pickerCar) {
+                                        this.applyPowerUpEffect(pickerCar, picked);
+                                }
+                                return;
+                        }
+                        if (eventName === 'projectile_fired' || eventName === 'skill_used') {
+                                if (this.state !== 'active') return;
+                                const ownerSlot = (payload.owner === 'blue' || payload.owner === 'red') ? payload.owner : fromSlot;
+                                if (!ownerSlot || ownerSlot === localSlot) return; // never double-spawn own projectile/skill
+                                const ownerCar = ownerSlot === 'red' ? this.redCar : this.blueCar;
+                                if (!ownerCar) return;
+                                const isNorm = Number(payload.n) === 1 && Number.isFinite(payload.u) && Number.isFinite(payload.v);
+                                const fx = isNorm ? (bLeft + clamp(payload.u, 0, 1) * bW) : (Number.isFinite(payload.x) ? payload.x : ownerCar.x);
+                                const fy = isNorm ? (bTop + clamp(payload.v, 0, 1) * bH) : (Number.isFinite(payload.z) ? payload.z : ownerCar.y);
+                                const ang = Number.isFinite(payload.angle) ? payload.angle : ownerCar.headingAngle;
+                                const override = { x: fx, y: fy, angle: ang, variant: payload.variant || '' };
+                                const sType = payload.type;
+                                if (sType === 'rocket') {
+                                        if (!override.variant) override.variant = ownerCar.rocketVariant || 'arrow';
+                                        this.tryFireRocketFor(ownerCar, override, true);
+                                } else if (sType === 'bomb') {
+                                        this.tryDropBombFor(ownerCar, override, true);
+                                } else if (sType === 'emp' || sType === 'oil' || sType === 'ghost') {
+                                        ownerCar.tacticalSkill = sType;
+                                        this.tryUseTacticalFor(ownerCar, override, true);
+                                }
+                                return;
+                        }
+                        if (eventName === 'round_over' && localSlot === 'red') {
                                 if (this.roundResolved) return;
                                 this.roundResolved = true;
                                 if (Number.isFinite(payload.blueScore)) this.blueScore = payload.blueScore;
@@ -19364,6 +19569,8 @@
                         this.onlineRoundEndsAt = 0;
                         this._remoteSyncBuffer = null;
                         this._pendingOnlineSnapshot = null;
+                        this._pendingOnlineEvents = [];
+                        if (this._pickedPowerUpIds) this._pickedPowerUpIds.clear();
                         this._lastSyncedPowerUpSig = '';
                         this.hideOnlineNetDiag();
                         this.weapons.clear();
@@ -20007,11 +20214,6 @@
                                         const localSlot = this.getLocalOnlineSlot();
                                         const localCar = localSlot === 'red' ? this.redCar : this.blueCar;
                                         this.tryUseOffensiveSkill(localCar);
-                                        if (this.net1v1) {
-                                                const sensMult = this.getEffectiveSteerMultiplier();
-                                                const rev = this.pressedKeys.has('KeyS') || this.pressedKeys.has('ArrowDown');
-                                                this.net1v1.sendInput(clamp(this.getRawLocalSteerInput() * sensMult, -2, 2), true, rev);
-                                        }
                                 } else {
                                         this.tryUseOffensiveSkill(this.blueCar);
                                 }
@@ -20044,10 +20246,12 @@
                         const camYaw = (this.cameraMode !== CAMERA_MODES.TOP && this.chaseCam && this.chaseCam.initialized && Number.isFinite(this.chaseCam.yaw)) ? this.chaseCam.yaw : undefined;
                         return { x, y, refX: this.blueCar ? this.blueCar.x : x, refY: this.blueCar ? this.blueCar.y : y, minDim: (this.arena && this.arena.bounds && this.arena.bounds.minDim) || 620, camYaw };
                 }
-                tryFireRocketFor(car) {
-                        const firedVariant = this.weapons.fireRocket(car, this.arena.bounds.minDim, this.effects);
+                tryFireRocketFor(car, override = null, fromRemote = false) {
+                        const firedVariant = this.weapons.fireRocket(car, this.arena.bounds.minDim, this.effects, override);
                         if (firedVariant) {
-                                this.sound.playRocketLaunch(firedVariant, this.getSpatialInfo(car.x, car.y));
+                                const sx = (override && Number.isFinite(override.x)) ? override.x : car.x;
+                                const sy = (override && Number.isFinite(override.y)) ? override.y : car.y;
+                                this.sound.playRocketLaunch(firedVariant, this.getSpatialInfo(sx, sy));
                                 const feedColor = '#ffb703';
                                 const calloutLabel = firedVariant === 'triple' ? 'ROCKET x3!' : 'ROCKET x1!';
                                 this.triggerSkillActivateFx(car, 'rocket', calloutLabel, feedColor);
@@ -20055,6 +20259,9 @@
                                         `${car.palette.label} FIRED ${firedVariant.toUpperCase()}`,
                                         feedColor);
                                 this.syncArsenalHud();
+                                if (!fromRemote) {
+                                        this.broadcastOnlineSkillUsed('projectile_fired', car, 'rocket', firedVariant);
+                                }
                                 return true;
                         }
                         return false;
@@ -20244,38 +20451,51 @@
                                 if (this._ghostTimeEl) this._ghostTimeEl.textContent = car.ghostTimer.toFixed(1);
                         }
                 }
-                tryUseTacticalFor(car) {
+                tryUseTacticalFor(car, override = null, fromRemote = false) {
                         const skill = car.tacticalSkill;
-                        if (!skill || !car.alive) return false;
+                        if (!skill || (!fromRemote && !car.alive)) return false;
                         const meta = POWERUP_META[skill];
-                        const spatial = this.getSpatialInfo(car.x, car.y);
+                        const sx = (override && Number.isFinite(override.x)) ? override.x : car.x;
+                        const sy = (override && Number.isFinite(override.y)) ? override.y : car.y;
+                        const spatial = this.getSpatialInfo(sx, sy);
                         car.tacticalSkill = null;
                         if (skill === 'emp') {
-                                this.tactical.castEmp(car, this.arena.bounds.minDim);
+                                this.tactical.castEmp(car, this.arena.bounds.minDim, override);
                                 this.sound.playEmpPulse(spatial);
-                                this.effects.spawnGridRipple(car.x, car.y, meta.color, 220);
+                                this.effects.spawnGridRipple(sx, sy, meta.color, 220);
                                 this.effects.triggerShake(2.6);
                         } else if (skill === 'oil') {
-                                this.tactical.dropOil(car, this.arena.bounds.minDim);
+                                this.tactical.dropOil(car, this.arena.bounds.minDim, override);
                                 this.sound.playOilDrop(spatial);
                         } else if (skill === 'ghost') {
                                 this.activateGhost(car, meta);
                                 this.syncArsenalHud();
+                                if (!fromRemote) {
+                                        this.broadcastOnlineSkillUsed('skill_used', car, 'ghost');
+                                }
                                 return true;
                         }
                         this.triggerSkillActivateFx(car, skill, meta.name, meta.color);
-                        this.effects.spawnFloatingBadge(car.x, car.y, meta.name, meta.color);
+                        this.effects.spawnFloatingBadge(sx, sy, meta.name, meta.color);
                         this.effects.pushActionFeed(`${car.palette.label} USED ${meta.name}`, meta.color);
                         this.syncArsenalHud();
+                        if (!fromRemote) {
+                                this.broadcastOnlineSkillUsed('skill_used', car, skill);
+                        }
                         return true;
                 }
-                tryDropBombFor(car) {
-                        if (this.weapons.dropMine(car, this.arena.bounds, this.dangerBox, this.arena.pillars, this.arena.barriers, this.arena.angledPillars)
+                tryDropBombFor(car, override = null, fromRemote = false) {
+                        if (this.weapons.dropMine(car, this.arena.bounds, this.dangerBox, this.arena.pillars, this.arena.barriers, this.arena.angledPillars, override)
                         ) {
-                                this.sound.playMineDrop(this.getSpatialInfo(car.x, car.y));
+                                const sx = (override && Number.isFinite(override.x)) ? override.x : car.x;
+                                const sy = (override && Number.isFinite(override.y)) ? override.y : car.y;
+                                this.sound.playMineDrop(this.getSpatialInfo(sx, sy));
                                 this.triggerSkillActivateFx(car, 'bomb', 'BOMB PLANTED', '#ff2a55');
                                 this.effects.pushActionFeed(`${car.palette.label} DROPPED BOMB`, '#ff2a55');
                                 this.syncArsenalHud();
+                                if (!fromRemote) {
+                                        this.broadcastOnlineSkillUsed('projectile_fired', car, 'bomb');
+                                }
                                 return true;
                         }
                         return false;
@@ -20377,6 +20597,8 @@
                         this.onlineRoundEndsAt = 0;
                         this._remoteSyncBuffer = null;
                         this._pendingOnlineSnapshot = null;
+                        this._pendingOnlineEvents = [];
+                        if (this._pickedPowerUpIds) this._pickedPowerUpIds.clear();
                         this._lastSyncedPowerUpSig = '';
                         this.hideOnlineNetDiag();
                         this.matchStats = this.createEmptyMatchStats();
@@ -20464,6 +20686,8 @@
                         this.dangerBox.size = this.dangerBox.computeTargetSize(this.arena.bounds.minDim);
                         this._remoteSyncBuffer = null;
                         this._pendingOnlineSnapshot = null;
+                        this._pendingOnlineEvents = [];
+                        if (this._pickedPowerUpIds) this._pickedPowerUpIds.clear();
                         this._lastSyncedPowerUpSig = '';
                         this.hideOnlineNetDiag();
                         this.redAI.reset();
@@ -21481,54 +21705,80 @@
                                 this.sound.playEventTrigger(type);
                         }
                 }
+                applyPowerUpEffect(car, picked) {
+                        if (!car || !picked) return;
+                        const meta = POWERUP_META[picked.type] || POWERUP_META.shield;
+                        const fxX = Number.isFinite(picked.x) ? picked.x : car.x;
+                        const fxY = Number.isFinite(picked.y) ? picked.y : car.y;
+                        this.effects.spawnPickupBurst(fxX, fxY, meta.color);
+                        const isTacticalPickup = TACTICAL_SKILLS.includes(picked.type);
+                        if (isTacticalPickup) {
+                                this.tactical.addPickupJuice(fxX, fxY, meta.rgb, clamp(this.arena.bounds.minDim * 0.16, 86, 138));
+                        }
+                        this.sound.playPowerupPickup();
+                        let manualEquipped = false;
+                        if (picked.type === 'shield') {
+                                car.shieldTimer = CONFIG.POWERUPS.shieldDuration;
+                                car.shieldInvulnTimer = 0;
+                                car.hazardImmunityTimer = 0;
+                                this.effects.spawnShieldActivate(car.x, car.y, car.palette);
+                                this.triggerSkillActivateFx(car, 'shield', 'SHIELD ON', meta.color, false);
+                                this.effects.spawnFloatingBadge(car.x, car.y, 'SHIELD', meta.color);
+                        } else if (picked.type === 'turbo') {
+                                car.turboTimer = CONFIG.POWERUPS.turboDuration;
+                                this.sound.playTurboBoost();
+                                this.sound.playShortCheerBurst(0.45);
+                                this.effects.spawnGridRipple(car.x, car.y, meta.color, 130);
+                                this.triggerSkillActivateFx(car, 'turbo', 'BOOST!', meta.color, false);
+                                this.effects.spawnFloatingBadge(car.x, car.y, 'TURBO', meta.color);
+                        } else if (picked.type === 'rocket' && !car.hasActiveSkill()) {
+                                const variant = picked.rocketVariant && ROCKET_VARIANTS.includes(picked.rocketVariant)
+                                        ? picked.rocketVariant
+                                        : ROCKET_VARIANTS[Math.floor(Math.random() * ROCKET_VARIANTS.length)];
+                                car.rocketVariant = variant;
+                                manualEquipped = true;
+                                this.effects.spawnFloatingBadge(car.x, car.y,
+                                        variant === 'triple' ? 'ROCKET x3' : 'ROCKET x1',
+                                        variant === 'triple' ? '#ffb703' : meta.color);
+                        } else if (picked.type === 'bomb' && !car.hasActiveSkill()) {
+                                car.bombAmmo = Math.min(CONFIG.WEAPONS.bombMaxAmmo, car.bombAmmo + 1);
+                                manualEquipped = true;
+                                this.effects.spawnFloatingBadge(car.x, car.y, 'BOMB READY', meta.color);
+                        } else if (picked.type === 'ghost') {
+                                this.activateGhost(car, meta);
+                        } else if ((picked.type === 'emp' || picked.type === 'oil') && !car.hasActiveSkill()) {
+                                car.tacticalSkill = picked.type;
+                                manualEquipped = true;
+                                this.effects.spawnFloatingBadge(car.x, car.y, `${meta.name} READY`, meta.color);
+                        }
+                        this.syncArsenalHud();
+                        if (manualEquipped) this.pulseArsenalSlot(car);
+                }
                 handlePowerUpPickups() {
-                        for (const car of [this.blueCar, this.redCar]) {
+                        const isOnline = this.redControlMode === RED_CONTROLLER.ONLINE_1V1;
+                        const localSlot = isOnline ? this.getLocalOnlineSlot() : 'blue';
+                        // In Online 1v1, each player checks pickups for their OWN local kart (identical for Host & Joiner!)
+                        // and broadcasts a discrete powerup_pickup event so both clients remove it atomically.
+                        const carsToCheck = isOnline
+                                ? [localSlot === 'red' ? this.redCar : this.blueCar]
+                                : [this.blueCar, this.redCar];
+                        for (const car of carsToCheck) {
                                 const picked = this.powerUps.consumeForCar(car, this.arena.bounds.minDim, this.effects);
                                 if (!picked) continue;
-                                const meta = POWERUP_META[picked.type] || POWERUP_META.shield;
-                                this.effects.spawnPickupBurst(picked.x, picked.y, meta.color);
-                                const isTacticalPickup = TACTICAL_SKILLS.includes(picked.type);
-                                if (isTacticalPickup) {
-                                        this.tactical.addPickupJuice(picked.x, picked.y, meta.rgb, clamp(this.arena.bounds.minDim * 0.16, 86, 138));
+                                if (isOnline && picked.id) {
+                                        if (!this._pickedPowerUpIds) this._pickedPowerUpIds = new Set();
+                                        this._pickedPowerUpIds.add(picked.id);
+                                        if (this.net1v1 && this.net1v1.isConnected()) {
+                                                this.net1v1.sendMatchEvent('powerup_pickup', {
+                                                        id: picked.id,
+                                                        by: localSlot === 'blue' ? 'host' : 'joiner',
+                                                        slot: localSlot,
+                                                        type: picked.type,
+                                                        variant: picked.rocketVariant || '',
+                                                });
+                                        }
                                 }
-                                this.sound.playPowerupPickup();
-                                let manualEquipped = false;
-                                if (picked.type === 'shield') {
-                                        car.shieldTimer = CONFIG.POWERUPS.shieldDuration;
-                                        car.shieldInvulnTimer = 0;
-                                        car.hazardImmunityTimer = 0;
-                                        this.effects.spawnShieldActivate(car.x, car.y, car.palette);
-                                        this.triggerSkillActivateFx(car, 'shield', 'SHIELD ON', meta.color, false);
-                                        this.effects.spawnFloatingBadge(car.x, car.y, 'SHIELD', meta.color);
-                                } else if (picked.type === 'turbo') {
-                                        car.turboTimer = CONFIG.POWERUPS.turboDuration;
-                                        this.sound.playTurboBoost();
-                                        this.sound.playShortCheerBurst(0.45);
-                                        this.effects.spawnGridRipple(car.x, car.y, meta.color, 130);
-                                        this.triggerSkillActivateFx(car, 'turbo', 'BOOST!', meta.color, false);
-                                        this.effects.spawnFloatingBadge(car.x, car.y, 'TURBO', meta.color);
-                                } else if (picked.type === 'rocket' && !car.hasActiveSkill()) {
-                                        const variant = picked.rocketVariant && ROCKET_VARIANTS.includes(picked.rocketVariant)
-                                                ? picked.rocketVariant
-                                                : ROCKET_VARIANTS[Math.floor(Math.random() * ROCKET_VARIANTS.length)];
-                                        car.rocketVariant = variant;
-                                        manualEquipped = true;
-                                        this.effects.spawnFloatingBadge(car.x, car.y,
-                                                variant === 'triple' ? 'ROCKET x3' : 'ROCKET x1',
-                                                variant === 'triple' ? '#ffb703' : meta.color);
-                                } else if (picked.type === 'bomb' && !car.hasActiveSkill()) {
-                                        car.bombAmmo = Math.min(CONFIG.WEAPONS.bombMaxAmmo, car.bombAmmo + 1);
-                                        manualEquipped = true;
-                                        this.effects.spawnFloatingBadge(car.x, car.y, 'BOMB READY', meta.color);
-                                } else if (picked.type === 'ghost') {
-                                        this.activateGhost(car, meta);
-                                } else if ((picked.type === 'emp' || picked.type === 'oil') && !car.hasActiveSkill()) {
-                                        car.tacticalSkill = picked.type;
-                                        manualEquipped = true;
-                                        this.effects.spawnFloatingBadge(car.x, car.y, `${meta.name} READY`, meta.color);
-                                }
-                                this.syncArsenalHud();
-                                if (manualEquipped) this.pulseArsenalSlot(car);
+                                this.applyPowerUpEffect(car, picked);
                         }
                 }
                 findFirstTrailCrossing(car, opponent) {
@@ -22468,6 +22718,9 @@
                         });
                 }
                 update(dt) {
+                        if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1) {
+                                this.drainPendingOnlineEvents();
+                        }
                         this.syncGhostHud();
                         this.syncBoostSubHud();
                         this.updateVictoryFx(dt);
@@ -22864,9 +23117,7 @@
                                 if (isOnline && this.net1v1) {
                                         const localRev = this.pressedKeys.has('KeyS') || this.pressedKeys.has('ArrowDown');
                                         this.net1v1.sendInput(isOnlineJoiner ? redDecision.steer : blueSteer, false, localRev);
-                                        if (this.net1v1.consumeRemoteSkill()) {
-                                                this.tryUseOffensiveSkill(isOnlineJoiner ? this.blueCar : this.redCar);
-                                        }
+                                        this.net1v1.consumeRemoteSkill(); // drained; skills/projectiles arrive via discrete projectile_fired / skill_used events
                                 }
                                 // Eliminate remote kart physics-vs-network tug-of-war: local kart runs full physics,
                                 // synced remote kart runs visual-only timers and is driven cleanly by interpolateOnlineState!

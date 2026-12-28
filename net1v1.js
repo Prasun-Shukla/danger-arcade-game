@@ -648,12 +648,14 @@
 
     sendMatchEvent(eventName, payload = {}) {
       if (!this.isConnected() || !this.roomCode) return false;
-      return this.safeSend({
+      const sent = this.safeSend({
         type: 'match_event',
         roomCode: this.roomCode,
         event: String(eventName || ''),
         payload,
-      });
+      }, false);
+      if (sent) this._diagTx += 1;
+      return sent;
     }
 
     getRemoteSteer() {
@@ -878,6 +880,7 @@
       }
 
       if (type === 'match_event') {
+        this._diagRx += 1;
         const nextRoundEnds = data.payload && Number.isFinite(Number(data.payload.roundEndsAt)) && Number(data.payload.roundEndsAt) > 0
           ? Math.floor(Number(data.payload.roundEndsAt))
           : 0;
