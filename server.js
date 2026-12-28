@@ -31,6 +31,8 @@ const SERVICE_ID = 'danger-unified-server';
 const DEFAULT_MAP_ID = 'emerald_turf';
 const DEFAULT_ARENA_THEME = 'day_turf';
 const DEFAULT_ROUND_DURATION_SEC = 90;
+const DEFAULT_MULTI_MATCH_DURATION_MS = 300000; // 5 min default for FFA & 2v2 timed matches
+const VALID_MATCH_DURATIONS_MS = new Set([180000, 300000, 600000, 1200000]); // 3, 5, 10, 20 min
 const DEFAULT_INTRO_BUFFER_MS = 3400;
 const MAP_ORDER = Object.freeze([
   'emerald_turf',
@@ -61,6 +63,19 @@ const MAX_WS_BUFFERED_BYTES = 16384; // drop intermediate state relays if a slow
 function sanitizeMatchMode(raw) {
   const m = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
   return VALID_MATCH_MODES.has(m) ? m : '1v1';
+}
+
+function sanitizeMatchDurationMs(raw) {
+  const n = Math.floor(Number(raw));
+  return VALID_MATCH_DURATIONS_MS.has(n) ? n : DEFAULT_MULTI_MATCH_DURATION_MS;
+}
+
+function getEffectiveDurationMsForRoom(room) {
+  const mode = room && room.matchMode ? room.matchMode : '1v1';
+  if (mode === '2v2' || mode === 'ffa') {
+    return sanitizeMatchDurationMs(room && room.matchDurationMs);
+  }
+  return DEFAULT_ROUND_DURATION_SEC * 1000;
 }
 
 function getMaxPlayersForMode(matchMode) {
@@ -351,7 +366,9 @@ function broadcastRoomState(room, eventType = 'room_state', extraBySlot = null) 
       mapIndex: getMapIndex(room.mapId),
       arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
       rules: room.rules,
+      matchDurationMs: sanitizeMatchDurationMs(room.matchDurationMs),
       roundEndsAt: Number.isFinite(room.roundEndsAt) ? room.roundEndsAt : 0,
+      matchEndsAt: Number.isFinite(room.matchEndsAt) ? room.matchEndsAt : (Number.isFinite(room.roundEndsAt) ? room.roundEndsAt : 0),
       hostName: hostEntry ? hostEntry.playerName : '',
       opponentName: other ? other.playerName : '',
       opponentKartId: other ? other.kartId : '',
@@ -451,6 +468,7 @@ function leaveCurrentRoom(ws, notifyOpponent = true, reason = 'disconnect') {
     }
     room.started = false;
     room.roundEndsAt = 0;
+    room.matchEndsAt = 0;
     room.roundStartedAt = 0;
     if (notifyOpponent) {
       for (const [remainingSlot, entry] of room.players.entries()) {
@@ -489,6 +507,7 @@ function leaveCurrentRoom(ws, notifyOpponent = true, reason = 'disconnect') {
   // Standard 1v1 or pre-match lobby leave
   room.started = false;
   room.roundEndsAt = 0;
+  room.matchEndsAt = 0;
   room.roundStartedAt = 0;
   for (const entry of room.players.values()) {
     if (wasActiveMatch) entry.ready = false;
@@ -621,7 +640,7 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue', isHost = false) {
     if (Number.isFinite(Number(raw.ds))) out.ds = round4(clampNum(raw.ds, 0, 2, 0));
     if (Number.isFinite(Number(raw.dangerSize))) out.dangerSize = round2(clampNum(raw.dangerSize, 0, 6000, 0));
     if (Number.isFinite(Number(raw.dangerProgress))) out.dangerProgress = round2(clampNum(raw.dangerProgress, 0, 1, 0));
-    if (Number.isFinite(Number(raw.roundTime))) out.roundTime = round2(clampNum(raw.roundTime, 0, 600, 90));
+    if (Number.isFinite(Number(raw.roundTime))) out.roundTime = round2(clampNum(raw.roundTime, 0, 1200, 90));
     if (Number.isFinite(Number(raw.currentRound))) out.currentRound = Math.max(1, Math.min(9, Math.floor(Number(raw.currentRound) || 1)));
     if (Number.isFinite(Number(raw.blueScore))) out.blueScore = Math.max(0, Math.min(99, Math.floor(Number(raw.blueScore) || 0)));
     if (Number.isFinite(Number(raw.redScore))) out.redScore = Math.max(0, Math.min(99, Math.floor(Number(raw.redScore) || 0)));
@@ -642,6 +661,7 @@ function sanitizeStateSnapshot(raw, fromSlot = 'blue', isHost = false) {
     if (raw.isOvertime) out.isOvertime = 1;
     if (raw.isSuddenDeath) out.isSuddenDeath = 1;
     if (Number.isFinite(Number(raw.roundEndsAt)) && Number(raw.roundEndsAt) > 0) out.roundEndsAt = Math.floor(Number(raw.roundEndsAt));
+    if (Number.isFinite(Number(raw.matchEndsAt)) && Number(raw.matchEndsAt) > 0) out.matchEndsAt = Math.floor(Number(raw.matchEndsAt));
     if (raw.activeEvent && typeof raw.activeEvent === 'object' && (raw.activeEvent.type === 'overdrive' || raw.activeEvent.type === 'surge')) {
       out.activeEvent = { type: raw.activeEvent.type, remaining: round2(clampNum(raw.activeEvent.remaining, 0, 30, 0)) };
     } else if (raw.activeEvent === null) {
@@ -714,6 +734,7 @@ function handleWsMessage(ws, raw) {
     const matchMode = sanitizeMatchMode(msg.matchMode);
     const maxPlayers = getMaxPlayersForMode(matchMode);
     const rules = sanitizeRules(msg.rules);
+    const matchDurationMs = sanitizeMatchDurationMs(msg.matchDurationMs);
 
     // For 4-player modes (2v2 / ffa), first check if an open non-started quick room has a free slot
     if (maxPlayers > 2) {
@@ -740,7 +761,9 @@ function handleWsMessage(ws, raw) {
           if (openRoom.players.size >= openRoom.maxPlayers) {
             openRoom.started = true;
             if (openRoom.pickedPowerUps) openRoom.pickedPowerUps.clear();
-            openRoom.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
+            const durMs = getEffectiveDurationMsForRoom(openRoom);
+            openRoom.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + durMs;
+            openRoom.matchEndsAt = openRoom.roundEndsAt;
             broadcastAll(openRoom, {
               type: 'start',
               roomCode: openRoom.code,
@@ -752,8 +775,10 @@ function handleWsMessage(ws, raw) {
               mapIndex: getMapIndex(openRoom.mapId),
               arenaTheme: openRoom.arenaTheme,
               rules: openRoom.rules,
+              matchDurationMs: sanitizeMatchDurationMs(openRoom.matchDurationMs),
               roundEndsAt: openRoom.roundEndsAt,
-              roundDuration: DEFAULT_ROUND_DURATION_SEC,
+              matchEndsAt: openRoom.matchEndsAt,
+              roundDuration: Math.round(durMs / 1000),
               serverTime: Date.now(),
               roster: buildRoomRoster(openRoom),
             });
@@ -783,7 +808,9 @@ function handleWsMessage(ws, raw) {
       const code = generateRoomCode();
       const now = Date.now();
       const autoStartNow = maxPlayers === 2;
-      const roundEndsAt = autoStartNow ? (now + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000) : 0;
+      const roomMatchDurationMs = sanitizeMatchDurationMs(partner.matchDurationMs || matchDurationMs);
+      const startDurMs = matchMode === '1v1' ? (DEFAULT_ROUND_DURATION_SEC * 1000) : roomMatchDurationMs;
+      const roundEndsAt = autoStartNow ? (now + DEFAULT_INTRO_BUFFER_MS + startDurMs) : 0;
       const room = {
         code,
         roomMode: 'quick',
@@ -793,7 +820,9 @@ function handleWsMessage(ws, raw) {
         mapId: partner.mapId || mapId || DEFAULT_MAP_ID,
         arenaTheme: partner.arenaTheme || arenaTheme || DEFAULT_ARENA_THEME,
         rules: partner.rules || rules,
+        matchDurationMs: roomMatchDurationMs,
         roundEndsAt,
+        matchEndsAt: roundEndsAt,
         started: autoStartNow,
         pickedPowerUps: new Set(),
         createdAt: now,
@@ -831,8 +860,10 @@ function handleWsMessage(ws, raw) {
           mapIndex: getMapIndex(room.mapId),
           arenaTheme: room.arenaTheme,
           rules: room.rules,
+          matchDurationMs: room.matchDurationMs,
           roundEndsAt,
-          roundDuration: DEFAULT_ROUND_DURATION_SEC,
+          matchEndsAt: roundEndsAt,
+          roundDuration: Math.round(startDurMs / 1000),
           serverTime: Date.now(),
           roster: buildRoomRoster(room),
         });
@@ -840,7 +871,7 @@ function handleWsMessage(ws, raw) {
       return;
     }
 
-    quickMatchQueue.push({ ws, playerName, kartId, mapId, arenaTheme, matchMode, rules, joinedAt: Date.now() });
+    quickMatchQueue.push({ ws, playerName, kartId, mapId, arenaTheme, matchMode, matchDurationMs, rules, joinedAt: Date.now() });
     safeSend(ws, {
       type: 'queued',
       roomMode: 'quick',
@@ -850,6 +881,7 @@ function handleWsMessage(ws, raw) {
       queueSize: quickMatchQueue.length,
       mapId,
       arenaTheme,
+      matchDurationMs,
       rules,
     });
     return;
@@ -871,6 +903,7 @@ function handleWsMessage(ws, raw) {
     const now = Date.now();
     const matchMode = sanitizeMatchMode(msg.matchMode);
     const maxPlayers = getMaxPlayersForMode(matchMode);
+    const matchDurationMs = sanitizeMatchDurationMs(msg.matchDurationMs);
     const room = {
       code,
       roomMode: 'custom',
@@ -880,7 +913,9 @@ function handleWsMessage(ws, raw) {
       mapId: sanitizeMapId(msg.mapId, msg.mapIndex),
       arenaTheme: sanitizeArenaTheme(msg.arenaTheme),
       rules: sanitizeRules(msg.rules),
+      matchDurationMs,
       roundEndsAt: 0,
+      matchEndsAt: 0,
       started: false,
       pickedPowerUps: new Set(),
       createdAt: now,
@@ -968,6 +1003,9 @@ function handleWsMessage(ws, raw) {
     if (msg.rules && typeof msg.rules === 'object') {
       room.rules = sanitizeRules(msg.rules);
     }
+    if (msg.matchDurationMs !== undefined && !room.started) {
+      room.matchDurationMs = sanitizeMatchDurationMs(msg.matchDurationMs);
+    }
     broadcastRoomState(room, 'room_state');
     return;
   }
@@ -991,7 +1029,9 @@ function handleWsMessage(ws, raw) {
     if (shouldAutoStart) {
       room.started = true;
       if (room.pickedPowerUps) room.pickedPowerUps.clear();
-      room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
+      const durMs = getEffectiveDurationMsForRoom(room);
+      room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + durMs;
+      room.matchEndsAt = room.roundEndsAt;
       broadcastAll(room, {
         type: 'start',
         roomCode: room.code,
@@ -1003,8 +1043,10 @@ function handleWsMessage(ws, raw) {
         mapIndex: getMapIndex(room.mapId),
         arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
         rules: room.rules,
+        matchDurationMs: sanitizeMatchDurationMs(room.matchDurationMs),
         roundEndsAt: room.roundEndsAt,
-        roundDuration: DEFAULT_ROUND_DURATION_SEC,
+        matchEndsAt: room.matchEndsAt,
+        roundDuration: Math.round(durMs / 1000),
         serverTime: Date.now(),
         roster: buildRoomRoster(room),
       });
@@ -1036,7 +1078,9 @@ function handleWsMessage(ws, raw) {
     }
     room.started = true;
     if (room.pickedPowerUps) room.pickedPowerUps.clear();
-    room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
+    const durMs = getEffectiveDurationMsForRoom(room);
+    room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + durMs;
+    room.matchEndsAt = room.roundEndsAt;
     broadcastAll(room, {
       type: 'start',
       roomCode: room.code,
@@ -1048,8 +1092,10 @@ function handleWsMessage(ws, raw) {
       mapIndex: getMapIndex(room.mapId),
       arenaTheme: room.arenaTheme || DEFAULT_ARENA_THEME,
       rules: room.rules,
+      matchDurationMs: sanitizeMatchDurationMs(room.matchDurationMs),
       roundEndsAt: room.roundEndsAt,
-      roundDuration: DEFAULT_ROUND_DURATION_SEC,
+      matchEndsAt: room.matchEndsAt,
+      roundDuration: Math.round(durMs / 1000),
       serverTime: Date.now(),
       roster: buildRoomRoster(room),
     });
@@ -1288,15 +1334,24 @@ function handleWsMessage(ws, raw) {
       return;
     }
     if (eventName === 'round_started') {
-      if (!isHost) return; // host-authoritative round clock anchor
+      if (!isHost) return; // host-authoritative round / timed-match clock anchor
       const nowMs = Date.now();
       if (room.roundStartedAt && nowMs - room.roundStartedAt < 1000) return;
       room.roundStartedAt = nowMs;
       if (room.pickedPowerUps) room.pickedPowerUps.clear();
-      const dur = clampNum(rawPayload.roundDuration, 10, 600, DEFAULT_ROUND_DURATION_SEC);
-      room.roundEndsAt = nowMs + Math.round(dur * 1000);
+      const isTimedMulti = room.matchMode === '2v2' || room.matchMode === 'ffa';
+      const durMs = isTimedMulti
+        ? sanitizeMatchDurationMs(rawPayload.matchDurationMs !== undefined ? rawPayload.matchDurationMs : room.matchDurationMs)
+        : Math.round(clampNum(rawPayload.roundDuration, 10, 1200, DEFAULT_ROUND_DURATION_SEC) * 1000);
+      if (isTimedMulti) {
+        room.matchDurationMs = durMs;
+      }
+      room.roundEndsAt = nowMs + durMs;
+      room.matchEndsAt = room.roundEndsAt;
       rawPayload.roundEndsAt = room.roundEndsAt;
-      rawPayload.roundDuration = dur;
+      rawPayload.matchEndsAt = room.matchEndsAt;
+      rawPayload.matchDurationMs = sanitizeMatchDurationMs(room.matchDurationMs);
+      rawPayload.roundDuration = Math.round(durMs / 1000);
       broadcastAll(room, {
         type: 'match_event',
         roomCode: room.code,
@@ -1310,8 +1365,12 @@ function handleWsMessage(ws, raw) {
       room.started = true;
       room.roundStartedAt = 0;
       if (room.pickedPowerUps) room.pickedPowerUps.clear();
-      room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + DEFAULT_ROUND_DURATION_SEC * 1000;
+      const durMs = getEffectiveDurationMsForRoom(room);
+      room.roundEndsAt = Date.now() + DEFAULT_INTRO_BUFFER_MS + durMs;
+      room.matchEndsAt = room.roundEndsAt;
       rawPayload.roundEndsAt = room.roundEndsAt;
+      rawPayload.matchEndsAt = room.matchEndsAt;
+      rawPayload.matchDurationMs = sanitizeMatchDurationMs(room.matchDurationMs);
       rawPayload.mapId = room.mapId;
       rawPayload.arenaTheme = room.arenaTheme || DEFAULT_ARENA_THEME;
       rawPayload.matchMode = room.matchMode || '1v1';

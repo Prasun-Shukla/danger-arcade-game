@@ -54,10 +54,17 @@
 
   const VALID_MATCH_MODES = new Set(['1v1', '2v2', 'ffa']);
   const VALID_SLOTS = new Set(['blue', 'cyan', 'red', 'orange']);
+  const DEFAULT_MULTI_MATCH_DURATION_MS = 300000; // 5 min default for FFA & 2v2
+  const VALID_MATCH_DURATIONS_MS = new Set([180000, 300000, 600000, 1200000]); // 3, 5, 10, 20 min
 
   function sanitizeMatchMode(raw) {
     const m = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
     return VALID_MATCH_MODES.has(m) ? m : '1v1';
+  }
+
+  function sanitizeMatchDurationMs(raw) {
+    const n = Math.floor(Number(raw));
+    return VALID_MATCH_DURATIONS_MS.has(n) ? n : DEFAULT_MULTI_MATCH_DURATION_MS;
   }
 
   function getSlotTeam(slot) {
@@ -164,7 +171,9 @@
       this.mapId = DEFAULT_MAP_ID;
       this.arenaTheme = DEFAULT_ARENA_THEME;
       this.rules = { bestOf: 5, maxRounds: 5, targetScore: 3 };
+      this.matchDurationMs = DEFAULT_MULTI_MATCH_DURATION_MS;
       this.roundEndsAt = 0;
+      this.matchEndsAt = 0;
       this.slot = null;
       this.players = 0;
       this.readyCount = 0;
@@ -362,7 +371,9 @@
         mapId: this.mapId,
         arenaTheme: this.arenaTheme,
         rules: this.rules,
+        matchDurationMs: this.matchDurationMs,
         roundEndsAt: this.roundEndsAt,
+        matchEndsAt: this.matchEndsAt || this.roundEndsAt,
         slot: this.slot,
         players: this.players,
         readyCount: this.readyCount,
@@ -562,9 +573,11 @@
       this.mapId = normalizeMapId(meta.mapId, meta.mapIndex);
       this.arenaTheme = meta.arenaTheme || DEFAULT_ARENA_THEME;
       this.rules = meta.rules || { bestOf: 5, maxRounds: 5, targetScore: 3 };
+      this.matchDurationMs = sanitizeMatchDurationMs(meta.matchDurationMs !== undefined ? meta.matchDurationMs : this.matchDurationMs);
       return this.connectAndRun({
         type: 'quick_match',
         matchMode: this.matchMode,
+        matchDurationMs: this.matchDurationMs,
         playerName: meta.playerName || 'XYZ',
         kartId: meta.kartId || 'default',
         mapId: this.mapId,
@@ -609,10 +622,12 @@
       this.mapId = normalizeMapId(meta.mapId, meta.mapIndex);
       this.arenaTheme = meta.arenaTheme || DEFAULT_ARENA_THEME;
       this.rules = meta.rules || { bestOf: 5, maxRounds: 5, targetScore: 3 };
+      this.matchDurationMs = sanitizeMatchDurationMs(meta.matchDurationMs !== undefined ? meta.matchDurationMs : this.matchDurationMs);
       this.connectAndRun({
         type: 'create',
         roomCode: code,
         matchMode: this.matchMode,
+        matchDurationMs: this.matchDurationMs,
         playerName: meta.playerName || 'XYZ',
         kartId: meta.kartId || 'default',
         mapId: this.mapId,
@@ -668,11 +683,15 @@
         this.matchMode = sanitizeMatchMode(meta.matchMode);
         this.maxPlayers = this.matchMode === '1v1' ? 2 : 4;
       }
+      if (meta.matchDurationMs !== undefined) {
+        this.matchDurationMs = sanitizeMatchDurationMs(meta.matchDurationMs);
+      }
       if (meta.rules && typeof meta.rules === 'object') this.rules = meta.rules;
       return this.safeSend({
         type: 'update_room',
         roomCode: this.roomCode,
         matchMode: this.matchMode,
+        matchDurationMs: this.matchDurationMs,
         mapId: this.mapId,
         mapIndex: getMapIndex(this.mapId),
         arenaTheme: this.arenaTheme,
@@ -834,9 +853,6 @@
     setPlaying(playing) {
       if (!this.isConnected() && this.players < 2) return;
       if (playing) {
-        if (Number.isFinite(Number(data.serverTime)) && Number(data.serverTime) > 0 && !this._clockSynced) {
-          this.applyServerTimeSample(Number(data.serverTime), this.rttMs || 0, 0);
-        }
         this.status = 'playing';
         this.startPingLoop();
       } else {
@@ -939,8 +955,13 @@
         if (data.rules && typeof data.rules === 'object') {
           this.rules = data.rules;
         }
-        if (Number.isFinite(Number(data.roundEndsAt)) && Number(data.roundEndsAt) > 0) {
-          this.roundEndsAt = Math.floor(Number(data.roundEndsAt));
+        if (data.matchDurationMs !== undefined) {
+          this.matchDurationMs = sanitizeMatchDurationMs(data.matchDurationMs);
+        }
+        const syncedEndsAt = Number(data.matchEndsAt || data.roundEndsAt);
+        if (Number.isFinite(syncedEndsAt) && syncedEndsAt > 0) {
+          this.roundEndsAt = Math.floor(syncedEndsAt);
+          this.matchEndsAt = this.roundEndsAt;
         }
         if (typeof data.opponentName === 'string') {
           this.opponentName = data.opponentName;
@@ -1027,8 +1048,13 @@
         if (data.rules && typeof data.rules === 'object') {
           this.rules = data.rules;
         }
-        if (Number.isFinite(Number(data.roundEndsAt)) && Number(data.roundEndsAt) > 0) {
-          this.roundEndsAt = Math.floor(Number(data.roundEndsAt));
+        if (data.matchDurationMs !== undefined) {
+          this.matchDurationMs = sanitizeMatchDurationMs(data.matchDurationMs);
+        }
+        const syncedEndsAt = Number(data.matchEndsAt || data.roundEndsAt);
+        if (Number.isFinite(syncedEndsAt) && syncedEndsAt > 0) {
+          this.roundEndsAt = Math.floor(syncedEndsAt);
+          this.matchEndsAt = this.roundEndsAt;
         }
         if (Number.isFinite(Number(data.serverTime)) && Number(data.serverTime) > 0 && !this._clockSynced) {
           this.applyServerTimeSample(Number(data.serverTime), this.rttMs || 0, 0);
@@ -1125,9 +1151,13 @@
 
       if (type === 'match_event') {
         this._diagRx += 1;
-        const nextRoundEnds = data.payload && Number.isFinite(Number(data.payload.roundEndsAt)) && Number(data.payload.roundEndsAt) > 0
-          ? Math.floor(Number(data.payload.roundEndsAt))
+        const rawNextEnds = data.payload ? Number(data.payload.matchEndsAt || data.payload.roundEndsAt) : 0;
+        const nextRoundEnds = Number.isFinite(rawNextEnds) && rawNextEnds > 0
+          ? Math.floor(rawNextEnds)
           : 0;
+        if (data.payload && data.payload.matchDurationMs !== undefined) {
+          this.matchDurationMs = sanitizeMatchDurationMs(data.payload.matchDurationMs);
+        }
         if (data.event === 'round_started' && nextRoundEnds > 0) {
           if (nextRoundEnds === this._lastRoundStartedTs) return; // dedupe duplicate round_started
           this._lastRoundStartedTs = nextRoundEnds;
@@ -1137,6 +1167,7 @@
         }
         if (nextRoundEnds > 0) {
           this.roundEndsAt = nextRoundEnds;
+          this.matchEndsAt = nextRoundEnds;
         }
         if (this.onMatchEvent && data.event) {
           const evPayload = data.payload && typeof data.payload === 'object' ? { ...data.payload } : {};
@@ -1175,6 +1206,7 @@
         this.remoteRevs = {};
         this.remoteSkillPending = false;
         this.roundEndsAt = 0;
+        this.matchEndsAt = 0;
         this._lastStartedKey = '';
         this._lastRoundStartedTs = 0;
         if (isForfeitWin) {
@@ -1275,6 +1307,7 @@
       this._lastStartedKey = '';
       this._lastRoundStartedTs = 0;
       this.roundEndsAt = 0;
+      this.matchEndsAt = 0;
       this.arenaTheme = DEFAULT_ARENA_THEME;
       this.message = '';
       this.emitState();

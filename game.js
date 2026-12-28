@@ -16732,6 +16732,8 @@
                         this.lobbyActionPanelEl = document.querySelector('.lobby-action-panel');
                         this.onlineRoomBarEl = document.getElementById('online-room-bar');
                         this.onlineModeBtnEls = Array.from(document.querySelectorAll('.online-mode-btn'));
+                        this.onlineTimeWrapEl = document.getElementById('online-time-wrap');
+                        this.onlineTimeBtnEls = Array.from(document.querySelectorAll('.online-time-btn'));
                         this.onlineQuickBtnEl = document.getElementById('online-quick-btn');
                         this.onlineRoomCodeInputEl = document.getElementById('online-room-code-input');
                         this.onlineCreateBtnEl = document.getElementById('online-create-btn');
@@ -16739,10 +16741,12 @@
                         this.onlineStatusPillEl = document.getElementById('online-status-pill');
                         this.onlineRosterStripEl = document.getElementById('online-roster-strip');
                         this.hudMultiBoardEl = document.getElementById('hud-multi-board');
+                        this.hudMatchPillEl = document.getElementById('hud-match-pill');
                         this.net1v1 = null;
                         this.activeMatchRules = null;
                         this.arenaTheme = 'day_turf';
                         this.onlineMatchMode = '1v1';
+                        this.onlineMatchDurationMs = 300000;
                         this.onlineHostSlot = 'blue';
                         this.onlineRoster = [];
                         this.onlineActiveSlots = new Set(['blue', 'red']);
@@ -16786,7 +16790,10 @@
                         this.customMapNameEl = document.getElementById('custom-map-name');
                         this.customMapSelectEl = document.getElementById('custom-map-select');
                         this.customModeSelectEl = document.getElementById('custom-mode-select');
+                        this.customRulesFieldEl = document.getElementById('custom-rules-field');
                         this.customRulesSelectEl = document.getElementById('custom-rules-select');
+                        this.customTimeFieldEl = document.getElementById('custom-time-field');
+                        this.customTimeSelectEl = document.getElementById('custom-time-select');
                         this.customStatusPillEl = document.getElementById('custom-status-pill');
                         this.customRosterStripEl = document.getElementById('custom-roster-strip');
                         this.customCreateStartBtnEl = document.getElementById('custom-create-start-btn');
@@ -18284,8 +18291,23 @@
                         } else if (this.customCreateStartBtnEl) {
                                 this.customCreateStartBtnEl.textContent = 'HOST ROOM';
                         }
-                        if (this.customModeSelectEl && state && state.matchMode && this.customModeSelectEl.value !== state.matchMode) {
-                                this.customModeSelectEl.value = state.matchMode;
+                        const activeMode = (state && state.roomCode && state.matchMode) ? state.matchMode : (this.onlineMatchMode || '1v1');
+                        const isTimedMulti = activeMode === 'ffa' || activeMode === '2v2';
+                        const inRoom = Boolean(state && state.roomCode && state.status !== 'idle' && state.status !== 'offline' && state.status !== 'error');
+                        const lockedByHost = inRoom && !state.isHost;
+                        if (this.customModeSelectEl && this.customModeSelectEl.value !== activeMode) {
+                                this.customModeSelectEl.value = activeMode;
+                        }
+                        if (this.customRulesFieldEl) this.customRulesFieldEl.hidden = isTimedMulti;
+                        if (this.customTimeFieldEl) this.customTimeFieldEl.hidden = !isTimedMulti;
+                        if (this.customTimeSelectEl) {
+                                const syncedDur = this.sanitizeOnlineMatchDurationMs(
+                                        (inRoom && state && state.matchDurationMs) ? state.matchDurationMs : this.onlineMatchDurationMs
+                                );
+                                if (this.customTimeSelectEl.value !== String(syncedDur)) {
+                                        this.customTimeSelectEl.value = String(syncedDur);
+                                }
+                                this.customTimeSelectEl.disabled = lockedByHost;
                         }
                         this.renderOnlineRosterStrip(this.customRosterStripEl, state);
                         if (this.customJoinErrorEl && state && state.status === 'error' && this.customMatchModalEl && !this.customMatchModalEl.hidden) {
@@ -18851,7 +18873,7 @@
                                                 this.selectMap(nextMap, false);
                                                 this.syncCustomModalMapPreview();
                                                 if (this.net1v1 && this.net1v1.isHost() && this.net1v1.isConnected()) {
-                                                        this.net1v1.updateRoom({ mapId: nextMap, arenaTheme: this.arenaTheme || 'day_turf', rules: this.getCustomRules(), matchMode: this.onlineMatchMode });
+                                                        this.net1v1.updateRoom({ mapId: nextMap, arenaTheme: this.arenaTheme || 'day_turf', rules: this.getCustomRules(), matchMode: this.onlineMatchMode, matchDurationMs: this.onlineMatchDurationMs });
                                                 }
                                         }
                                 });
@@ -18866,8 +18888,13 @@
                                         const rules = this.getCustomRules();
                                         this.applyMatchRules(rules);
                                         if (this.net1v1 && this.net1v1.isHost() && this.net1v1.isConnected()) {
-                                                this.net1v1.updateRoom({ mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules, matchMode: this.onlineMatchMode });
+                                                this.net1v1.updateRoom({ mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules, matchMode: this.onlineMatchMode, matchDurationMs: this.onlineMatchDurationMs });
                                         }
+                                });
+                        }
+                        if (this.customTimeSelectEl) {
+                                this.customTimeSelectEl.addEventListener('change', () => {
+                                        this.setOnlineMatchDurationMs(this.customTimeSelectEl.value, true);
                                 });
                         }
                         if (this.customCreateStartBtnEl) {
@@ -18898,7 +18925,7 @@
                                                 role: 'host', code: cleanCode, mapId: this.selectedMapId, rules, matchMode: this.onlineMatchMode, mode: RED_CONTROLLER.ONLINE_1V1, transport: 'ws',
                                         };
                                         const code = this.net1v1.createRoom(cleanCode, {
-                                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules, matchMode: this.onlineMatchMode, autoReady: true,
+                                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules, matchMode: this.onlineMatchMode, matchDurationMs: this.onlineMatchDurationMs, autoReady: true,
                                         });
                                         if (code) {
                                                 this.customRoomCode = code;
@@ -19014,6 +19041,13 @@
                                         btn.blur();
                                         this.sound.unlock();
                                         this.setOnlineMatchMode(btn.dataset.onlineMode);
+                                });
+                        }
+                        for (const btn of this.onlineTimeBtnEls || []) {
+                                btn.addEventListener('click', () => {
+                                        btn.blur();
+                                        this.sound.unlock();
+                                        this.setOnlineMatchDurationMs(btn.dataset.matchDurationMs, true);
                                 });
                         }
                         if (this.onlineQuickBtnEl) {
@@ -19385,6 +19419,11 @@
                                                         this.onlineMatchMode = netState.matchMode;
                                                 }
                                         }
+                                        if (netState && Number.isFinite(Number(netState.matchDurationMs)) && Number(netState.matchDurationMs) > 0) {
+                                                if (netState.status !== 'idle' && netState.status !== 'offline') {
+                                                        this.onlineMatchDurationMs = this.sanitizeOnlineMatchDurationMs(netState.matchDurationMs);
+                                                }
+                                        }
                                         if (netState && ALL_ONLINE_SLOTS.includes(netState.hostSlot)) {
                                                 this.onlineHostSlot = netState.hostSlot;
                                         }
@@ -19406,8 +19445,9 @@
                                         if (netState && netState.rules) {
                                                 this.applyMatchRules(netState.rules);
                                         }
-                                        if (netState && Number.isFinite(netState.roundEndsAt) && netState.roundEndsAt > 0) {
-                                                this.onlineRoundEndsAt = netState.roundEndsAt;
+                                        const syncedStateEnds = netState ? Number(netState.matchEndsAt || netState.roundEndsAt) : 0;
+                                        if (Number.isFinite(syncedStateEnds) && syncedStateEnds > 0) {
+                                                this.onlineRoundEndsAt = Math.floor(syncedStateEnds);
                                         }
                                         if (this.startPlayBtnEl) {
                                                 const gate = this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && !netState.readyToStart;
@@ -19418,6 +19458,9 @@
                                         if (this.isSplashActive) return;
                                         if (data && (data.matchMode === '1v1' || data.matchMode === '2v2' || data.matchMode === 'ffa')) {
                                                 this.onlineMatchMode = data.matchMode;
+                                        }
+                                        if (data && Number.isFinite(Number(data.matchDurationMs)) && Number(data.matchDurationMs) > 0) {
+                                                this.setOnlineMatchDurationMs(Number(data.matchDurationMs), false);
                                         }
                                         if (data && ALL_ONLINE_SLOTS.includes(data.hostSlot)) {
                                                 this.onlineHostSlot = data.hostSlot;
@@ -19436,8 +19479,9 @@
                                         const matchTheme = (data && typeof data.arenaTheme === 'string' && data.arenaTheme) ? data.arenaTheme : 'day_turf';
                                         this.applyOnlineArenaConfig(matchMapId, matchTheme);
                                         this.applyMatchRules(data && data.rules ? data.rules : null);
-                                        if (data && Number.isFinite(Number(data.roundEndsAt)) && Number(data.roundEndsAt) > 0) {
-                                                this.onlineRoundEndsAt = Math.floor(Number(data.roundEndsAt));
+                                        const startEnds = data ? Number(data.matchEndsAt || data.roundEndsAt) : 0;
+                                        if (Number.isFinite(startEnds) && startEnds > 0) {
+                                                this.onlineRoundEndsAt = Math.floor(startEnds);
                                         }
                                         if (this.redControlMode !== RED_CONTROLLER.ONLINE_1V1) {
                                                 this.redControlMode = RED_CONTROLLER.ONLINE_1V1;
@@ -19620,6 +19664,47 @@
                         if (this.cyanCar) { this.cyanCar.palette = isFfa ? CAR_PALETTES.green : CAR_PALETTES.cyan; this.cyanCar.team = 'cyan'; }
                         if (this.orangeCar) { this.orangeCar.palette = isFfa ? CAR_PALETTES.yellow : CAR_PALETTES.orange; this.orangeCar.team = 'orange'; }
                 }
+                sanitizeOnlineMatchDurationMs(raw) {
+                        const n = Math.floor(Number(raw));
+                        return (n === 180000 || n === 300000 || n === 600000 || n === 1200000) ? n : 300000;
+                }
+                getEffectiveRoundDurationSec() {
+                        if (this.isMultiOnlineMode()) {
+                                return Math.round(this.sanitizeOnlineMatchDurationMs(this.onlineMatchDurationMs) / 1000);
+                        }
+                        return CONFIG.ROUND_DURATION;
+                }
+                formatMatchDurationLabel(ms = this.onlineMatchDurationMs) {
+                        const mins = Math.round(this.sanitizeOnlineMatchDurationMs(ms) / 60000);
+                        return `${mins} MIN`;
+                }
+                setOnlineMatchDurationMs(rawMs, syncServer = true) {
+                        const state = this.net1v1 ? this.net1v1.getState() : null;
+                        const inRoom = Boolean(state && state.roomCode && state.status !== 'idle' && state.status !== 'offline' && state.status !== 'error');
+                        if (syncServer && inRoom && !state.isHost) return;
+                        const nextMs = this.sanitizeOnlineMatchDurationMs(rawMs);
+                        this.onlineMatchDurationMs = nextMs;
+                        for (const btn of this.onlineTimeBtnEls || []) {
+                                const sel = Number(btn.dataset.matchDurationMs) === nextMs;
+                                btn.classList.toggle('is-selected', sel);
+                                btn.setAttribute('aria-pressed', String(sel));
+                        }
+                        if (this.customTimeSelectEl && this.customTimeSelectEl.value !== String(nextMs)) {
+                                this.customTimeSelectEl.value = String(nextMs);
+                        }
+                        if (syncServer && this.net1v1 && this.net1v1.isConnected() && this.net1v1.isHost() && this.net1v1.status !== 'playing') {
+                                this.net1v1.updateRoom({
+                                        mapId: this.selectedMapId,
+                                        arenaTheme: this.arenaTheme || 'day_turf',
+                                        rules: this.getCustomRules(),
+                                        matchMode: this.onlineMatchMode,
+                                        matchDurationMs: nextMs,
+                                });
+                        }
+                        this.syncOnlineRoomUi();
+                        this.syncCustomModalUi();
+                        this.syncScoreHud();
+                }
                 getMultiTargetKills() {
                         return this.onlineMatchMode === '2v2' ? 10 : 7;
                 }
@@ -19681,11 +19766,13 @@
                                         arenaTheme: this.arenaTheme || 'day_turf',
                                         rules: this.getCustomRules(),
                                         matchMode: next,
+                                        matchDurationMs: this.onlineMatchDurationMs,
                                 });
                         }
                         this.syncOnlineRoomUi();
                         this.syncCustomModalUi();
                         this.syncControlModeHud();
+                        this.syncScoreHud();
                 }
                 renderOnlineRosterStrip(containerEl, netState) {
                         if (!containerEl) return;
@@ -19734,6 +19821,7 @@
                         const esc = (s) => String(s || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
                         const localSlot = this.getLocalOnlineSlot();
                         const sb = this.onlineScoreboard || {};
+                        const durLabel = this.formatMatchDurationLabel();
                         let html = '';
                         let sig = '';
                         if (this.onlineMatchMode === '2v2') {
@@ -19746,29 +19834,40 @@
                                 const p2n = sb.cyan ? sb.cyan.name : 'P2';
                                 const p3n = sb.red ? sb.red.name : 'P3';
                                 const p4n = sb.orange ? sb.orange.name : 'P4';
-                                sig = `2v2|${this.teamBlueScore}|${this.teamRedScore}|${p1k}|${p2k}|${p3k}|${p4k}|${p1n}|${p2n}|${p3n}|${p4n}`;
+                                sig = `2v2|${durLabel}|${this.teamBlueScore}|${this.teamRedScore}|${p1k}|${p2k}|${p3k}|${p4k}|${p1n}|${p2n}|${p3n}|${p4n}`;
                                 if (sig === this._lastMultiBoardSig && !el.hidden) return;
                                 this._lastMultiBoardSig = sig;
                                 const bParts = [];
-                                if (sb.blue) bParts.push(`${esc(p1n)}: ${p1k}`);
-                                if (sb.cyan) bParts.push(`${esc(p2n)}: ${p2k}`);
+                                if (sb.blue) bParts.push(`${esc(p1n)} K:${p1k}`);
+                                if (sb.cyan) bParts.push(`${esc(p2n)} K:${p2k}`);
                                 const rParts = [];
-                                if (sb.red) rParts.push(`${esc(p3n)}: ${p3k}`);
-                                if (sb.orange) rParts.push(`${esc(p4n)}: ${p4k}`);
-                                html = `<span class="hmb-mode-tag">2V2 TEAM · FT${this.getMultiTargetKills()}</span>`
-                                        + `<span class="hmb-team-group hmb-team-group--blue"><span class="hmb-team-label">BLUE TEAM</span><span class="hmb-team-total">${this.teamBlueScore}</span><span class="hmb-split">${bParts.join(' | ') || 'P1: 0'}</span></span>`
+                                if (sb.red) rParts.push(`${esc(p3n)} K:${p3k}`);
+                                if (sb.orange) rParts.push(`${esc(p4n)} K:${p4k}`);
+                                html = `<span class="hmb-mode-tag">2V2 TEAM · ${durLabel}</span>`
+                                        + `<span class="hmb-team-group hmb-team-group--blue"><span class="hmb-team-label">BLUE TEAM</span><span class="hmb-team-total">${this.teamBlueScore}</span><span class="hmb-split">${bParts.join(' | ') || 'P1 K:0'}</span></span>`
                                         + `<span class="hmb-vs">VS</span>`
-                                        + `<span class="hmb-team-group hmb-team-group--red"><span class="hmb-team-label">RED TEAM</span><span class="hmb-team-total">${this.teamRedScore}</span><span class="hmb-split">${rParts.join(' | ') || 'P3: 0'}</span></span>`;
+                                        + `<span class="hmb-team-group hmb-team-group--red"><span class="hmb-team-label">RED TEAM</span><span class="hmb-team-total">${this.teamRedScore}</span><span class="hmb-split">${rParts.join(' | ') || 'P3 K:0'}</span></span>`;
                         } else {
                                 const standings = this.getFfaStandings();
-                                sig = `ffa|${standings.map((r) => `${r.slot}:${r.kills}:${r.connected ? 1 : 0}:${r.name}`).join('|')}`;
+                                sig = `ffa|${durLabel}|${standings.map((r) => {
+                                        const c = this.getCarBySlot(r.slot);
+                                        const aliveState = r.connected === false ? 0 : (c && !c.alive ? 1 : 2);
+                                        return `${r.slot}:${r.kills}:${aliveState}:${r.name}`;
+                                }).join('|')}`;
                                 if (sig === this._lastMultiBoardSig && !el.hidden) return;
                                 this._lastMultiBoardSig = sig;
-                                html = `<span class="hmb-mode-tag">FFA SOLO · FT${this.getMultiTargetKills()}</span>`
+                                html = `<span class="hmb-mode-tag">FFA SOLO · ${durLabel}</span>`
                                         + standings.map((r, i) => {
                                                 const pKey = this.getSlotPaintKey(r.slot);
-                                                const cls = ['hmb-ffa-pill', `hmb-ffa-pill--${pKey}`, r.slot === localSlot ? 'is-you' : '', r.connected === false ? 'is-out' : ''].filter(Boolean).join(' ');
-                                                return `<span class="${cls}"><span class="hmb-ffa-rank">#${i + 1}</span><span class="hmb-ffa-name">${esc(r.name)}</span><span class="hmb-ffa-kills">${r.kills || 0}K</span></span>`;
+                                                const slotCode = this.getSlotShortCode(r.slot);
+                                                const car = this.getCarBySlot(r.slot);
+                                                const isOut = r.connected === false;
+                                                const isRespawning = !isOut && Boolean(car && !car.alive);
+                                                const dotCls = isOut ? 'hmb-ffa-dot hmb-ffa-dot--out' : (isRespawning ? 'hmb-ffa-dot hmb-ffa-dot--respawn' : 'hmb-ffa-dot');
+                                                const cls = ['hmb-ffa-pill', `hmb-ffa-pill--${pKey}`, r.slot === localSlot ? 'is-you' : '', isOut ? 'is-out' : ''].filter(Boolean).join(' ');
+                                                const cleanName = String(r.name || slotCode);
+                                                const showSlotTag = cleanName.toUpperCase() !== slotCode;
+                                                return `<span class="${cls}"><span class="${dotCls}" aria-hidden="true"></span><span class="hmb-ffa-rank">#${i + 1}</span>${showSlotTag ? `<span class="hmb-ffa-slot">${slotCode}</span>` : ''}<span class="hmb-ffa-name">${esc(cleanName)}</span><span class="hmb-ffa-kills">K: ${r.kills || 0}</span></span>`;
                                         }).join('');
                         }
                         el.innerHTML = html;
@@ -19782,10 +19881,26 @@
                 syncOnlineRoomUi(netState = null) {
                         const state = netState || (this.net1v1 ? this.net1v1.getState() : null);
                         const activeMode = (state && state.roomCode && state.matchMode) ? state.matchMode : (this.onlineMatchMode || '1v1');
+                        const inRoom = Boolean(state && state.roomCode && state.status !== 'idle' && state.status !== 'offline' && state.status !== 'error');
+                        const lockedByHost = inRoom && !state.isHost;
                         for (const btn of this.onlineModeBtnEls || []) {
                                 const sel = btn.dataset.onlineMode === activeMode;
                                 btn.classList.toggle('is-selected', sel);
                                 btn.setAttribute('aria-pressed', String(sel));
+                        }
+                        if (this.onlineTimeWrapEl) {
+                                const showTime = activeMode === 'ffa' || activeMode === '2v2';
+                                this.onlineTimeWrapEl.hidden = !showTime;
+                        }
+                        const syncedDur = this.sanitizeOnlineMatchDurationMs(
+                                (inRoom && state && state.matchDurationMs) ? state.matchDurationMs : this.onlineMatchDurationMs
+                        );
+                        for (const btn of this.onlineTimeBtnEls || []) {
+                                const sel = Number(btn.dataset.matchDurationMs) === syncedDur;
+                                btn.classList.toggle('is-selected', sel);
+                                btn.setAttribute('aria-pressed', String(sel));
+                                btn.disabled = lockedByHost;
+                                btn.title = lockedByHost ? 'Host selects match time' : '';
                         }
                         if (this.onlineRoomCodeInputEl && state && state.roomCode && document.activeElement !== this.onlineRoomCodeInputEl) {
                                 this.onlineRoomCodeInputEl.value = state.roomCode;
@@ -19817,7 +19932,7 @@
                         }
                         this.customSession = null;
                         this.net1v1.quickMatch({
-                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules: this.getCustomRules(), matchMode: this.onlineMatchMode || '1v1',
+                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules: this.getCustomRules(), matchMode: this.onlineMatchMode || '1v1', matchDurationMs: this.onlineMatchDurationMs,
                         });
                         this.syncOnlineRoomUi();
                 }
@@ -19829,7 +19944,7 @@
                         }
                         const rawCode = this.onlineRoomCodeInputEl ? this.onlineRoomCodeInputEl.value : '';
                         const code = this.net1v1.createRoom(rawCode, {
-                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules: this.getCustomRules(), matchMode: this.onlineMatchMode || '1v1',
+                                playerName: this.playerName, kartId: this.equippedKartId, mapId: this.selectedMapId, arenaTheme: this.arenaTheme || 'day_turf', rules: this.getCustomRules(), matchMode: this.onlineMatchMode || '1v1', matchDurationMs: this.onlineMatchDurationMs,
                         });
                         if (this.onlineRoomCodeInputEl && code) { this.onlineRoomCodeInputEl.value = code; }
                         this.syncOnlineRoomUi();
@@ -19883,7 +19998,10 @@
                                 snap.ds = r4(this.dangerBox.size / bMin);
                                 snap.dangerProgress = r2(this.dangerBox.growthProgress);
                                 snap.roundTime = r2(this.roundTimeRemaining);
-                                if (this.onlineRoundEndsAt > 0) snap.roundEndsAt = this.onlineRoundEndsAt;
+                                if (this.onlineRoundEndsAt > 0) {
+                                        snap.roundEndsAt = this.onlineRoundEndsAt;
+                                        snap.matchEndsAt = this.onlineRoundEndsAt;
+                                }
                                 if (this.activeEvent) {
                                         snap.activeEvent = { type: this.activeEvent.type, remaining: r2(this.activeEvent.remaining) };
                                 } else {
@@ -20034,11 +20152,13 @@
                                 }
                                 if (isFromHost) {
                                         if (Number.isFinite(snapshot.dangerProgress)) this.dangerBox.growthProgress = clamp(snapshot.dangerProgress, 0, 1);
-                                        if (Number.isFinite(snapshot.roundEndsAt) && snapshot.roundEndsAt > 0) {
-                                                this.onlineRoundEndsAt = snapshot.roundEndsAt;
-                                                this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - this.getOnlineServerNow()) / 1000, 0, CONFIG.ROUND_DURATION);
+                                        const snapEndsAt = Number(snapshot.matchEndsAt || snapshot.roundEndsAt);
+                                        const maxRoundSec = this.getEffectiveRoundDurationSec();
+                                        if (Number.isFinite(snapEndsAt) && snapEndsAt > 0) {
+                                                this.onlineRoundEndsAt = Math.floor(snapEndsAt);
+                                                this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - this.getOnlineServerNow()) / 1000, 0, maxRoundSec);
                                         } else if (Number.isFinite(snapshot.roundTime)) {
-                                                this.roundTimeRemaining = clamp(snapshot.roundTime, 0, CONFIG.ROUND_DURATION);
+                                                this.roundTimeRemaining = clamp(snapshot.roundTime, 0, maxRoundSec);
                                         }
                                         if (snapshot.activeEvent && (snapshot.activeEvent.type === 'overdrive' || snapshot.activeEvent.type === 'surge')) {
                                                 this.activeEvent = { type: snapshot.activeEvent.type, remaining: clamp(Number(snapshot.activeEvent.remaining) || 0, 0, CONFIG.EVENTS.duration) };
@@ -20705,27 +20825,39 @@
                                 this.triggerSlowMoFinish(payload.outcome || { winner: payload.winner || 'tie', reason: 'Round complete' }, impX, impY);
                                 return;
                         }
-                        if (eventName === 'round_started' && Number.isFinite(Number(payload.roundEndsAt)) && Number(payload.roundEndsAt) > 0) {
-                                this.onlineRoundEndsAt = Math.floor(Number(payload.roundEndsAt));
-                                this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - this.getOnlineServerNow()) / 1000, 0, CONFIG.ROUND_DURATION);
-                                this.syncTimerHud();
+                        if (eventName === 'round_started') {
+                                if (Number.isFinite(Number(payload.matchDurationMs)) && Number(payload.matchDurationMs) > 0) {
+                                        this.setOnlineMatchDurationMs(Number(payload.matchDurationMs), false);
+                                }
+                                const rsEndsAt = Number(payload.matchEndsAt || payload.roundEndsAt);
+                                if (Number.isFinite(rsEndsAt) && rsEndsAt > 0) {
+                                        this.onlineRoundEndsAt = Math.floor(rsEndsAt);
+                                        this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - this.getOnlineServerNow()) / 1000, 0, this.getEffectiveRoundDurationSec());
+                                        this.syncTimerHud();
+                                }
                                 return;
                         }
                         if (eventName === 'next_round') {
                                 if (payload.mapId && MAPS[payload.mapId]) { this.applyOnlineArenaConfig(payload.mapId, payload.arenaTheme || 'day_turf'); }
-                                if (Number.isFinite(Number(payload.roundEndsAt)) && Number(payload.roundEndsAt) > 0) { this.onlineRoundEndsAt = Math.floor(Number(payload.roundEndsAt)); }
+                                const nrEndsAt = Number(payload.matchEndsAt || payload.roundEndsAt);
+                                if (Number.isFinite(nrEndsAt) && nrEndsAt > 0) { this.onlineRoundEndsAt = Math.floor(nrEndsAt); }
                                 this.advanceToNextRound(true);
                                 return;
                         }
                         if (eventName === 'sudden_death') {
                                 if (payload.mapId && MAPS[payload.mapId]) { this.applyOnlineArenaConfig(payload.mapId, payload.arenaTheme || 'day_turf'); }
-                                if (Number.isFinite(Number(payload.roundEndsAt)) && Number(payload.roundEndsAt) > 0) { this.onlineRoundEndsAt = Math.floor(Number(payload.roundEndsAt)); }
+                                const sdEndsAt = Number(payload.matchEndsAt || payload.roundEndsAt);
+                                if (Number.isFinite(sdEndsAt) && sdEndsAt > 0) { this.onlineRoundEndsAt = Math.floor(sdEndsAt); }
                                 this.startSuddenDeathRound(true);
                                 return;
                         }
                         if (eventName === 'rematch') {
                                 if (payload.mapId && MAPS[payload.mapId]) { this.applyOnlineArenaConfig(payload.mapId, payload.arenaTheme || 'day_turf'); }
-                                if (Number.isFinite(Number(payload.roundEndsAt)) && Number(payload.roundEndsAt) > 0) { this.onlineRoundEndsAt = Math.floor(Number(payload.roundEndsAt)); }
+                                if (Number.isFinite(Number(payload.matchDurationMs)) && Number(payload.matchDurationMs) > 0) {
+                                        this.setOnlineMatchDurationMs(Number(payload.matchDurationMs), false);
+                                }
+                                const rmEndsAt = Number(payload.matchEndsAt || payload.roundEndsAt);
+                                if (Number.isFinite(rmEndsAt) && rmEndsAt > 0) { this.onlineRoundEndsAt = Math.floor(rmEndsAt); }
                                 this.startNewMatch(true);
                         }
                 }
@@ -21089,6 +21221,7 @@
                         this.syncOnlineCarPalettes();
                         this.redAI.reset();
                         this.syncControlModeHud();
+                        this.syncScoreHud();
                         this.syncArsenalHud(true);
                         this.handleResize();
                 }
@@ -21578,7 +21711,8 @@
                 pulseArsenalSlot(car) {
                         // Strictly local player manual skill pickups only (never enemy or auto-buffs)
                         if (!this.isLocalPlayerCar(car)) return;
-                        const isLeftSide = this.getSlotTeam(car && car.palette ? car.palette.id : 'blue') === 'blue';
+                        const isFfa = this.isMultiOnlineMode() && this.onlineMatchMode === 'ffa';
+                        const isLeftSide = isFfa || this.getSlotTeam(car && car.palette ? car.palette.id : 'blue') === 'blue';
                         const el = isLeftSide ? this.blueArsenalEl : this.redArsenalEl;
                         const orb = isLeftSide ? this.blueSkillOrbEl : this.redSkillOrbEl;
                         for (const target of [el, orb]) {
@@ -21601,7 +21735,8 @@
                         }
                         // Never animate enemy HUD slots, and never recoil/flash the manual SPACE slot on auto-applied buffs
                         if (!this.isLocalPlayerCar(car) || !isManualSkill) return;
-                        const isLeftSide = this.getSlotTeam(car && car.palette ? car.palette.id : 'blue') === 'blue';
+                        const isFfa = this.isMultiOnlineMode() && this.onlineMatchMode === 'ffa';
+                        const isLeftSide = isFfa || this.getSlotTeam(car && car.palette ? car.palette.id : 'blue') === 'blue';
                         const el = isLeftSide ? this.blueArsenalEl : this.redArsenalEl;
                         const orb = isLeftSide ? this.blueSkillOrbEl : this.redSkillOrbEl;
                         for (const target of [el, orb]) {
@@ -21629,13 +21764,21 @@
                         }
                 }
                 syncBoostSubHud() {
+                        const isFfa = this.isMultiOnlineMode() && this.onlineMatchMode === 'ffa';
                         const localSlot = this.redControlMode === RED_CONTROLLER.ONLINE_1V1 ? this.getLocalOnlineSlot() : 'blue';
-                        const leftCar = (this.isMultiOnlineMode() && localSlot === 'cyan') ? this.cyanCar : this.blueCar;
+                        const leftCar = isFfa
+                                ? (this.getLocalPlayerCar() || this.blueCar)
+                                : ((this.isMultiOnlineMode() && localSlot === 'cyan') ? this.cyanCar : this.blueCar);
                         const rightCar = (this.isMultiOnlineMode() && localSlot === 'orange') ? this.orangeCar : this.redCar;
-                        const pairs = [
-                                [leftCar, this.blueBoostSubEl, this.blueArsenalWrapEl, '_lastBlueBuffSig'],
-                                [rightCar, this.redBoostSubEl, this.redArsenalWrapEl, '_lastRedBuffSig'],
-                        ];
+                        if (isFfa && this.redBoostSubEl) {
+                                this.redBoostSubEl.hidden = true;
+                        }
+                        const pairs = isFfa
+                                ? [[leftCar, this.blueBoostSubEl, this.blueArsenalWrapEl, '_lastBlueBuffSig']]
+                                : [
+                                        [leftCar, this.blueBoostSubEl, this.blueArsenalWrapEl, '_lastBlueBuffSig'],
+                                        [rightCar, this.redBoostSubEl, this.redArsenalWrapEl, '_lastRedBuffSig'],
+                                ];
                         const isOverdrive = Boolean(this.activeEvent && this.activeEvent.type === 'overdrive' && this.activeEvent.remaining > 0.02);
                         for (const [car, subEl, wrapEl, sigKey] of pairs) {
                                 if (!subEl || !car) continue;
@@ -22059,6 +22202,9 @@
                         this.beginIntro();
                 }
                 getIntroBannerText() {
+                        if (this.isMultiOnlineMode()) {
+                                return this.onlineMatchMode === '2v2' ? '2V2 TEAM MATCH' : 'FFA SOLO MATCH';
+                        }
                         if (this.isSuddenDeath) return 'SUDDEN DEATH';
                         const targetScore = this.getEffectiveTargetScore();
                         const maxRounds = this.getEffectiveMaxRounds();
@@ -22074,15 +22220,11 @@
                 beginIntro() {
                         this.resetTransientRoundState();
                         this.lastRoundCoinReward = null;
-                        this.roundTimeRemaining = CONFIG.ROUND_DURATION;
+                        this.roundTimeRemaining = this.getEffectiveRoundDurationSec();
                         this.roundElapsed = 0;
                         this.lastCountdownStep = null;
                         this.goBannerTimer = 0;
                         this.positionCarsAtSpawn();
-                        this.syncScoreHud();
-                        this.syncTimerHud();
-                        this.syncArsenalHud(true);
-                        this.syncPlayButtonHud();
                         const isQuickRematch = this.currentRound > 1 && !this.isSuddenDeath;
                         this.cutsceneColdDur = isQuickRematch ? 0 : 2.0;
                         this.cutsceneCrowdCutDur = isQuickRematch ? 0 : 2.8;
@@ -22100,6 +22242,10 @@
                         this.cutsceneLatchPlayed = false;
                         this.cutsceneSplitBlend = 0;
                         this.state = 'cutscene';
+                        this.syncScoreHud();
+                        this.syncTimerHud();
+                        this.syncArsenalHud(true);
+                        this.syncPlayButtonHud();
                         if (!isQuickRematch) { this.sound.playCrowdCheer(0.45, 1.8); }
                 }
                 handleCutsceneCanvasPointer(event) {
@@ -22187,19 +22333,26 @@
                         for (const car of this.getActiveCars()) {
                                 if (car && car.alive) car.beginTrail();
                         }
+                        const durSec = this.getEffectiveRoundDurationSec();
+                        this.roundTimeRemaining = durSec;
                         if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.net1v1 && this.net1v1.isConnected() && this.isOnlineHost()) {
-                                this.onlineRoundEndsAt = this.getOnlineServerNow() + Math.round(CONFIG.ROUND_DURATION * 1000);
-                                this.net1v1.sendMatchEvent('round_started', { roundDuration: CONFIG.ROUND_DURATION });
+                                this.onlineRoundEndsAt = this.getOnlineServerNow() + Math.round(durSec * 1000);
+                                this.net1v1.sendMatchEvent('round_started', {
+                                        roundDuration: durSec,
+                                        matchDurationMs: this.isMultiOnlineMode() ? this.onlineMatchDurationMs : Math.round(durSec * 1000),
+                                });
                         }
                         this.sound.playCountdownGo();
                         if (this.pyro) {
                                 this.pyro.triggerCountdownVolley('go', this.getCountdownFireworkPalette(), this.getFireworkBaseYaw());
                         }
+                        this.syncScoreHud();
+                        this.syncTimerHud();
                         this.syncPlayButtonHud();
                 }
                 resetToReady() {
                         this.state = 'idle';
-                        this.roundTimeRemaining = CONFIG.ROUND_DURATION;
+                        this.roundTimeRemaining = this.getEffectiveRoundDurationSec();
                         this.roundElapsed = 0;
                         this.introRemaining = 0;
                         this.cutsceneElapsed = 0;
@@ -22392,13 +22545,12 @@
                 }
                 showRoundOverOverlay(outcome) {
                         this.roundCardEl.classList.remove('is-blue', 'is-red', 'is-draw', 'is-match-win');
-                        const cardTone = this.isMatchOver
-                                ? this.blueScore >= this.redScore
-                                        ? 'blue'
-                                        : 'red'
-                                : this.isMatchTied
-                                        ? 'draw'
-                                        : outcome.winner;
+                        const isMultiOutcome = Boolean(outcome && outcome.isMulti);
+                        const cardTone = isMultiOutcome
+                                ? ((outcome.bannerColor === 'red' || outcome.bannerColor === 'orange') ? 'red' : (outcome.bannerColor === 'tie' || this.isMatchTied) ? 'draw' : 'blue')
+                                : (this.isMatchOver
+                                        ? (this.blueScore >= this.redScore ? 'blue' : 'red')
+                                        : (this.isMatchTied ? 'draw' : outcome.winner));
                         if (cardTone === 'blue') {
                                 this.roundCardEl.classList.add('is-blue');
                         } else if (cardTone === 'red') {
@@ -22441,13 +22593,18 @@
                                 if (this.roundHintEl) this.roundHintEl.innerHTML = '<kbd>R</kbd> Rematch';
                         } else if (this.isMatchTied) {
                                 this.roundOverEl.classList.add('is-match-end');
-                                this.roundBadgeEl.textContent = 'BO5 · TIED';
-                                this.roundTitleEl.textContent = 'Match tied';
-                                this.roundSubtitleEl.textContent = `Final score ${this.blueScore}–${this.redScore} · Play tie-breaker`;
+                                const isMulti = Boolean(outcome && outcome.isMulti);
+                                this.roundBadgeEl.textContent = isMulti
+                                        ? (outcome.badge || `${this.onlineMatchMode === '2v2' ? '2V2 TEAM' : 'FFA SOLO'} · ${this.formatMatchDurationLabel()} TIED`)
+                                        : `BO${this.getEffectiveMaxRounds()} · TIED`;
+                                this.roundTitleEl.textContent = isMulti ? (outcome.title || 'Match tied') : 'Match tied';
+                                this.roundSubtitleEl.textContent = isMulti
+                                        ? (outcome.subtitle || '')
+                                        : `Final score ${this.blueScore}–${this.redScore} · Play tie-breaker`;
                                 this.populateMatchStats();
-                                if (this.matchStatsEl) this.matchStatsEl.hidden = false;
+                                if (this.matchStatsEl) this.matchStatsEl.hidden = isMulti;
                                 this.playAgainBtnEl.hidden = true;
-                                if (this.suddenDeathBtnEl) this.suddenDeathBtnEl.hidden = false;
+                                if (this.suddenDeathBtnEl) this.suddenDeathBtnEl.hidden = isMulti;
                                 this.newMatchBtnEl.hidden = false;
                                 if (this.roundHintEl) this.roundHintEl.innerHTML = '<kbd>R</kbd> Rematch';
                         } else {
@@ -22574,14 +22731,14 @@
                 }
                 format2v2Breakdown() {
                         const sb = this.onlineScoreboard || {};
-                        const fmt = (sl) => `${sb[sl] ? sb[sl].name : this.getSlotShortCode(sl)}: ${(sb[sl] && sb[sl].kills) || 0}`;
+                        const fmt = (sl) => `${sb[sl] ? sb[sl].name : this.getSlotShortCode(sl)} (K: ${(sb[sl] && sb[sl].kills) || 0})`;
                         const bList = ['blue', 'cyan'].filter((sl) => sb[sl]).map(fmt);
                         const rList = ['red', 'orange'].filter((sl) => sb[sl]).map(fmt);
-                        return `${bList.join(' | ') || 'P1: 0'} vs ${rList.join(' | ') || 'P3: 0'}`;
+                        return `${bList.join(' | ') || 'P1 (K: 0)'} vs ${rList.join(' | ') || 'P3 (K: 0)'}`;
                 }
                 formatFfaBreakdown() {
                         return this.getFfaStandings()
-                                .map((row, idx) => `#${idx + 1} ${row.name}: ${row.kills || 0}K`)
+                                .map((row, idx) => `#${idx + 1} ${row.name} (K: ${row.kills || 0})`)
                                 .join(' · ');
                 }
                 showWinnerBanner(winnerId = 'tie', blueScore = this.blueScore, redScore = this.redScore, customTitle = '', customSub = '') {
@@ -22800,19 +22957,39 @@
                                 this.effects.spawnVictoryConfetti(this.blueCar.x, this.blueCar.y, CAR_PALETTES.blue, 28);
                                 this.effects.spawnVictoryConfetti(this.redCar.x, this.redCar.y, CAR_PALETTES.red, 28);
                         } else {
-                                const matchWinnerId = outcome && (outcome.winner === 'blue' || outcome.winner === 'red')
+                                const matchWinnerId = outcome && ALL_ONLINE_SLOTS.includes(outcome.winner)
                                         ? outcome.winner
-                                        : this.blueScore >= this.redScore
-                                                ? 'blue'
-                                                : 'red';
-                                const winnerCar = matchWinnerId === 'blue' ? this.blueCar : this.redCar;
-                                const loserCar = matchWinnerId === 'blue' ? this.redCar : this.blueCar;
-                                loserCar.alive = false;
-                                winnerCar.alive = true;
-                                if (winnerCar.trail.length === 0) { winnerCar.beginTrail(); }
-                                this.celebrationColors = matchWinnerId === 'blue'
-                                        ? ['#00e5ff', '#72f3ff', '#ffffff', '#ffd166', '#d4dce8']
-                                        : ['#ff2a55', '#ff708e', '#ffffff', '#ffd166', '#d4dce8'];
+                                        : (this.blueScore >= this.redScore ? 'blue' : 'red');
+                                const winnerCar = this.getCarBySlot(matchWinnerId) || this.blueCar;
+                                if (outcome && outcome.isMulti && this.onlineMatchMode === '2v2') {
+                                        const winTeam = matchWinnerId === 'red' ? 'red' : 'blue';
+                                        for (const slot of this.getActiveSlots()) {
+                                                const c = this.getCarBySlot(slot);
+                                                if (!c) continue;
+                                                c.alive = this.getSlotTeam(slot) === winTeam;
+                                                if (c.alive && c.trail.length === 0) c.beginTrail();
+                                        }
+                                } else if (outcome && outcome.isMulti) {
+                                        for (const slot of this.getActiveSlots()) {
+                                                const c = this.getCarBySlot(slot);
+                                                if (!c) continue;
+                                                c.alive = slot === matchWinnerId;
+                                                if (c.alive && c.trail.length === 0) c.beginTrail();
+                                        }
+                                } else {
+                                        const loserCar = matchWinnerId === 'blue' ? this.redCar : this.blueCar;
+                                        loserCar.alive = false;
+                                        winnerCar.alive = true;
+                                        if (winnerCar.trail.length === 0) { winnerCar.beginTrail(); }
+                                }
+                                const bannerCol = (outcome && outcome.bannerColor) || matchWinnerId;
+                                this.celebrationColors = bannerCol === 'red'
+                                        ? ['#ff2a55', '#ff708e', '#ffffff', '#ffd166', '#d4dce8']
+                                        : bannerCol === 'green'
+                                                ? ['#22c55e', '#4ade80', '#ffffff', '#ffd166', '#d4dce8']
+                                                : bannerCol === 'yellow'
+                                                        ? ['#eab308', '#fde047', '#ffffff', '#ffd166', '#d4dce8']
+                                                        : ['#00e5ff', '#72f3ff', '#ffffff', '#ffd166', '#d4dce8'];
                                 this.effects.spawnVictoryConfetti(winnerCar.x, winnerCar.y, winnerCar.palette, 48);
                         }
                         this.effects.seedCelebrationStrips(vw, vh, this.celebrationColors, 100);
@@ -22898,8 +23075,14 @@
                 syncScoreHud() {
                         const maxR = this.getEffectiveMaxRounds();
                         const isMulti = this.isMultiOnlineMode();
+                        const isFfa = isMulti && this.onlineMatchMode === 'ffa';
                         const modeStr = isMulti ? this.onlineMatchMode : 'std';
-                        const scoreSig = `${modeStr}|${this.blueScore}|${this.redScore}|${this.teamBlueScore}|${this.teamRedScore}|${this.currentRound}|${this.isSuddenDeath ? 1 : 0}|${maxR}`;
+                        const durLabel = isMulti ? this.formatMatchDurationLabel() : '';
+                        if (this.hudEl) {
+                                this.hudEl.classList.toggle('is-timed-multi', isMulti);
+                                this.hudEl.classList.toggle('is-ffa-mode', isFfa);
+                        }
+                        const scoreSig = `${modeStr}|${durLabel}|${this.blueScore}|${this.redScore}|${this.teamBlueScore}|${this.teamRedScore}|${this.currentRound}|${this.isSuddenDeath ? 1 : 0}|${maxR}`;
                         if (scoreSig !== this._lastScoreSig) {
                                 this._lastScoreSig = scoreSig;
                                 this.blueScoreEl.textContent = String(isMulti && this.onlineMatchMode === '2v2' ? this.teamBlueScore : this.blueScore);
@@ -22913,12 +23096,21 @@
                                 if (this.roundLabelEl) {
                                         if (isMulti) {
                                                 this.roundLabelEl.textContent = this.onlineMatchMode === '2v2'
-                                                        ? `2V2 TEAM · FT${this.getMultiTargetKills()}`
-                                                        : `FFA SOLO · FT${this.getMultiTargetKills()}`;
+                                                        ? `2V2 TEAM · ${durLabel}`
+                                                        : `FFA SOLO · ${durLabel}`;
                                         } else {
                                                 this.roundLabelEl.textContent = this.isSuddenDeath
                                                         ? 'SUDDEN DEATH'
                                                         : `ROUND ${Math.min(this.currentRound, maxR)} / ${maxR}`;
+                                        }
+                                }
+                                if (this.hudMatchPillEl) {
+                                        if (isMulti) {
+                                                this.hudMatchPillEl.textContent = this.onlineMatchMode === '2v2'
+                                                        ? `2V2 · ${durLabel}`
+                                                        : `FFA · ${durLabel}`;
+                                        } else {
+                                                this.hudMatchPillEl.textContent = `BO${maxR} · FT${this.getEffectiveTargetScore()}`;
                                         }
                                 }
                         }
@@ -22934,9 +23126,9 @@
                         const localFlag = this.isLocalPlayerCar(car) ? 1 : 0;
                         return `${modeFlag}|${localFlag}|${car.hasShield ? 1 : 0}|${turboOn}|${car.rocketVariant || ''}|${car.bombAmmo}|${car.tacticalSkill || ''}|${car.ghostTimer > 0 ? 1 : 0}|${car.stunTimer > 0 ? 1 : 0}`;
                 }
-                renderArsenalContainer(el, car) {
+                renderArsenalContainer(el, car, forceLeft = false) {
                         const cards = [];
-                        const isBlue = this.getSlotTeam(car.palette.id) === 'blue';
+                        const isBlue = forceLeft || this.getSlotTeam(car.palette.id) === 'blue';
                         const is2P = this.redControlMode === RED_CONTROLLER.LOCAL_2P;
                         const isLocal = this.isLocalPlayerCar(car);
                         const keyTag = isLocal ? 'SPACE' : isBlue ? 'SPACE' : is2P ? 'SHIFT' : 'AI';
@@ -22990,18 +23182,22 @@
                         }
                 }
                 syncArsenalHud(force = false) {
+                        const isFfa = this.isMultiOnlineMode() && this.onlineMatchMode === 'ffa';
                         const localSlot = this.redControlMode === RED_CONTROLLER.ONLINE_1V1 ? this.getLocalOnlineSlot() : 'blue';
-                        const leftCar = (this.isMultiOnlineMode() && localSlot === 'cyan') ? this.cyanCar : this.blueCar;
+                        const leftCar = isFfa
+                                ? (this.getLocalPlayerCar() || this.blueCar)
+                                : ((this.isMultiOnlineMode() && localSlot === 'cyan') ? this.cyanCar : this.blueCar);
                         const rightCar = (this.isMultiOnlineMode() && localSlot === 'orange') ? this.orangeCar : this.redCar;
-                        const blueSig = this.buildArsenalSignature(leftCar);
+                        const blueSig = `${isFfa ? 'ffa|' : ''}${leftCar ? leftCar.palette.id : 'blue'}|${this.buildArsenalSignature(leftCar)}`;
                         if (force || blueSig !== this.lastBlueArsenalSig) {
                                 this.lastBlueArsenalSig = blueSig;
-                                this.renderArsenalContainer(this.blueArsenalEl, leftCar);
+                                this.renderArsenalContainer(this.blueArsenalEl, leftCar, isFfa);
                         }
+                        if (isFfa) return;
                         const redSig = this.buildArsenalSignature(rightCar);
                         if (force || redSig !== this.lastRedArsenalSig) {
                                 this.lastRedArsenalSig = redSig;
-                                this.renderArsenalContainer(this.redArsenalEl, rightCar);
+                                this.renderArsenalContainer(this.redArsenalEl, rightCar, false);
                         }
                 }
                 syncTimerHud() {
@@ -23769,20 +23965,15 @@
                                         scores: compactScores,
                                 });
                         }
-                        const targetKills = this.getMultiTargetKills();
-                        if (this.onlineMatchMode === '2v2') {
-                                if (this.teamBlueScore >= targetKills || this.teamRedScore >= targetKills) {
-                                        return this.finishMultiMatch(impactX, impactY);
-                                }
-                        } else if (validKiller && (this.onlineScoreboard[validKiller].kills || 0) >= targetKills) {
-                                return this.finishMultiMatch(impactX, impactY);
-                        }
+                        // Continuous timed match for both FFA (SOLO) and 2V2 TEAM:
+                        // players respawn and keep scoring until the synced match timer reaches 0:00.
                         return false;
                 }
                 tickMultiRespawns(dt) {
                         if (!this.isMultiOnlineMode() || this.state !== 'active' || !this._carRespawnTimers) return;
                         const slots = Object.keys(this._carRespawnTimers);
                         if (slots.length === 0) return;
+                        let respawnedAny = false;
                         for (const slot of slots) {
                                 if (!this.onlineActiveSlots || !this.onlineActiveSlots.has(slot)) {
                                         delete this._carRespawnTimers[slot];
@@ -23804,25 +23995,30 @@
                                 car.hazardImmunityTimer = 1.5;
                                 car.beginTrail();
                                 this.effects.spawnPickupBurst(car.x, car.y, car.palette.neon);
+                                respawnedAny = true;
                                 if (slot === this.getLocalOnlineSlot()) {
                                         this._onlineForceSyncNow = true;
                                 }
                         }
+                        if (respawnedAny) {
+                                this.renderMultiHudBoard();
+                        }
                 }
-                finishMultiMatch(impactX, impactY) {
+                finishMultiMatch(impactX, impactY, forceLocal = false) {
                         if (!this.isMultiOnlineMode() || this.roundResolved) return true;
-                        if (this.net1v1 && this.net1v1.isConnected() && !this.isOnlineHost()) return false;
+                        if (!forceLocal && this.net1v1 && this.net1v1.isConnected() && !this.isOnlineHost()) return false;
                         this.roundResolved = true;
                         this.recomputeTeamScores();
                         const b = this.arena && this.arena.bounds;
                         const ix = Number.isFinite(impactX) ? impactX : (b ? b.centerX : 0);
                         const iy = Number.isFinite(impactY) ? impactY : (b ? b.centerY : 0);
                         const localSlot = this.getLocalOnlineSlot();
+                        const durLabel = this.formatMatchDurationLabel();
                         let winnerId = 'tie';
                         let bannerColor = 'tie';
                         let title = 'MATCH TIED';
                         let subtitle = '';
-                        let badge = this.onlineMatchMode === '2v2' ? '2V2 TEAM · FINAL' : 'FFA SOLO · FINAL';
+                        let badge = this.onlineMatchMode === '2v2' ? `2V2 TEAM · ${durLabel} FINAL` : `FFA SOLO · ${durLabel} FINAL`;
                         let isLocalWin = false;
 
                         if (this.onlineMatchMode === '2v2') {
@@ -23842,8 +24038,9 @@
                                         winnerId = 'tie';
                                         bannerColor = 'tie';
                                         title = '2V2 MATCH TIED';
+                                        badge = `2V2 TEAM · ${durLabel} TIED`;
                                 }
-                                subtitle = `${this.teamBlueScore} – ${this.teamRedScore} · ${this.format2v2Breakdown()}`;
+                                subtitle = `BLUE ${this.teamBlueScore} – ${this.teamRedScore} RED · ${this.format2v2Breakdown()}`;
                                 this.isMatchOver = winnerId !== 'tie';
                                 this.isMatchTied = winnerId === 'tie';
                         } else {
@@ -23862,6 +24059,7 @@
                                         winnerId = 'tie';
                                         bannerColor = 'tie';
                                         title = 'FFA MATCH TIED';
+                                        badge = `FFA SOLO · ${durLabel} TIED`;
                                         this.isMatchOver = false;
                                         this.isMatchTied = true;
                                 }
@@ -25012,8 +25210,9 @@
                         if (this.state === 'active') {
                                 this.goBannerTimer = Math.max(0, this.goBannerTimer - dt);
                                 this.roundElapsed += dt;
+                                const maxRoundSec = this.getEffectiveRoundDurationSec();
                                 if (this.redControlMode === RED_CONTROLLER.ONLINE_1V1 && this.onlineRoundEndsAt > 0) {
-                                        this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - this.getOnlineServerNow()) / 1000, 0, CONFIG.ROUND_DURATION);
+                                        this.roundTimeRemaining = clamp((this.onlineRoundEndsAt - this.getOnlineServerNow()) / 1000, 0, maxRoundSec);
                                 } else {
                                         this.roundTimeRemaining = Math.max(0, this.roundTimeRemaining - dt);
                                 }
@@ -25047,7 +25246,11 @@
                                 if (this.roundTimeRemaining <= 0) {
                                         const bounds = this.arena.bounds;
                                         if (this.isMultiOnlineMode()) {
-                                                this.finishMultiMatch(bounds.centerX, bounds.centerY);
+                                                if (this.isOnlineHost()) {
+                                                        this.finishMultiMatch(bounds.centerX, bounds.centerY);
+                                                } else if (this.onlineRoundEndsAt > 0 && (this.getOnlineServerNow() - this.onlineRoundEndsAt) > 2500) {
+                                                        this.finishMultiMatch(bounds.centerX, bounds.centerY, true);
+                                                }
                                                 return;
                                         }
                                         this.resolveRoundElimination({
@@ -26331,7 +26534,11 @@
                                 if (elapsed < CONFIG.INTRO.bannerDuration) {
                                         const progress = clamp(elapsed / CONFIG.INTRO.bannerDuration, 0, 1);
                                         text = this.getIntroBannerText();
-                                        subText = `BLUE ${this.blueScore} · RED ${this.redScore} (FIRST TO ${this.getEffectiveTargetScore()})`;
+                                        subText = this.isMultiOnlineMode()
+                                                ? (this.onlineMatchMode === '2v2'
+                                                        ? `TIMED MATCH · ${this.formatMatchDurationLabel()} · MOST TEAM KILLS WINS`
+                                                        : `TIMED MATCH · ${this.formatMatchDurationLabel()} · MOST KILLS WINS`)
+                                                : `BLUE ${this.blueScore} · RED ${this.redScore} (FIRST TO ${this.getEffectiveTargetScore()})`;
                                         scale = lerp(1.04, 1.0, Math.min(1, progress * 3.0));
                                         alpha = progress > 0.84
                                                 ? clamp(1 - (progress - 0.84) / 0.16, 0, 1)
